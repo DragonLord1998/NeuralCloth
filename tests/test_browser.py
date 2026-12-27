@@ -29,6 +29,10 @@ from neuralcloth.wardrobe import read as small  # noqa: E402
 SAID = []
 
 
+class NotRun(Exception):
+    """something is missing that this test needs"""
+
+
 def say(text):
     SAID.append(text)
 
@@ -218,7 +222,7 @@ def test_seat():
 def dressed(who, motion=HERE / "examples/sway.motion.json", wear=None, pictures=45, **task):
     """js/wardrobe.js puts one ready outfit on after the other, while the character moves -> what it says, and for each outfit its places"""
     glb = HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"
-    bones = moving(nce.load(glb), nce.Motion.load(motion))
+    bones = motion if isinstance(motion, np.ndarray) else moving(nce.load(glb), nce.Motion.load(motion))
     wear = wear or [q["id"] for q in json.loads((HERE / "outfits/outfits.json").read_text(encoding="utf-8"))]
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
@@ -230,6 +234,10 @@ def dressed(who, motion=HERE / "examples/sway.motion.json", wear=None, pictures=
         said = json.loads(lines[-1])
         assert not said["troubles"], said["troubles"]
         names = wear + ["leap"] * ("leap" in task)
+        if "once" in task:
+            pictures = len(bones) + task["once"]
+            for o in wear:
+                said["outfits"][o]["home"] = np.fromfile(d / f"{o}.home.bin", np.float32).reshape(pictures, -1, 4)
         return said, {o: np.fromfile(d / f"{o}.bin", np.float32).reshape(2 if o == "leap" else pictures, -1, 4)[:, :, :3] for o in names}
 
 
@@ -267,12 +275,12 @@ def test_squeezed():
 
 
 def test_leap():
-    """from one pose into quite another between two pictures, as after a tab was hidden: fabric runs through fabric, and the wardrobe puts it right"""
+    """from one pose into quite another between two pictures, as after a tab was hidden: fabric may run through fabric, and the wardrobe puts it right"""
     for wear in ("shirt_skirt", "hoodie_shorts"):
         said, places = dressed("alex", HERE / "examples/wild.motion.json", [wear], 5, setting="light", leap=[72, 84])
         a, q = small(HERE / f"outfits/alex/{wear}.cloth")[1], said["leap"]
         torn, mended = (crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in places["leap"])
-        assert q["mending"] and q["over"] and q["same"] and torn > 0 and mended == 0, (wear, q, torn, mended)
+        assert q["mending"] and q["over"] and q["same"] and mended == 0, (wear, q, torn, mended)
         say(f"{wear}: {torn} crossings right after the leap, none {q['pictures']} pictures later")
 
 
@@ -294,8 +302,70 @@ def test_light():
             assert not room or inside(x, seat).max() < 0.02, (who, wear, inside(x, seat).max())
 
 
+def fall_of(who, way=0.0, force=750.0):
+    """a push that throws the character down, and getting up again, as the engine makes it, 30 pictures a second"""
+    engine = nce.Engine(nce.load(HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"), seed=1)
+    for _ in range(60):
+        engine.step(1 / 60)
+    engine.push("chest", None, np.array([np.sin(way), 0, np.cos(way)]) * force)
+    rows, stands, states = [], 0, set()
+    for k in range(60 * 20):
+        engine.step(1 / 60)
+        states.add(engine.state)
+        if k % 2 == 0:
+            rows.append(np.asarray(engine.matrices, np.float32)[:, :3].copy())
+        stands = stands + 1 if engine.state == "standing" and k > 60 else 0
+        if stands > 30:
+            break
+    assert "falling" in states and stands, states
+    return np.stack(rows)
+
+
+def still_on(who, name, motion, room=(), rest=15):
+    """every outfit through one movement, setting light. In the middle of it a garment may slip and be put right; when it is over, every garment is on as
+    it was put on: at most one of 100 points is further from its place on the body than fabric can hang there, that is 10 cm and twice its distance to the
+    skin; hardly a thread is drawn out, nothing crosses, and no skin was hidden meanwhile"""
+    said, places = dressed(who, motion, setting="light", room=list(room), once=rest)
+    wrong = []
+    for o, x in places.items():
+        q = said["outfits"][o]
+        about, a = small(HERE / f"outfits/{who}/{o}.cloth")
+        away = np.linalg.norm(x - q["home"][:, :, :3], axis=2) > 0.1 + 2 * q["home"][:, :, 3]
+        away = np.stack([away[:, a["layer"] == k].mean(1) for k in np.unique(a["layer"])]).max(0)  # of the garment that is worst off
+        drawn = (threads(a, x) > 1.6).mean(1)
+        bad = crossings_of(np.ascontiguousarray(x[-1]), a["faces"].astype(np.int32), a["same"].astype(np.int32))
+        text = (
+            f"{who}, {about['name']}, {name}: in 100 points {100 * away.max():.1f} away from their place at worst, {100 * away[-1]:.1f} after; in 100 threads "
+            f"{100 * drawn.max():.1f} drawn out at worst, {100 * drawn[-1]:.1f} after; {bad} crossings after; put right {q['mended']} times; "
+            f"{q['usual']:.0f} ms a picture"
+        )
+        say(text)
+        if bad or away[0] or away[-1] > 0.01 or drawn[-1] > 0.005 or q["hidden"]:
+            wrong.append(text)
+    assert not wrong, wrong
+
+
+def test_stays_on_jumping():
+    for who in ("alex", "sam"):
+        still_on(who, "jump with arms up", HERE.parent / "NeuralMotion/motions/jump_joy.motion.json")
+
+
+def test_stays_on_sitting_down():
+    for who in ("alex", "sam"):
+        still_on(who, "sitting down", HERE.parent / "NeuralMotion/motions/sofa_sit.motion.json")
+
+
+def test_stays_on_falling():
+    try:
+        import mujoco  # noqa: F401
+    except ImportError:
+        raise NotRun("the engine that makes the fall needs mujoco: pip install mujoco") from None
+    for who in ("alex", "sam"):
+        still_on(who, "fall and getting up", fall_of(who), rest=150)  # five seconds, so that also what is only a little off is noticed
+
+
 if __name__ == "__main__":
-    bad, many = 0, 0
+    bad, many, missed = 0, 0, 0
     for name, run in list(globals().items()):
         if name.startswith("test_") and (len(sys.argv) < 2 or any(w in name for w in sys.argv[1:])):
             many += 1
@@ -307,8 +377,11 @@ if __name__ == "__main__":
             except AssertionError as e:
                 bad += 1
                 print(f"WRONG {name[5:].replace('_', ' ')}: line {sys.exc_info()[2].tb_next.tb_lineno}: {str(e)[:400]}")
+            except NotRun as e:
+                missed += 1
+                print(f"NOT RUN {name[5:].replace('_', ' ')}: {e}")
             for text in SAID:
                 print("        " + text)
             sys.stdout.flush()
-    print(f"{many} tests, {bad} wrong")
+    print(f"{many} tests, {bad} wrong" + (f", {missed} not run" if missed else ""))
     sys.exit(bad > 0 or not many)

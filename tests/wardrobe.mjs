@@ -1,6 +1,7 @@
 // A page that uses js/wardrobe.js, without the page: node tests/wardrobe.mjs <folder>, called by test_browser.py.
-// The folder holds task.json: { character, glb, wear: [ids], pictures, setting, room, leap }, and bones.bin, a movement that is played forwards and backwards.
-// For every outfit it leaves <id>.bin, the places of the fabric in every picture.
+// The folder holds task.json: { character, glb, wear: [ids], pictures, setting, room, leap, once }, and bones.bin, a movement that is played forwards and backwards.
+// For every outfit it leaves <id>.bin, the places of the fabric in every picture. With `once` the movement begins when the outfit is on, is played once, and
+// ends in so many pictures of standing still; then <id>.home.bin says for every picture where on the body the fabric belongs, and how far it hangs from the skin.
 import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -40,13 +41,15 @@ const file = await readFile(join(folder, 'bones.bin')),
   bones = new Float32Array(file.buffer, file.byteOffset, file.length / 4),
   all = task.frames,
   one = bones.length / all;
-let picture = 0;
+let picture = 0,
+  waits = false; // the movement
 // one picture of the page: the time it took on the processor and on the card
 async function draw(dt = 1 / 30) {
-  const k = picture++ % (2 * all - 2),
+  const k = task.once ? Math.min(picture, all - 1) : picture % (2 * all - 2),
     at = k < all ? k : 2 * all - 2 - k,
     t = performance.now(),
     encoder = device.createCommandEncoder();
+  if (!waits) picture++;
   wardrobe.step(encoder, { bones: bones.subarray(one * at, one * (at + 1)), offset: null }, dt);
   device.queue.submit([encoder.finish()]);
   await device.queue.onSubmittedWorkDone();
@@ -80,6 +83,7 @@ said.unknown = await failed(wardrobe.wear('nothing'));
 for (const id of task.wear) {
   const had = wardrobe.worn;
   let early = null;
+  if (task.once) [picture, waits] = [0, true];
   const change = await meanwhile(
     wardrobe.wear(id, null, async (clothes) => {
       await new Promise((go) => setTimeout(go, 50));
@@ -87,16 +91,37 @@ for (const id of task.wear) {
     }),
   );
   if (task.work) Object.assign(wardrobe.clothes.work, task.work); // to try other numbers than those of the settings
+  waits = false;
   const places = [],
+    homes = [],
     slow = [];
-  for (let k = 0; k < task.pictures; k++) {
+  let mended = 0, // times
+    hidden = 0; // points of the skin
+  for (let k = 0; k < (task.once ? all + task.once : task.pictures); k++) {
+    const was = wardrobe.mending;
     slow.push(await draw());
+    if (wardrobe.mending && !was) mended++;
+    if (task.once) homes.push(await wardrobe.clothes.belongs());
     places.push(await wardrobe.clothes.fabric());
+    hidden = Math.max(hidden, wardrobe.hidden.filter((v) => v).length);
   }
-  const out = new Float32Array(places.length * places[0].length);
-  places.forEach((p, k) => out.set(p, k * p.length));
-  await writeFile(join(folder, `${id}.bin`), new Uint8Array(out.buffer));
-  said.outfits[id] = { change, early, worn: wardrobe.worn, points: places[0].length / 4, slowest: Math.max(...slow), usual: middle(slow) };
+  const keep = async (list, name) => {
+    const out = new Float32Array(list.length * list[0].length);
+    list.forEach((p, k) => out.set(p, k * p.length));
+    await writeFile(join(folder, name), new Uint8Array(out.buffer));
+  };
+  await keep(places, `${id}.bin`);
+  if (task.once) await keep(homes, `${id}.home.bin`);
+  said.outfits[id] = {
+    change,
+    early,
+    worn: wardrobe.worn,
+    points: places[0].length / 4,
+    slowest: Math.max(...slow),
+    usual: middle(slow),
+    mended,
+    hidden,
+  };
 }
 // from one pose into quite another between two pictures, as when the tab was hidden: the clothes are put right, and it is the same clothes that are worn
 if (task.leap) {
