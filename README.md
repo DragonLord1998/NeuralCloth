@@ -2,7 +2,7 @@
 
 Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and elastic.
 
-**Status: works.** Nine garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, they move in real time even on a laptop from 2018. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
+**Status: works.** Nine garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
 ## Try it
 
