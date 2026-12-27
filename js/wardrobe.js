@@ -14,18 +14,22 @@ import { readSmall, whole } from './packet.js';
 
 const HERE = new URL('../', import.meta.url).href;
 
-// steps a second, in slow movements and at most in fast ones. light costs little more than half, see the README. Fewer rounds within a step would save
-// more, but then fast movements draw threads out too far
+// how much is done for one picture, see `work` in clothes.js, and the README for what it costs. light is for small graphics cards that have other
+// things to draw as well: threads are drawn out more in fast movements and on a seat, but nothing crosses
 export const SETTINGS = {
-  full: { hz: 60, finest: 240 },
-  light: { hz: 30, finest: 120 },
+  full: { hz: 60, finest: 240, stride: 0.02, sweeps: 8, slow: 1 },
+  light: { hz: 24, finest: 120, stride: 0.04, sweeps: 6, slow: 4 },
 };
+// auto: light as soon as the pictures of two seconds took longer than this on average, full again if they are quick for ten seconds; but only once, or it would
+// go back and forth for ever
+const SLOW = 0.028,
+  QUICK = 0.018;
 
 const hex = (bytes) => [...new Uint8Array(bytes)].map((v) => v.toString(16).padStart(2, '0')).join('');
 
 // character: its name in browser.json. glb: the bytes of the character that the page draws, or their SHA-256: then it is an error if the clothes were
 // made for another version of it. from: where the files lie, if not beside this module
-export async function openWardrobe(device, { character, glb = null, setting = 'full', from = HERE }) {
+export async function openWardrobe(device, { character, glb = null, setting = 'auto', from = HERE }) {
   const load = async (file, how) => {
     const answer = await fetch(new URL(file, from), how);
     if (!answer.ok) throw new Error(`${file} cannot be loaded (${answer.status})`);
@@ -49,8 +53,24 @@ export async function openWardrobe(device, { character, glb = null, setting = 'f
     before = null, // what was worn before it: a page may still be drawing it
     id = null,
     last = null, // the newest pose
+    room = [], // the boxes to lie on
+    light = setting === 'light',
+    usual = 0.02, // seconds between two pictures, on average
+    quick = 0, // for so many seconds
+    back = 0, // how often it went back to full
     turn = 0;
 
+  const lighten = (yes) => {
+    light = yes;
+    if (clothes) Object.assign(clothes.work, SETTINGS[light ? 'light' : 'full']);
+  };
+  // called with the time since the last picture
+  const watch = (dt) => {
+    usual += (Math.min(dt, 0.05) - usual) * Math.min(1, dt / 2); // over about two seconds, so that one hitch changes nothing
+    quick = usual < QUICK ? quick + dt : 0;
+    if (!light && usual > SLOW) lighten(true);
+    else if (light && quick > 10 && back++ < 1) lighten(false);
+  };
   const change = (next, name) => {
     before?.destroy();
     before = clothes;
@@ -69,7 +89,8 @@ export async function openWardrobe(device, { character, glb = null, setting = 'f
     const mine = ++turn;
     const prepared = await whole(body, await small(outfit));
     if (mine !== turn) return false;
-    const next = await createClothes(device, prepared, SETTINGS[setting]);
+    const next = await createClothes(device, prepared, SETTINGS[light ? 'light' : 'full']);
+    next.furnish(room);
     let done = !draw;
     try {
       const drawing = Promise.resolve(draw?.(next)).finally(() => (done = true));
@@ -93,6 +114,8 @@ export async function openWardrobe(device, { character, glb = null, setting = 'f
       next.destroy();
       throw e;
     }
+    next.furnish(room); // both may have changed while it was put on
+    Object.assign(next.work, SETTINGS[light ? 'light' : 'full']);
     change(next, name);
     return true;
   }
@@ -108,15 +131,25 @@ export async function openWardrobe(device, { character, glb = null, setting = 'f
     },
     step(encoder, now, dt) {
       last = now;
+      if (setting === 'auto' && clothes) watch(dt);
       clothes?.step(encoder, now, dt);
     },
     // percent; above 0 tighter than the recipe says. For what is worn now
     tighten: (percent) => clothes?.tighten(percent),
-    // 'full' or 'light', from the next picture on
+    // what stands in the room, as `furnish` of clothes.js wants it; for everything that is worn from now on
+    furnish(rows) {
+      room = rows;
+      clothes?.furnish(rows);
+    },
+    // 'full', 'light', or 'auto': then the time between the pictures decides. From the next picture on, and nobody sees the change
     use(name) {
-      if (!SETTINGS[name]) throw new Error(`there is no setting ${name}`);
+      if (name !== 'auto' && !SETTINGS[name]) throw new Error(`there is no setting ${name}`);
       setting = name;
-      if (clothes) Object.assign(clothes.work, SETTINGS[name]);
+      if (name !== 'auto') lighten(name === 'light');
+    },
+    // what it works with now: 'full' or 'light'
+    get works() {
+      return light ? 'light' : 'full';
     },
     get setting() {
       return setting;

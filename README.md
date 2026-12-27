@@ -90,14 +90,32 @@ Everything here is also at `https://dragonlord1998.github.io/NeuralCloth/`, as i
 - The page has been tried on one graphics card only, an Intel UHD 620, with Chromium. Cutting inside the page with Pyodide has not been tried.
 - On Alex, dungarees over a T-shirt, dungarees between shirt and hoodie, and a T-shirt and shirt together in trousers cross at 3 to 12 places as sewn. The other 15 of 18 combinations tried on Sam and Alex do not.
 - On a page clothes also lie on the boxes of a room; in Python they touch the body, other clothes and the floor only. Hair they touch nowhere.
-- Where a character sits on its own dress, a few threads are held from both sides and drawn out to twice their length.
+- Where a character sits on its own dress or skirt, a few threads are held from both sides and drawn out: to two or three times their length, with the `light` setting to three to five times. Single points dip up to 14 mm into the seat with `light`, up to 8 mm with `full`.
+- On Alex, the hems of the hoodie and of the shorts are drawn out to almost twice their length for about a tenth of a second when a hand turns round right beside them.
 - The dents in the skin are in `clothes.skin` and on the page, but not in the exported .glb.
 
 ## Measured
 
 On a laptop with two cores and the graphics in its processor (Intel i3-8130U, UHD 620), while other work was going on. One picture is 1/30 s of movement, so real time is 33 ms.
 
-**In a page**, simulation only, by `tests/card.mjs`:
+**The ready outfits in a page**, time on the graphics card for one picture, simulation only. The wardrobe has two settings and changes between them by itself, see [docs/browser.md](docs/browser.md): `full` for fast cards and for looking closely, `light` for small ones that draw a room, skin and hair as well. Only the work for a picture differs, the clothes are the same.
+
+| Outfit | Points | `full`: standing | walking | sitting down | `light`: standing | walking | sitting down |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Alex, T-shirt and trousers | 1701 | 16 ms | 22 ms | 18 ms | **6 ms** | **10 ms** | **7 ms** |
+| Alex, Dress | 1061 | 15 ms | 18 ms | 18 ms | **6 ms** | **6 ms** | **8 ms** |
+| Alex, Shirt and skirt | 1713 | 18 ms | 17 ms | 20 ms | **7 ms** | **7 ms** | **8 ms** |
+| Alex, Hoodie and shorts | 1691 | 18 ms | 19 ms | 18 ms | **7 ms** | **8 ms** | **7 ms** |
+| Sam, T-shirt and trousers | 1796 | 16 ms | 20 ms | 16 ms | **6 ms** | **10 ms** | **7 ms** |
+| Sam, Dress | 1055 | 15 ms | 17 ms | 18 ms | **5 ms** | **5 ms** | **6 ms** |
+| Sam, Shirt and skirt | 1778 | 16 ms | 17 ms | 18 ms | **6 ms** | **7 ms** | **7 ms** |
+| Sam, Hoodie and shorts | 1790 | 18 ms | 18 ms | 20 ms | **7 ms** | **7 ms** | **8 ms** |
+
+This is the picture in the middle of all, the quietest of three runs of 60 to 90 pictures. Fast moments take longer, because each picture is then divided into more steps: while walking, as [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) walks them, one picture in ten took more than 14 to 18 ms with `light` and 25 to 35 ms with `full`, in trousers more than 28 to 36 ms and 53 ms, as shins go up to 15 cm from one picture to the next. No fabric ran through fabric in any of it, counted in every third picture. While walking, one thread in a thousand is drawn out to 1.3 to 2.2 times its length with `light`, most in the skirt on Alex, and to 1.2 to 1.5 times with `full`.
+
+A coarser cut for `light` would not help much: the dress has 40 % fewer points than the other outfits and saves only 1 to 2 ms. And a change of the cut would be seen.
+
+**Other garments in a page**, by `tests/card.mjs`, measured before the search for what is near was made faster:
 
 | Garments | Movement | Points | One picture | Slowest |
 | --- | --- | --- | --- | --- |

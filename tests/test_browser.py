@@ -33,6 +33,17 @@ def say(text):
     SAID.append(text)
 
 
+def whole(long, name, most=2.0):
+    """a garment that comes apart shows in threads that stay long. While somebody moves, a few may be drawn out for a moment: at any time 999 of 1000 are
+    shorter than 1.6 times as cut, none reaches `most`, and none stays above 1.6 for longer than 6 pictures, 0.2 s"""
+    over, stays, longest = long > 1.6, np.zeros(long.shape[1], int), 0
+    for now in over:
+        stays = np.where(now, stays + 1, 0)
+        longest = max(longest, int(stays.max()))
+    assert abs(long.mean() - 1) < 0.02 and long.max() < most, (name, long.mean(), long.max())
+    assert over.mean(1).max() < 1e-3 and longest <= 6, (name, over.sum(1).max(), long.shape[1], longest)
+
+
 def threads(p, x):
     """how long every thread is, 1 is as it was cut"""
     e = p["edges"].astype(int)
@@ -173,28 +184,41 @@ def test_wild():
         say(f"{who}, {' and '.join(garments)}: 0 crossings, longest thread {a.max():.2f}, {r.said['picture']:.0f} ms a picture")
 
 
-def test_seat():
-    """a squat onto a box, so low that the character sinks 2 to 3 cm into it: the dress stays on top"""
-    who, motion = "alex", HERE.parent / "NeuralCharacterEngine/examples/moves/squat.motion.json"
-    c, m = person(who), nce.Motion.load(motion)
+MOVES = HERE.parent / "NeuralCharacterEngine/examples/moves"
+
+
+def seat_under(c, motion):
+    """a box so high that the character sinks 2 to 3 cm into it -> the lowest picture, the height of the seat, the box"""
+    m = nce.Motion.load(motion)
     at = [c.places(*m.on(c, i / 30)) for i in range(round(30 * m.seconds) + 1)]
     low = int(np.argmin([p[c.roles["hips"]][1] for p in at]))
     x, _, z = at[low][c.roles["hips"]]
     top = min(at[low][c.roles[f"thigh_{s}"]][1] for s in "lr") - 0.07
-    seat = [float(v) for v in (x, top / 2, z - 0.10, 0.6, top, 0.3, 0.0)]
+    return low, top, [float(v) for v in (x, top / 2, z - 0.10, 0.6, top, 0.3, 0.0)]
+
+
+def inside(x, box):
+    """how deep each point is in a box that is not turned, metres; negative outside"""
+    return np.minimum.reduce([box[3 + q] / 2 - np.abs(x[:, :, q] - box[q]) for q in range(3)])
+
+
+def test_seat():
+    """a squat onto a box: the dress stays on top"""
+    who, motion = "alex", MOVES / "squat.motion.json"
+    low, top, seat = seat_under(person(who), motion)
     r = Run(who, ["dress"], motion, (low + 15) / 30, {1: [["furnish", [seat]]]}, python=False)
-    inside = np.minimum.reduce([seat[3 + q] / 2 - np.abs(r.page[:, :, q] - seat[q]) for q in range(3)])  # how deep each point is in the box
-    lies = (np.abs(r.page[low, :, 1] - top) < 0.01) & (inside[low] > -0.01)
-    assert r.crossings(r.page) == 0 and inside[2:].max() < 0.006 and lies.sum() > 8, (r.crossings(r.page), inside[2:].max(), lies.sum())
+    deep = inside(r.page, seat)
+    lies = (np.abs(r.page[low, :, 1] - top) < 0.01) & (deep[low] > -0.01)
+    assert r.crossings(r.page) == 0 and deep[2:].max() < 0.006 and lies.sum() > 8, (r.crossings(r.page), deep[2:].max(), lies.sum())
     say(
-        f"{lies.sum()} points of the dress lie on the seat, none goes deeper than {1e3 * inside[2:].max():.1f} mm; {r.said['picture']:.0f} ms a picture"
+        f"{lies.sum()} points of the dress lie on the seat, none goes deeper than {1e3 * deep[2:].max():.1f} mm; {r.said['picture']:.0f} ms a picture"
     )
 
 
-def dressed(who, motion="sway", wear=None, pictures=45, **task):
+def dressed(who, motion=HERE / "examples/sway.motion.json", wear=None, pictures=45, **task):
     """js/wardrobe.js puts one ready outfit on after the other, while the character moves -> what it says, and for each outfit its places"""
     glb = HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"
-    bones = moving(nce.load(glb), nce.Motion.load(HERE / f"examples/{motion}.motion.json"))
+    bones = moving(nce.load(glb), nce.Motion.load(motion))
     wear = wear or [q["id"] for q in json.loads((HERE / "outfits/outfits.json").read_text(encoding="utf-8"))]
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
@@ -214,6 +238,7 @@ def test_wardrobe():
         said, places = dressed(who)
         assert "another version" in said["wrong"] and "no clothes for nobody" in said["stranger"] and "no outfit" in said["unknown"], said
         assert said["suit"] == [None, None, 0, True, False] and said["off"] == [False, None, None], (said["suit"], said["off"])
+        assert said["auto"][:3] == ["full", "light", True], said["auto"]
         assert said["mind"] == [False, True, list(places)[1]], said["mind"]
         for o, x in places.items():
             q = said["outfits"][o]
@@ -221,11 +246,41 @@ def test_wardrobe():
             bad = sum(crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in x)
             assert bad == 0 and q["worn"] == o and q["change"]["answer"] and q["early"] == [True, True], (who, o, bad, q)
             long = threads(a, x)
-            assert abs(long.mean() - 1) < 0.02 and long.max() < 2, (who, o, long.mean(), long.max())
+            whole(long, f"{who}, {about['name']}")
             say(
                 f"{who}, {about['name']}: {q['points']} points, 0 crossings and no thread longer than {long.max():.2f} in {len(x)} pictures, {q['usual']:.0f} ms a picture; on after "
                 f"{q['change']['seconds']:.1f} s, meanwhile {q['change']['pictures']} pictures, the longest gap {q['change']['longest']:.0f} ms"
             )
+
+
+def test_squeezed():
+    """dress and skirt between a character and a seat, with fewer sweeps than any setting has: folds are squeezed to less than a millimetre there, and
+    still nothing may cross. Before every pair checked where it would end, the dress crossed itself in 5 places here"""
+    seat = seat_under(nce.load(HERE.parent / "NeuralCharacterEngine/examples/alex.glb"), MOVES / "squat.motion.json")[2]
+    said, places = dressed("alex", MOVES / "squat.motion.json", ["dress", "shirt_skirt"], 90, setting="light", room=[seat], work=dict(sweeps=4))
+    for o, x in places.items():
+        a = small(HERE / f"outfits/alex/{o}.cloth")[1]
+        bad = [crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in x]
+        assert sum(bad) == 0, (o, bad)
+    say(f"{' and '.join(places)}: no crossings in {len(x)} pictures each")
+
+
+def test_light():
+    """the setting for small graphics cards, stepping to the side and sitting down, each outfit in one of them: nothing crosses, at most 3 of 100 threads
+    are drawn out to more than 1.6 times their length at once, and nothing goes deeper into the seat than 2 cm"""
+    for who, turn in (("alex", 0), ("sam", 1)):
+        seat = seat_under(nce.load(HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"), MOVES / "squat.motion.json")[2]
+        for motion, wear, room in (("step_touch", ["tshirt_trousers", "hoodie_shorts"][turn], []), ("squat", ["dress", "shirt_skirt"][turn], [seat])):
+            said, places = dressed(who, MOVES / f"{motion}.motion.json", [wear], 90, setting="light", room=room)
+            about, a = small(HERE / f"outfits/{who}/{wear}.cloth")
+            x, q = places[wear], said["outfits"][wear]
+            bad = sum(crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in x)
+            long = threads(a, x)
+            say(
+                f"{who}, {about['name']}, {motion}: {bad} crossings in {len(x)} pictures, longest thread {long.max():.2f}, {q['usual']:.0f} ms a picture"
+            )
+            assert bad == 0 and abs(long.mean() - 1) < 0.03 and (long > 1.6).mean(1).max() < 0.03, (who, wear, motion, bad, long.mean())
+            assert not room or inside(x, seat).max() < 0.02, (who, wear, inside(x, seat).max())
 
 
 if __name__ == "__main__":

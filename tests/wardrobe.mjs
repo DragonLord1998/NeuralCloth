@@ -1,5 +1,5 @@
 // A page that uses js/wardrobe.js, without the page: node tests/wardrobe.mjs <folder>, called by test_browser.py.
-// The folder holds task.json: { character, glb, wear: [ids], pictures, setting }, and bones.bin, a movement that is played forwards and backwards.
+// The folder holds task.json: { character, glb, wear: [ids], pictures, setting, room }, and bones.bin, a movement that is played forwards and backwards.
 // For every outfit it leaves <id>.bin, the places of the fabric in every picture.
 import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -26,7 +26,7 @@ const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' }
 device.addEventListener('uncapturederror', (e) => troubles.length < 5 && troubles.push(e.error.message));
 const failed = (work) => work.then(() => null, (e) => e.message); // prettier-ignore
 const said = { card: `${adapter.info.vendor} ${adapter.info.architecture}`, troubles, outfits: {} };
-const { character, setting } = task;
+const { character, setting = 'full', room = [] } = task;
 said.wrong = await failed(openWardrobe(device, { character, from, glb: '00' }));
 said.stranger = await failed(openWardrobe(device, { character: 'nobody', from }));
 
@@ -34,6 +34,7 @@ const start = performance.now();
 const wardrobe = await openWardrobe(device, { character, from, setting, glb: await readFile(task.glb) });
 said.opened = performance.now() - start;
 said.listed = wardrobe.outfits;
+wardrobe.furnish(room);
 
 const file = await readFile(join(folder, 'bones.bin')),
   bones = new Float32Array(file.buffer, file.byteOffset, file.length / 4),
@@ -97,6 +98,13 @@ for (const id of task.wear) {
   await writeFile(join(folder, `${id}.bin`), new Uint8Array(out.buffer));
   said.outfits[id] = { change, early, worn: wardrobe.worn, points: places[0].length / 4, slowest: Math.max(...slow), usual: middle(slow) };
 }
+// slow pictures: it changes to the light setting by itself, and what is worn stays the same
+wardrobe.use('full');
+const same = wardrobe.clothes;
+wardrobe.use('auto');
+said.auto = [wardrobe.works];
+for (let k = 0; k < 60; k++) await draw(1 / 20);
+said.auto.push(wardrobe.works, wardrobe.clothes === same, wardrobe.clothes.work.hz);
 // somebody who changes their mind: only the last wish counts
 const [a, b] = [wardrobe.wear(task.wear[0]), wardrobe.wear(task.wear[task.wear.length > 1 ? 1 : 0])];
 said.mind = [(await meanwhile(a)).answer, (await meanwhile(b)).answer, wardrobe.worn];
