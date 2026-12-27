@@ -7,22 +7,7 @@ import numpy as np
 import torch
 from scipy.spatial import cKDTree
 from .notions import EASING
-
-NARROW, WIDE = 0.005, 0.017  # metres: how far pressure spreads in the skin, and how far flesh that is pressed away goes
-NEIGHBOURS, CLOSE = 56, 19  # points of the skin that feel each other: all within twice WIDE, and those that NARROW reaches
-BESIDE = 0.75  # the part of the flesh pressed away that comes out again close by
-BROAD = 0.25  # under a wide tight area flesh has nowhere to go: it gives way only by this part
-ROOM = 0.4  # so much free skin around is enough to give way fully
-FREE = 0.0010  # metres: skin that would go in further than this does not swell
-SWELL = 0.0045  # metres: it does not come out further than about this
-LESS = 8.0  # flesh goes where it is pressed less: how clearly
-GIVE = 1.2e-3  # metres each newton per square metre presses soft flesh in; the simulated fabrics give way far more than real ones, so this makes up for it
-LAG = 0.20  # seconds; faster, skin and fabric would shake each other
-REST = 2.0  # newton per square metre: how cloth shakes, which presses nothing in
-WEIGHT = 2.5  # neither does what it weighs: so many times its weight, spread over where it lies on the skin
-NEAR = 0.016  # fabric further away than this presses nothing
-HUG = 4.0  # newton per square metre at which fabric lies on the skin itself instead of a safe distance above it
-EVERY = 24  # pictures until every point of the fabric has looked for its place on the whole body again
+from .settings import BESIDE, BROAD, CLOSE, EVERY, FREE, GIVE, HUG, LAG, LESS, NARROW, NEAR, NEIGHBOURS, REST, ROOM, SWELL, WEIGHT, BROADER
 
 
 class Press:
@@ -34,7 +19,7 @@ class Press:
         self.over = size**2 / 0.4
         self.reach = max(NARROW, 0.4 * size)  # and each of its points pushes for all the fabric around it
         many = min(NEIGHBOURS, self.n - 1)
-        far, near = cKDTree(v).query(v, many, distance_upper_bound=2 * WIDE)
+        far, near = cKDTree(v).query(v, many, distance_upper_bound=2 * BROADER)
         none = near >= self.n
         near[none] = 0
         none |= np.einsum("nkd,nd->nk", normal[near], normal) <= 0.2  # the other side of a thin part
@@ -45,7 +30,7 @@ class Press:
 
         self.around = torch.tensor(near, dtype=torch.long, device=device)
         self.close = self.around[:, :CLOSE].contiguous()  # the nearest ones come first
-        self.narrow, self.wide = shares(NARROW)[:, :CLOSE].contiguous(), shares(WIDE)
+        self.narrow, self.wide = shares(NARROW)[:, :CLOSE].contiguous(), shares(BROADER)
         self.area = self.on(np.maximum(area, 1e-7))
         s = np.clip(np.asarray(soft, float), 0, 1)
         self.give, self.most = self.on(GIVE * s), self.on(0.002 + 0.012 * s)

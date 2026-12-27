@@ -2,12 +2,7 @@
 
 import torch
 from .fabrics import fabric
-
-CREEP = 0.6  # how fast it evens out between neighbouring points, parts of the difference in a second
-DOWN = 0.25  # and how fast it sinks
-DRIPS = 0.7  # above this it drips off
-DAMP = 0.3  # fabric that is no wetter than this gives off less and less
-DRY = 240.0  # seconds until a thin, soaked fabric is dry in moving air; heavy ones take longer
+from .settings import CREEP, DAMP, DOWN, DRIPS, DRY
 
 
 class Water:

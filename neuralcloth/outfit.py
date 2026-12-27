@@ -269,6 +269,12 @@ class Clothes:
         """wind, metres a second"""
         self.cloth.wind = np.asarray(wind, float)
 
+    def prepare(self):
+        """everything js/clothes.js needs to move these clothes in a browser, as plain arrays; needs no torch. See prepare.py"""
+        from .prepare import prepare
+
+        return prepare(self)
+
     def check(self):
         """crossings of the fabric with itself, points in the skin, how far the longest edge is drawn out"""
         return self.cloth.check()

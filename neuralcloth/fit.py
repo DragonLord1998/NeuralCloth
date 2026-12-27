@@ -44,32 +44,6 @@ class Shape:
         G["rest_edge_length"].copy_(e.norm(dim=1))
 
 
-def around(body, x, normal, limbs):
-    """for each point of the fabric a 3 x 3 matrix that keeps of a direction only its part around the limb, and how far it is from the
-    middle of that limb. Everything in the fitting pose"""
-    turns, places = body.fitting
-    r, way, middle = body.c.roles, np.tile([0.0, 1.0, 0.0], (len(x), 1)), np.tile([0.0, 0.0, body.middle], (len(x), 1))
-    middle[:, 1] = x[:, 1]
-    for k, names in ((0, ("upper_arm", "forearm", "hand")), (2, ("thigh", "shin", "foot"))):
-        for s, sign in (("l", 1), ("r", -1)):
-            p = np.array([places[r[f"{n}_{s}"]] for n in names])
-            best, near = np.full(len(x), np.inf), np.zeros_like(x)
-            axis = np.zeros_like(x)
-            for a, b in zip(p[:-1], p[1:]):
-                d = b - a
-                t = np.clip((x - a) @ d / (d @ d), -0.3, 1.2)[:, None]
-                far = np.linalg.norm(x - a - t * d, axis=1)
-                m = far < best
-                best[m], near[m], axis[m] = far[m], (a + t * d)[m], d / np.linalg.norm(d)
-            on = (limbs[:, k] > 0.5) & (x[:, 0] * sign > 0)
-            way[on], middle[on] = axis[on], near[on]
-    w = np.cross(way, normal)
-    w /= np.maximum(np.linalg.norm(w, axis=1, keepdims=True), 1e-6)
-    out = x - middle
-    out -= (out * way).sum(1, keepdims=True) * way
-    return w[:, :, None] * w[:, None], np.maximum(np.linalg.norm(out, axis=1), 0.025)
-
-
 class Tight:
     """glides to the wanted tightness; one number for each garment, 0.12 for 12 % tighter than cut"""
 

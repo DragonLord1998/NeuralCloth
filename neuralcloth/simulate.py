@@ -10,33 +10,42 @@ import numpy as np
 import torch
 from . import solver as nedo
 from .fabrics import blend, material
-from .fit import Shape, Tight, around
+from .fit import Shape, Tight
 from .mesh import normals
+from .prepare import around
 from .press import Press
 from .room import Room
+from .settings import (
+    AIR,
+    APART,
+    BACK,
+    CAUGHT,
+    CLING,
+    FASTEST,
+    FIN,
+    FINEST,
+    FIRM,
+    FLAT,
+    GROUND,
+    JUMP,
+    LONGER,
+    OWN,
+    PART,
+    PINCHED,
+    RADIUS,
+    SAFE,
+    SETTLED,
+    SNAG,
+    STRIDE,
+    TORN,
+    TRIES,
+    WAIT,
+    FLOOR,
+    ZIP_CLOSE,
+    ZIP_K,
+    ZIP_OPEN,
+)
 from .touch import Surface, crossed, inside, keep_clear, lift
-
-RADIUS, OWN = 0.009, 0.004  # metres: at which fabric feels the body, and fabric feels fabric
-FIRM = 1e4  # N/m with which skin holds off each point of the fabric; much more, and the solver goes wild when legs move fast
-ZIP_K, ZIP_OPEN, ZIP_CLOSE = 300.0, 2.0, 1.0  # stitch stiffness in N/m; how much of a zip opens or closes in a second
-WAIT, TRIES, BACK = 0.2, 5, 0.15  # a closing zip that hangs for so many seconds tries again, so many times, and goes back by this much more each time
-APART = 0.15  # seconds in which the sides of an open zip fall apart; a hard push instead would tear the threads at the slider
-FLAT = 0.3  # metres a second at which a gaping closed point is pressed open; faster ones throw the sides apart again
-PART, FIN = 250.0, 200.0  # how strongly the sides of an open zip fall apart, and a gaping closed point is pressed open, m/s2
-TORN = 2.5  # when many edges are this many times as long as they were cut, the computation has got out of hand
-SNAG = 3.4  # an edge this many times as long as it was cut hangs on something
-PINCHED = 6.0  # an edge this many times as long as it was cut is held between two parts of the body
-CAUGHT = 15.0  # beyond this the whole garment flies apart within a few pictures
-FASTEST = 8.0  # m/s; hands reach about 6
-SAFE = 0.004  # metres above the skin at which fabric is put back
-GROUND = 0.006  # metres the floor lies lower for the solver: it keeps fabric off by RADIUS, which would be visible there
-WIDE = 15.0  # metres of floor to each side; it goes along in steps when somebody walks far
-JUMP = 0.5  # metres: when the hips go further than this in one step, the character was put somewhere else
-STRIDE = 0.02  # metres: on the processor the skin under the clothes goes no further than this in one step, if FINEST allows it
-FINEST = 240  # steps a second
-LONGER, SETTLED = 3, 0.05  # up to so many times the usual iterations, while each one still lowers the energy by this part
-CLING = 25.0  # how fast tight fabric takes on the speed of the skin, parts of it in a second
-AIR = 1.2  # kilograms a cubic metre, for wind
 
 
 class Cloth:
@@ -228,8 +237,8 @@ class Cloth:
 
     def floor(self, hips):
         """the floor under the character as four more points of the skin"""
-        x, z = (2 * WIDE / 3 * round(float(hips[k]) / (2 * WIDE / 3)) for k in (0, 2))
-        return self.on([[x + a * WIDE, -GROUND, z + b * WIDE] for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        x, z = (2 * FLOOR / 3 * round(float(hips[k]) / (2 * FLOOR / 3)) for k in (0, 2))
+        return self.on([[x + a * FLOOR, -GROUND, z + b * FLOOR] for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
 
     def solve(self, controls):
         """on the card a fixed number of iterations, which is what makes it fast; on the processor as many as it takes"""

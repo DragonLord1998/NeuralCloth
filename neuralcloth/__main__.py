@@ -1,5 +1,6 @@
 """python -m neuralcloth wear garments/tshirt.json --character alex.glb --motion sway.motion.json --out dressed.glb
-python -m neuralcloth show garments/*.json --character alex.glb --motion sway.motion.json"""
+python -m neuralcloth show garments/*.json --character alex.glb --motion sway.motion.json
+python -m neuralcloth prepare garments/tshirt.json --character alex.glb --out tshirt.cloth"""
 
 import argparse
 import json
@@ -13,15 +14,19 @@ def main():
     for name, about in (
         ("wear", "simulate clothes on a moving character and keep the result"),
         ("show", "a page to dress the character and watch it"),
+        ("prepare", "cut and sew only, for js/clothes.js, which moves the clothes in a page without a server"),
     ):
         p = todo.add_parser(name, help=about)
         p.add_argument("garments", nargs="+", help="recipes, from the inside to the outside")
         p.add_argument("--character", required=True, help=".glb with a skeleton")
+        p.add_argument(
+            "--detail", default="normal" if name == "wear" else "coarse", help="coarse, normal, fine, or metres between the points of the fabric"
+        )
+        if name == "prepare":
+            p.add_argument("--out", required=True, help=".cloth, to be read by readPrepared of js/clothes.js")
+            continue
         p.add_argument("--motion", required=name == "wear", nargs="+" if name == "show" else None, help=".motion.json")
         p.add_argument("--device", default="cpu", help="cpu, or cuda for an NVIDIA card")
-        p.add_argument(
-            "--detail", default="coarse" if name == "show" else "normal", help="coarse, normal, fine, or metres between the points of the fabric"
-        )
         p.add_argument("--steps", type=int, help="steps a second; 60 is enough for slow movements, usual are 120 and on a card 240")
         if name == "wear":
             p.add_argument("--out", required=True, help=".glb for other programs, .npz for numpy")
@@ -37,13 +42,18 @@ def main():
 
         return serve(q.garments, q.character, q.motion or [], q.device, detail, q.steps, q.port)
     import nce
-    from .film import Film
     from .outfit import Clothes
 
     t = time.time()
-    k = Clothes(nce.load(q.character), q.garments, q.device, detail, q.steps)
+    k = Clothes(nce.load(q.character), q.garments, detail=detail, **({} if q.todo == "prepare" else dict(device=q.device, hz=q.steps)))
     names = ", ".join(r.get("name", "garment") for r in k.recipes)
     print(f"{names}: cut and sewn in {time.time() - t:.0f} s, {len(k.sewn.x)} points", flush=True)
+    if q.todo == "prepare":
+        from .prepare import write
+
+        return print(f"{q.out}: {write(q.out, k.prepare()).stat().st_size / 1e6:.1f} MB")
+    from .film import Film
+
     if q.open is not None:
         for i in range(len(k.zips)):
             k.open(i, q.open)

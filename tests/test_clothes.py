@@ -20,6 +20,7 @@ from neuralcloth import Clothes, Problem, mesh  # noqa: E402
 from neuralcloth.body import Body  # noqa: E402
 from neuralcloth.cut import cut  # noqa: E402
 from neuralcloth.film import Film  # noqa: E402
+from neuralcloth.prepare import pack  # noqa: E402
 from neuralcloth.sew import sew  # noqa: E402
 from neuralcloth.touch import crossings_of  # noqa: E402
 
@@ -128,7 +129,7 @@ sys.path[:0] = [r"{here}/tests", r"{here}"]
 from bodies import person
 from neuralcloth import Clothes
 k = Clothes(person(), r"{here}/garments/shorts.json", detail="coarse")
-print(len(k.sewn.x), "points,", len(k.faces), "faces")
+print(len(k.sewn.x), "points,", len(k.faces), "faces, a packet of", len(k.prepare()), "arrays")
 """
 
 
@@ -136,6 +137,26 @@ def test_cut_and_sewn_without_torch():
     r = subprocess.run([sys.executable, "-c", WITHOUT.format(here=HERE)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-300:]
     say(f"as in a browser, where there is no torch: {r.stdout.strip()}")
+
+
+def test_prepared_for_the_browser():
+    """the packet for js/clothes.js holds the same fabric as the solver in Python"""
+    k = Clothes(person("sam"), [HERE / "garments/hoodie.json"], detail="coarse")
+    p, m = k.prepare(), k.cloth.model
+    key = lambda h: np.sort(h[:, 2:], 1) @ [100000, 1]
+    a, b = np.argsort(key(m.bending_indices.numpy())), np.argsort(key(p["hinge"].astype(int)))
+    less = lambda q, by: p[q] - p[by][:, None] * p[f"{q}_round"]
+    u, v, inverse = less("first", "first_less"), less("second", "first_less"), m.dm_inverse.numpy()
+    long, twice = np.linalg.norm(u, axis=1), np.linalg.norm(np.cross(u, v), axis=1)
+    for name, mine, its in (
+        ("faces", p["faces"], m.faces.numpy()),
+        ("folds", p["fold"][b], m.bending_weight.numpy()[a]),
+        ("mass", p["mass"], m.vertex_mass.numpy()),
+        ("shape", np.column_stack((1 / long, -(u * v).sum(1) / (long * twice), long / twice)), inverse[:, [0, 0, 1], [0, 1, 1]]),
+        ("threads", np.linalg.norm(less("edge", "edge_less"), axis=1), m.rest_edge_length.numpy()),
+    ):
+        assert np.abs(mine.astype(float) - its).max() < 1e-4 * np.abs(its).max(), name
+    say(f"{len(p['x'])} points, {len(p['fold'])} folds, {len(pack(p)) / 1e6:.1f} MB: rest shape, mass and folds are those of the solver")
 
 
 def test_every_skin_is_closed():
