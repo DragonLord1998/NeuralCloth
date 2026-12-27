@@ -20,6 +20,8 @@ RADIUS, OWN = 0.009, 0.004  # metres: at which fabric feels the body, and fabric
 FIRM = 1e4  # N/m with which skin holds off each point of the fabric; much more, and the solver goes wild when legs move fast
 ZIP_K, ZIP_OPEN, ZIP_CLOSE = 300.0, 2.0, 1.0  # stitch stiffness in N/m; how much of a zip opens or closes in a second
 WAIT, TRIES, BACK = 0.2, 5, 0.15  # a closing zip that hangs for so many seconds tries again, so many times, and goes back by this much more each time
+APART = 0.15  # seconds in which the sides of an open zip fall apart; a hard push instead would tear the threads at the slider
+FLAT = 0.3  # metres a second at which a gaping closed point is pressed open; faster ones throw the sides apart again
 PART, FIN = 250.0, 200.0  # how strongly the sides of an open zip fall apart, and a gaping closed point is pressed open, m/s2
 TORN = 2.5  # when many edges are this many times as long as they were cut, the computation has got out of hand
 SNAG = 3.4  # an edge this many times as long as it was cut hangs on something
@@ -105,8 +107,8 @@ class Cloth:
             query_radius=0.02,
         )
         self.model = builder.build(material(N, both), P, filter_rings=rings)
-        n = len(self.body.v)
-        ground = self.on([[n, n + 2, n + 1], [n, n + 3, n + 2]], L)
+        b = len(self.body.v)  # the corners of the floor come after the points of the skin
+        ground = self.on([[b, b + 2, b + 1], [b, b + 3, b + 2]], L)
         self.solver = N.Solver(
             self.model, self.net, torch.cat((self.posed.f, ground)), config=C, detector=None if self.card else nedo.Finder(self.model)
         )
@@ -316,10 +318,12 @@ class Cloth:
         at = torch.tensor(self.zip_at, device=self.dev, dtype=torch.float32)[self.pair_zip]
         want = ((at - self.order()).clamp(min=0) * self.zip_long * 0.55).clamp(max=0.07)
         x, v = self.x, self.state.velocity
-        need = ((want - (x[self.pair[:, 0]] - x[self.pair[:, 1]]).norm(dim=1)) / 0.02).clamp(0, 1)[:, None] * (want > 0)[:, None]
+        gap = (x[self.pair[:, 0]] - x[self.pair[:, 1]]).norm(dim=1)
+        speed = ((want - gap) / (2 * APART)).clamp_min(0) * (want > 0)  # each side goes half of the way
         for k, (r, c, m) in enumerate(self.sides):
             a = self.pair[:, k]
-            d = torch.nn.functional.normalize(torch.zeros_like(x[a]).index_add_(0, r, x[c]) / m - x[a], dim=-1) * need * (PART * dt)
+            d = torch.nn.functional.normalize(torch.zeros_like(x[a]).index_add_(0, r, x[c]) / m - x[a], dim=-1)
+            d = d * (speed - (v[a] * d).sum(1)).clamp_min(0).clamp_max(PART * dt)[:, None] * (speed > 0)[:, None]  # only what is missing
             v.index_add_(0, a, d)
             v.index_add_(0, c, d[r] * 0.7)
 
@@ -333,9 +337,10 @@ class Cloth:
         if not on.any():
             return
         a, b = (torch.zeros_like(x[self.pair[:, 0]]).index_add_(0, r, x[c]) / m for r, c, m in self.sides)
-        d = torch.nn.functional.normalize(a - b, dim=-1) * on * (FIN * dt)
+        d = torch.nn.functional.normalize(a - b, dim=-1) * on
         for (r, c, _), k in zip(self.sides, (1, -1)):
-            v.index_add_(0, c, d[r] * k)
+            out = d[r] * k
+            v.index_add_(0, c, out * (FLAT - (v[c] * out).sum(1)).clamp_min(0).clamp_max(FIN * dt)[:, None])
 
     def cling(self, speed, dt):
         """Belts, elastic and snug fabric hold on to the skin. Friction alone is not enough for that here: the simulated fabrics are softer

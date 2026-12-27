@@ -1,5 +1,5 @@
-"""Three adults to try clothes on: Alex, somebody much shorter and lighter, and somebody taller and heavier. The two others are made from
-Alex: the joints move apart or together, and the flesh around the bones gets thicker or thinner."""
+"""Four adults to try clothes on: Sam and Alex from the examples of NeuralCharacterEngine, and two made from Sam, somebody much shorter and
+lighter and somebody taller and heavier: the joints move apart or together, and the flesh around the bones gets thicker or thinner."""
 
 import os
 from pathlib import Path
@@ -9,17 +9,17 @@ import nce
 HERE = Path(__file__).resolve().parents[1]
 
 
-def alex_file():
-    """from $ALEX, or from the engine if its folder lies beside this one"""
-    for p in (os.environ.get("ALEX"), HERE.parent / "NeuralCharacterEngine/examples/alex.glb", HERE / "alex.glb"):
-        if p and Path(p).is_file():
-            return p
-    raise SystemExit("where is alex.glb? Get it from the examples of NeuralCharacterEngine and set ALEX to its path")
+def file_of(name):
+    """from the folder $CHARACTERS, or from the engine if its folder lies beside this one"""
+    for p in (os.environ.get("CHARACTERS"), HERE.parent / "NeuralCharacterEngine/examples"):
+        if p and (Path(p) / f"{name}.glb").is_file():
+            return Path(p) / f"{name}.glb"
+    raise SystemExit(f"where is {name}.glb? Get it from the examples of NeuralCharacterEngine and set CHARACTERS to its folder")
 
 
-def person(tall=1.0, wide=1.0):
-    """tall: how much taller than Alex; wide: how much thicker everything is around the bones, on top of that"""
-    c = nce.load(alex_file())
+def person(name="sam", tall=1.0, wide=1.0):
+    """tall: how much taller than in the file; wide: how much thicker everything is around the bones, on top of that"""
+    c = nce.load(file_of(name))
     if tall == wide == 1:
         return c
     J, x, child = c.joints, c.points, {}
@@ -42,4 +42,4 @@ def person(tall=1.0, wide=1.0):
     return out
 
 
-PEOPLE = {"Alex": {}, "shorter and lighter": dict(tall=0.89, wide=0.93), "taller and heavier": dict(tall=1.10, wide=1.22)}
+PEOPLE = {"Sam": {}, "Alex": dict(name="alex"), "shorter and lighter": dict(tall=0.89, wide=0.93), "taller and heavier": dict(tall=1.10, wide=1.22)}

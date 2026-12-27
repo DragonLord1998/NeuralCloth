@@ -116,7 +116,7 @@ def test_every_neckline_and_kind():
     say(f"3 more necklines and {many} things to sew on, all cut and sewn without a crossing")
 
 
-def test_one_recipe_three_people():
+def test_one_recipe_four_people():
     for who, how in PEOPLE.items():
         c = person(**how)
         b = Body(c)
@@ -136,7 +136,7 @@ def test_one_recipe_three_people():
         say(f"{who}: {c.height:.2f} m, waist {100 * b.around['waist']:.0f} cm; shirt and shorts end where the recipe says")
 
 
-def test_hangs_on_three_people():
+def test_hangs_on_four_people():
     for who, how in PEOPLE.items():
         k = Clothes(person(**how), HERE / "garments/tshirt.json", detail="coarse", hz=60)
         k.settle(0.7)
@@ -169,6 +169,7 @@ def test_belt_and_elastic_press():
         assert low < sink[under].max() < high and sink[under].mean() > 3 * abs(sink[away].mean()), f"{name} presses only where it is tight"
         q = k.check()
         assert q["crossings"] == 0 and q["in_skin"] == 0 and q["longest"] < 1.5, q
+        assert [p[0] for p in k.parts] == (["denim", "leather", "metal"] if name == "trousers" else ["nylon"]), k.parts
         say(
             f"{name}: {line['kind']} cut {100 * cut_long:.0f} cm, drawn to {100 * short:.0f} cm around {100 * around:.0f} cm of skin; "
             f"presses in {1e3 * sink[under].mean():.1f} mm, at most {1e3 * sink[under].max():.1f} mm"
@@ -178,7 +179,7 @@ def test_belt_and_elastic_press():
 def test_two_layers():
     k = Clothes(person(), [HERE / "garments/trousers.json", HERE / "garments/tshirt.json"], detail="coarse", hz=60)
     assert k.crossed_at_start == 0
-    assert [p[0] for p in k.parts][:2] == ["denim", "jersey"] and {"leather", "metal"} <= {p[0] for p in k.parts}
+    assert [p[0] for p in k.parts] == ["denim", "jersey"], "a belt well under a shirt is not drawn: its buckle would stick out"
     ends = [p[2] for p in k.parts] + [len(k.faces)]
     assert ends == sorted(ends) and all(a[3] == b[2] for a, b in zip(k.parts, k.parts[1:])), "the parts follow one another"
     k.settle(0.5)
@@ -214,13 +215,18 @@ def test_zip_opens_and_closes():
     pair = k.sewn.pair
     gap = lambda: np.linalg.norm(k.fabric[pair[:, 0]] - k.fabric[pair[:, 1]], axis=1).max()
     k.settle(0.3)
-    shut = gap()
+    shut, most = gap(), 0
     k.open(0, 1)
-    k.settle(1.0)
+    for _ in range(10):
+        k.settle(0.1)
+        most = max(most, k.check()["longest"])
     wide = gap()
     k.open(0, 0)
-    k.settle(2.0)
+    for _ in range(12):
+        k.settle(0.1)
+        most = max(most, k.check()["longest"])
     again, q = gap(), k.check()
+    assert most < 1.5 and q["loosened"] == 0, f"the sides are thrown apart: a thread drawn out {most} times"
     assert shut < 0.002 and wide > 0.008 and again < 0.003, (shut, wide, again)
     assert q["crossings"] == 0, q
     say(f"zip: its sides are {1e3 * shut:.1f} mm apart, {1e3 * wide:.0f} mm when open, {1e3 * again:.1f} mm when closed again")
@@ -238,6 +244,21 @@ def test_tighter():
     q = k.check()
     assert after < before - 0.001 and b > a and q["crossings"] == 0, (before, after, a, b, q)
     say(f"15 % tighter: {1e3 * (before - after):.1f} mm closer at the waist, presses in {1e3 * b:.1f} instead of {1e3 * a:.1f} mm")
+
+
+def test_caught_threads_are_let_go():
+    k = Clothes(person(), HERE / "garments/tshirt.json", detail="coarse", hz=60)
+    k.settle(0.3)
+    x = k.cloth.x.clone()
+    hem = int(x[:, 1].argmin())
+    x[hem, 1] -= 0.15  # as if the hem had caught on something
+    k.cloth.put(x, k.cloth.state.velocity)
+    drawn = float(k.cloth.model.edge_ratios(k.cloth.x).max())
+    k.cloth.loosen(k.cloth.model.edge_ratios(k.cloth.x))
+    q = k.check()
+    after = float(k.cloth.model.edge_ratios(k.cloth.x).max())
+    assert drawn > 3 and after < 1.6 and q["crossings"] == 0 and q["loosened"] == 1, (drawn, after, q)
+    say(f"a thread drawn out {drawn:.1f} times is let go again: {after:.2f} times, 0 crossings")
 
 
 def test_water():
@@ -304,9 +325,10 @@ def test_mistakes_are_explained():
 
 
 if __name__ == "__main__":
-    bad, all_of_it = 0, time.time()
+    bad, many, all_of_it = 0, 0, time.time()
     for name, run in list(globals().items()):
-        if name.startswith("test_") and all(w in name for w in sys.argv[1:]):
+        if name.startswith("test_") and (len(sys.argv) < 2 or any(w in name for w in sys.argv[1:])):
+            many += 1
             SAID.clear()
             t = time.time()
             try:
@@ -318,5 +340,5 @@ if __name__ == "__main__":
             for text in SAID:
                 print("        " + text)
             sys.stdout.flush()
-    print(f"{time.time() - all_of_it:.0f} s, {bad} wrong")
-    sys.exit(bad > 0)
+    print(f"{many} tests in {time.time() - all_of_it:.0f} s, {bad} wrong")
+    sys.exit(bad > 0 or not many)
