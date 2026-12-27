@@ -48,7 +48,7 @@ class Press:
         self.narrow, self.wide = shares(NARROW)[:, :CLOSE].contiguous(), shares(WIDE)
         self.area = self.on(np.maximum(area, 1e-7))
         s = np.clip(np.asarray(soft, float), 0, 1)
-        self.give, self.most = self.on(GIVE * s), self.on(0.002 + 0.030 * s)
+        self.give, self.most = self.on(GIVE * s), self.on(0.002 + 0.012 * s)
         self.loose = self.on(np.clip(s / 0.4, 0.1, 1))  # skin right on the bone cannot swell
         self.beside = self.loose[self.around] * self.wide
         self.turn, self.weight, self.rest = 0, 0.0, REST

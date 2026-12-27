@@ -5,6 +5,7 @@ at everything, a zip whose sides lie on top of each other.
     cloth.step(skin, matrices, dt)      # the skin and the bones at the end of this step
     cloth.x                             # where the fabric is"""
 
+from dataclasses import replace
 import numpy as np
 import torch
 from . import solver as nedo
@@ -16,6 +17,7 @@ from .room import Room
 from .touch import Surface, crossed, inside, lift
 
 RADIUS, OWN = 0.009, 0.004  # metres: at which fabric feels the body, and fabric feels fabric
+FIRM = 1e4  # N/m with which skin holds off each point of the fabric; much more, and the solver goes wild when legs move fast
 ZIP_K, ZIP_OPEN, ZIP_CLOSE = 300.0, 2.0, 1.0  # stitch stiffness in N/m; how much of a zip opens or closes in a second
 WAIT, TRIES, BACK = 0.2, 5, 0.15  # a closing zip that hangs for so many seconds tries again, so many times, and goes back by this much more each time
 PART, FIN = 250.0, 200.0  # how strongly the sides of an open zip fall apart, and a gaping closed point is pressed open, m/s2
@@ -27,6 +29,8 @@ FASTEST = 8.0  # m/s; hands reach about 6
 SAFE = 0.004  # metres above the skin at which fabric is put back
 GROUND = 0.003  # metres: fabric lies at least this high above the floor
 JUMP = 0.5  # metres: when the hips go further than this in one step, the character was put somewhere else
+STRIDE = 0.02  # metres: on the processor the skin under the clothes goes no further than this in one step, if FINEST allows it
+FINEST = 240  # steps a second
 AIR = 1.2  # kilograms a cubic metre, for wind
 
 
@@ -39,7 +43,6 @@ class Cloth:
         self.hz, self.iterations, self.card = hz or (240 if card else 120), iterations or 5, card
         self.N = nedo.load()
         self.net = nedo.network(self.N, self.dev)
-        self.firmness = 1e4 * max(1.0, sewn.size / 0.0115) ** 2  # N/m at every point: coarse fabric has fewer points to stand on
         self.wind, self.room = np.zeros(3), Room(body, self.dev)
         self.press = Press(body.v, body.n, self.skin_area(), body.soft, self.dev, sewn.size, RADIUS) if press else None
         self.build(tight)
@@ -84,11 +87,11 @@ class Cloth:
             dt=1 / self.hz,
             damping_rate=0.6,
             body_contact_radius=RADIUS,
-            body_contact_stiffness=self.firmness,
+            body_contact_stiffness=FIRM,
             cloth_contact_radius=OWN,
             friction_eps=0.05,
         )
-        rings = 1 if self.card else 2  # on the processor, neighbours are not looked at as contacts: that saves most of the time
+        rings = 1 if self.card or S.size > 0.018 else 2  # fine fabric has many neighbours close by: on the processor they are left out to save time
         C = N.SolverConfig(
             iterations=self.iterations,
             cuda_graph=self.card,
@@ -112,7 +115,7 @@ class Cloth:
             torch.zeros(n, device=self.dev).index_add_(0, self.edges.flatten(), torch.ones(self.edges.numel(), device=self.dev)).clamp_min(1)
         )
         i, w = self.body.bind(S.x, reach=0.03)
-        self.lies_on, self.lies_by = self.on(i, L), self.on(w)
+        self.lies_on, self.lies_by, self.dressed = self.on(i, L), self.on(w), self.on(np.unique(i), L)
         self.own, self.skin = Surface(self.start, self.f), Surface(self.on(self.body.v), self.posed.f)
 
     def stiffer(self, hinges, n):
@@ -178,6 +181,11 @@ class Cloth:
             self.elsewhere(target, M)
         self.hips = hips
         n = max(1, round(dt * self.hz))
+        if not self.card:  # there a step may be of any length: short ones only while something moves fast
+            far = float((target - self.was)[self.dressed].norm(dim=1).max())
+            n = max(n, min(int(np.ceil(far / STRIDE)), round(dt * FINEST)))
+            self.model.config = replace(self.model.config, dt=dt / n)
+        self.steps = n
         way = [self.was + (target - self.was) * ((k + 1) / n) for k in range(n)]
         before = way[-2] if n > 1 else self.was
         speed = (target - before) * (n / dt)
