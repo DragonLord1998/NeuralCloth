@@ -64,6 +64,10 @@ legend {
   margin-left: auto;
   color: var(--quiet);
 }
+#garments b {
+  font-size: 12px;
+  color: var(--quiet);
+}
 #garments i {
   width: 14px;
   height: 14px;

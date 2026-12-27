@@ -34,7 +34,7 @@ def cube_table():
             while (q := then.pop(ring[-1])) != ring[0]:
                 ring.append(q)
             for k in range(1, len(ring) - 1):
-                out[code, n] = ring[0], ring[k], ring[k + 1]
+                out[code, n] = ring[0], ring[k + 1], ring[k]  # counterclockwise, seen from outside
                 n += 1
     return out
 

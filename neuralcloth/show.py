@@ -39,7 +39,7 @@ class Studio:
     def make(self, job, wish):
         state = self.state
         try:
-            names = [g for g in self.recipes if g in wish.get("garments", [])]
+            names = [g for g in dict.fromkeys(wish.get("garments", [])) if g in self.recipes]  # in the order they are put on
             k = Clothes(self.c, [self.recipes[g] for g in names], **self.how)
             if wish.get("open"):
                 for i in range(len(k.zips)):
@@ -77,7 +77,10 @@ class Studio:
         for name, first, last in c.parts:
             q = b.own[c.faces[first:last][seen[first:last]]]
             q = q[(q >= 0).all(1)]
-            tone = [min(1.0, max(0.0, float(v))) ** (1 / 2.2) for v in c.looks.get(name, {}).get("colour", (0.6, 0.45, 0.36))[:3]]
+            looks = c.looks.get(name, {})
+            # this page draws no pictures on the skin; where the character has one, its colour alone would be plain white
+            tone = (0.6, 0.45, 0.36) if looks.get("picture") else looks.get("colour", (0.6, 0.45, 0.36))
+            tone = [min(1.0, max(0.0, float(v))) ** (1 / 2.2) for v in tone[:3]]
             colour = "#" + "".join(f"{round(255 * v):02x}" for v in tone)
             parts.append(dict(name=name, colour=colour, rough=0.6, fuzz=0.0, first=n, last=n + len(q), body=True))
             faces.append(q)

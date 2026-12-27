@@ -36,8 +36,9 @@ const SHARED = `#version 300 es
 precision highp float; precision highp sampler2DShadow;`;
 const VERTEX = `${SHARED}
 layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal;
-uniform mat4 view, light; out vec3 p, n; out vec4 s;
-void main() { p = place; n = normal; s = light * vec4(place + normal * 0.004, 1.0); gl_Position = view * vec4(place, 1.0); }`;
+uniform mat4 view, light; uniform vec3 sun; out vec3 p, n; out vec4 s;
+// the shadow is looked up a little above the surface, more so where light only grazes it: there it would draw stripes on itself
+void main() { p = place; n = normal; s = light * vec4(place + normal * (0.004 + 0.012 * (1.0 - abs(dot(normal, sun)))), 1.0); gl_Position = view * vec4(place, 1.0); }`;
 const FRAGMENT = `${SHARED}
 in vec3 p, n; in vec4 s; out vec4 o;
 uniform vec3 colour, eye, sun, paper; uniform float rough, fuzz, ground; uniform sampler2DShadow dark;
@@ -300,11 +301,11 @@ async function watch(mine) {
   }
 }
 
+let worn = []; // what is ticked first is put on first and lies under the rest
 $('make').onsubmit = async (e) => {
   e.preventDefault();
-  const garments = [...document.querySelectorAll('#garments input:checked')].map((b) => b.value);
-  if (!garments.length) return say('Choose at least one garment.', true);
-  const wish = { garments, motion: $('motion').value, tighter: +$('tighter').value, open: $('open').value / 100 };
+  if (!worn.length) return say('Choose at least one garment.', true);
+  const wish = { garments: worn, motion: $('motion').value, tighter: +$('tighter').value, open: $('open').value / 100 };
   film = null;
   shown = -1;
   say('cutting and sewing');
@@ -331,12 +332,24 @@ canvas.onpointerup = () => (held = null);
 canvas.addEventListener('wheel', (e) => (eye.far = Math.min(9, Math.max(0.8, eye.far * Math.exp(e.deltaY * 0.001)))), { passive: true });
 
 const menu = await get('menu');
+if (menu.garments.length === 1) worn = [menu.garments[0].id];
+function count() {
+  for (const l of document.querySelectorAll('#garments label')) {
+    const at = worn.indexOf(l.firstChild.value);
+    l.querySelector('b').textContent = worn.length > 1 && at >= 0 ? at + 1 : '';
+  }
+}
 for (const g of menu.garments) {
   const l = document.createElement('label');
   const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: g.id, checked: menu.garments.length === 1 });
+  box.onchange = () => {
+    worn = worn.filter((id) => id !== g.id);
+    if (box.checked) worn.push(g.id);
+    count();
+  };
   const patch = document.createElement('i');
   patch.style.background = g.colour;
-  l.append(box, patch, g.name, Object.assign(document.createElement('small'), { textContent: g.fabric }));
+  l.append(box, patch, g.name, document.createElement('b'), Object.assign(document.createElement('small'), { textContent: g.fabric }));
   $('garments').append(l);
 }
 for (const m of menu.motions) $('motion').append(new Option(m, m));

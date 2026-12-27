@@ -500,12 +500,15 @@ class Cloth:
 
     # ---- numbers ----
     def check(self):
-        """crossings: edges of the fabric that run through it; in_skin: points under the skin; longest: how far the longest edge is drawn out"""
+        """crossings: edges of the fabric that run through it; in_skin: points under the skin; deep: how deep the
+        deepest of them, mm; longest: how far the longest edge is drawn out"""
         self.own.update(self.x)
         self.skin.update(getattr(self, "bared", self.was if self.was is not None else self.on(self.body.v)))
+        many, deep = inside(self.skin, self.x)
         return dict(
             crossings=crossed(self.own, self.edges, self.same)[0],
-            in_skin=inside(self.skin, self.x),
+            in_skin=many,
+            deep=round(1e3 * deep, 2),
             longest=round(float(self.model.edge_ratios(self.x).max()), 3),
             saved=self.saved,
             loosened=self.loosened,

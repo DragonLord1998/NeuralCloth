@@ -57,7 +57,7 @@ The first `step` also puts the clothes on, which takes longer.
 - [x] Cutting and sewing on the body: necklines, sleeves, legs, hoods, straps, hems, seams
 - [x] 17 fabrics, from silk to leather, that weigh, stretch, fold and rub differently
 - [x] Zips, buttons and hooks that open and close; belts, leather straps, elastic and drawstrings that press into the skin
-- [x] Several garments on top of each other
+- [x] Several garments on top of each other, loose ones also tucked into close ones
 - [x] Fast movements: a turn, a kick, a jump and a fall on the back
 - [x] Fabric that takes up water, gets heavier, passes it on and dries
 - [x] The same in a web page with WebGPU, in real time ([docs/browser.md](docs/browser.md))
@@ -67,8 +67,10 @@ The first `step` also puts the clothes on, which takes longer.
 
 - The way over an NVIDIA card in Python (`--device cuda`) has never been run. Expect mistakes there.
 - In Python with only 60 steps a second (`--steps 60`), the hoodie on Alex comes apart when they fall on their back. With the usual 120 it stays whole, and in the page as well.
-- In fast movements single threads are drawn out to about twice their length for a moment.
-- The page has been tried on one graphics card only, an Intel UHD 620, with Chromium.
+- In fast movements single threads are drawn out to two or three times their length for a moment.
+- In fast movements in Python up to 21 points of the fabric at once lay under the skin, the deepest 28 mm. What is drawn is lifted out of it, `clothes.check()` tells it. Under a belt single points dip in by a millimetre or two.
+- The page has been tried on one graphics card only, an Intel UHD 620, with Chromium. Cutting inside the page with Pyodide has not been tried.
+- On Alex, dungarees over a T-shirt, dungarees between shirt and hoodie, and a T-shirt and shirt together in trousers cross at 3 to 12 places as sewn. The other 15 of 18 combinations tried on Sam and Alex do not.
 - Clothes touch the body, other clothes and the floor, but no furniture and no hair.
 - The dents in the skin are in `clothes.skin` and on the page, but not in the exported .glb.
 
@@ -80,19 +82,19 @@ On a laptop with two cores and the graphics in its processor (Intel i3-8130U, UH
 
 | Garments | Movement | Points | One picture | Slowest |
 | --- | --- | --- | --- | --- |
-| Shorts, coarse | calm | 501 | 15 ms | 69 ms |
-| Hoodie, coarse | calm | 1295 | 19 ms | 62 ms |
-| T-shirt, normal | calm | 1561 | 20 ms | |
-| Trousers and T-shirt, coarse | calm | 1778 | 21 ms | 34 ms |
-| Trousers and T-shirt, between | calm | 2935 | 27 ms | |
-| Trousers and T-shirt, normal | calm | 3717 | 31 ms | |
-| Tank top, coarse | wild | 503 | 17 ms | 96 ms |
-| Dress, coarse | wild | 1067 | 22 ms | 92 ms |
-| Trousers and T-shirt, coarse | wild | 1778 | 35 ms | 121 ms |
+| Shorts, coarse | calm | 496 | 15 ms | 69 ms |
+| Hoodie, coarse | calm | 1294 | 19 ms | 62 ms |
+| T-shirt, normal | calm | 1557 | 20 ms | |
+| Trousers and T-shirt, coarse | calm | 1796 | 21 ms | 34 ms |
+| Trousers and T-shirt, between | calm | 2918 | 27 ms | |
+| Trousers and T-shirt, normal | calm | 3711 | 31 ms | |
+| Tank top, coarse | wild | 510 | 17 ms | 96 ms |
+| Dress, coarse | wild | 1061 | 22 ms | 92 ms |
+| Trousers and T-shirt, coarse | wild | 1796 | 35 ms | 121 ms |
 
-So about 3000 points are the limit here with something left for drawing. The wild movement is a turn, a kick, a jump and a fall within 4 s; its fastest moments take longer than they last.
+So about 3000 points are the limit here with something left for drawing. The example page, with drawing, took 23 ms a picture for trousers and T-shirt on Alex, coarse, in Chromium. The wild movement is a turn, a kick, a jump and a fall within 4 s; its fastest moments take longer than they last. When other programs used the same graphics card, some of these took two to three times as long.
 
-In none of these pictures did fabric run through fabric. The longest thread was 1.1 to 1.5 times as long as cut in the calm movement and 1.5 to 2.7 times in the wild one, with all nine garments on Alex.
+In none of these pictures did fabric run through fabric. The longest thread was 1.1 to 1.3 times as long as cut in the calm movement and 1.6 to 3.2 times in the wild one, with all nine garments on Alex.
 
 **Against Python**, the same garments and the same calm movement for 2 s: threads are on average 1.005 times as long as cut in the page and 1.006 times in Python, no hem and no waistband is further than 4 mm from where Python has it, and the elastic of the shorts presses in at most 12 mm in the page and 13 mm in Python.
 
@@ -110,7 +112,7 @@ In none of these pictures did fabric run through fabric. The longest thread was 
 | Skirt | 458 ms | 1.9 | 544 ms | 1.5 |
 | Hoodie | 1164 ms | 3.8 | comes apart; 1178 ms with 120 steps | 3.7 |
 
-Fabric ran through fabric in none of them but the hoodie on Alex, and with 120 steps a second not there either. Cutting and sewing one garment takes 5 to 15 s, putting it on about as long.
+Fabric ran through fabric in none of them but the hoodie on Alex, and with 120 steps a second not there either. After this table was made, the cutting changed a little, which moves the points by a few millimetres. Shorts, tank top, T-shirt and trousers on Sam were measured again: no crossings, longest threads 1.5, 2.6, 2.3 and 2.0. Cutting and sewing one garment takes 5 to 15 s, putting it on about as long.
 
 A belt cut to 80 cm draws together to 70 cm around a waist of 73 cm and presses in 9 mm, at most 13 mm. An elastic in shorts, 81 cm long, draws together to 64 cm around 72 cm of skin and presses in 8 mm, at most 12 mm.
 

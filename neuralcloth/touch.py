@@ -71,10 +71,12 @@ def crossings(
 
 
 @wp.kernel(enable_backward=False)
-def under(mesh: wp.uint64, x: wp.array(dtype=wp.vec3), deep: float, hits: wp.array(dtype=int)):
-    q = wp.mesh_query_point_sign_normal(mesh, x[wp.tid()], deep)
+def under(mesh: wp.uint64, x: wp.array(dtype=wp.vec3), deep: float, hits: wp.array(dtype=int), most: wp.array(dtype=float)):
+    p = x[wp.tid()]
+    q = wp.mesh_query_point_sign_normal(mesh, p, deep)
     if q.result and q.sign < 0.0:
         wp.atomic_add(hits, 0, 1)
+        wp.atomic_max(most, 0, wp.length(p - wp.mesh_eval_position(mesh, q.face, q.u, q.v)))
 
 
 @wp.kernel(enable_backward=False)
@@ -147,12 +149,11 @@ def crossings_of(v, f, same=None):
 
 
 def inside(surface, x, deep=0.05):
-    """how many of these points lie under the surface"""
-    hits = torch.zeros(1, dtype=torch.int32, device=x.device)
-    wp.launch(
-        under, len(x), inputs=[surface.mesh.id, wp.from_torch(x.contiguous(), dtype=wp.vec3), deep, wp.from_torch(hits)], device=surface.wx.device
-    )
-    return int(hits[0])
+    """how many of these points lie under the surface, and how deep the deepest one, metres"""
+    hits, most = torch.zeros(1, dtype=torch.int32, device=x.device), torch.zeros(1, device=x.device)
+    where = [surface.mesh.id, wp.from_torch(x.contiguous(), dtype=wp.vec3), deep, wp.from_torch(hits), wp.from_torch(most)]
+    wp.launch(under, len(x), inputs=where, device=surface.wx.device)
+    return int(hits[0]), float(most[0])
 
 
 def lift(surface, moved, x, v, gap, deep=0.05):

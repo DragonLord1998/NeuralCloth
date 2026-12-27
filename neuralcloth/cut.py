@@ -77,7 +77,7 @@ def solid(body, area, below=()):
     # no sharp folds where the parts meet, but nowhere closer to the skin than the fabric has to be
     F = np.minimum(gaussian_filter(F, 0.012 * k / g.h), g.a)
     for piece in below:  # over the other garment, wherever that one is
-        inside, about = np.full(F.shape, -1.0), near & (np.abs(piece.solid.a) < 0.05)
+        inside, about = np.full(F.shape, -1.0), piece.solid.a < 0.05  # also the hollow between a loose one and the skin
         inside[about] = piece.area(Places(body, g.places()[about]))
         if piece.area.one_tube:
             low = g.places()[..., 1] < L["crotch"] + 0.05
