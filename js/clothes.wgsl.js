@@ -16,14 +16,14 @@ ${list(count)}
 ${list({ ...about.moves, ...about.solver, ...about.water }, '')}
 ${list(Object.fromEntries(Object.entries(about.press).map(([k, v]) => ['p_' + k, v])), '')}
 const POS = 0u; const OLD = N; const AIM = 2u * N; const VEL = 3u * N; const HELD = 4u * N; const ON = 5u * N; const WAY = 6u * N; const SLIDE = 7u * N; const SOAK = 8u * N;
-const RAW = 0u; const OUT = B; const WAS = 2u * B; const NOW = 3u * B; const DENT = 4u * B; const FEEL_A = 5u * B; const FEEL_B = 6u * B; const LIMB_AT = 7u * B; const BALL = LIMB_AT + L;
+const RAW = 0u; const OUT = B; const WAS = 2u * B; const NOW = 3u * B; const DENT = 4u * B; const FEEL_A = 5u * B; const FEEL_B = 6u * B; const LIMB_AT = 7u * B; const SCOUT_AT = LIMB_AT + L; const BALL = SCOUT_AT + SCOUTS_;
 const PUSH = 0u; const NEXT_TO = 9u * N; const LOAD = 10u * N; const LIES = LOAD + 5u * U; const HEAD = LIES + 1u; const AIR_AT = HEAD + 2u * BOXES;
 const NEAR_AT = 0u; const MANY_VT = N; const VT = 2u * N; const MANY_EE = VT + VT_MOST * N; const EE = MANY_EE + E; const LINK = EE + EE_MOST * E;
 const GAP = 2e-5; const CLOSE = 0.001; const HARD = 2.0; const FORCE = 1e5; const STIFF = 64.0; const FAR = 1e6; const PRESSED = 2e4;
 struct Frame {
   dt: f32, whole: f32, from_: f32, to: f32,
   spare: vec3f, turn: u32,
-  wind: vec3f, every: u32,
+  wind: vec3f, idle: u32,
   unused: f32, damp: f32, drops: f32, reach: f32,
   drop: vec3f, first: u32,
   balls: array<vec4f, 4>,
@@ -112,19 +112,11 @@ fn closest(p: vec3f, a: vec3f, b: vec3f, c: vec3f) -> Spot {
   let s = 1 / max(va + vb + vc, 1e-20); let v = vb * s; let w = vc * s;
   return Spot(a + ab * v + ac * w, vec3f(1 - v - w, v, w));
 }
-// the nearest point of the whole skin: for some points in every picture, for all at the beginning
-@compute @workgroup_size(16) fn seek(@builtin(global_invocation_id) g: vec3u) {
-  let i = select(g.x * f.every + f.turn % f.every, g.x, f.first == 1); if (i >= N) { return; }
-  let p = X[POS + i].xyz; var best = 1e9; var k = 0u;
-  for (var j = f.turn % 4; j < B; j += 4) {  // one in four is enough: from there it slides to the nearest
-    let d = K[WAS + j].xyz - p; let q = dot(d, d); if (q < best) { best = q; k = j; } }
-  C[NEAR_AT + i] = k;
-}
-@compute @workgroup_size(64) fn lie(@builtin(global_invocation_id) g: vec3u) {
-  let i = g.x; if (i >= N) { return; }
-  let p = X[POS + i].xyz; var near = C[NEAR_AT + i];
-  for (var hop = 0; hop < 4; hop++) {  // it slides: the neighbours are looked at every time
-    var d = skinAt(near, f.to) - p; var best = dot(d, d); var next = near;
+// from one point of the skin to its neighbours, as long as they are nearer
+fn slide(from_: u32, p: vec3f, hops: i32) -> u32 {
+  var near = from_; var d = skinAt(near, f.to) - p; var best = dot(d, d);
+  for (var hop = 0; hop < hops; hop++) {
+    var next = near;
     for (var k = S[SKIN_ROW + near]; k < S[SKIN_ROW + near + 1]; k++) {
       let c = ids(SKIN_FACES + 3 * S[SKIN_OF + k]);
       for (var q = 0u; q < 3; q++) { d = skinAt(c[q], f.to) - p; if (dot(d, d) < best) { best = dot(d, d); next = c[q]; } }
@@ -132,6 +124,24 @@ fn closest(p: vec3f, a: vec3f, b: vec3f, c: vec3f) -> Spot {
     if (next == near) { break; }
     near = next;
   }
+  return near;
+}
+@compute @workgroup_size(64) fn scout(@builtin(global_invocation_id) g: vec3u) { if (g.x < SCOUTS_) { K[SCOUT_AT + g.x] = vec4f(skinAt(S[SCOUTS + g.x], f.to), 0); } }
+// Another part of the body may have come nearer than the one a point lies on: a few points all over the skin tell. A point that is already
+// pressed into the skin stays where it is, or it would come out on the other side
+@compute @workgroup_size(16) fn seek(@builtin(global_invocation_id) g: vec3u) {
+  let i = g.x; if (i >= N) { return; }
+  let p = X[POS + i].xyz; var best = 1e9; var k = 0u;
+  for (var j = 0u; j < SCOUTS_; j++) { let d = K[SCOUT_AT + j].xyz - p; let q = dot(d, d); if (q < best) { best = q; k = j; } }
+  let other = slide(S[SCOUTS + k], p, 12);
+  if (f.first == 1) { C[NEAR_AT + i] = other; return; }
+  let near = slide(C[NEAR_AT + i], p, 4); let d = p - skinAt(near, f.to); let r = p - skinAt(other, f.to);
+  let inside = dot(d, K[OUT + near].xyz) < 0 && dot(d, d) < 0.0016;
+  C[NEAR_AT + i] = select(near, other, dot(r, r) < dot(d, d) && !inside);
+}
+@compute @workgroup_size(64) fn lie(@builtin(global_invocation_id) g: vec3u) {
+  let i = g.x; if (i >= N) { return; }
+  let p = X[POS + i].xyz; let near = slide(C[NEAR_AT + i], p, 4);
   C[NEAR_AT + i] = near;
   var best = 1e9; var on = vec3f(0); var way = K[OUT + near].xyz; var slide = vec3f(0);
   for (var k = S[SKIN_ROW + near]; k < S[SKIN_ROW + near + 1]; k++) {
@@ -544,8 +554,8 @@ fn shown(i: u32) -> vec3f { return vec3f(D[6 * i], D[6 * i + 1], D[6 * i + 2]); 
 fn looks(i: u32) -> vec3f { return vec3f(D[6 * i + 3], D[6 * i + 4], D[6 * i + 5]); }
 fn show(i: u32, p: vec3f) { D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p.z; }
 @compute @workgroup_size(64) fn drawPlace(@builtin(global_invocation_id) g: vec3u) {
-  let i = g.x; if (i >= SHOWN_FABRIC) { return; } var p = vec3f(0); var most = 0.0; var own = i;
-  for (var k = S[FINER_START + i]; k < S[FINER_START + i + 1]; k++) { let w = num(FINER_SHARE + k); let j = S[FINER_FROM + k]; p += w * at_(j); if (w > most) { most = w; own = j; } }
+  let i = g.x; if (i >= SHOWN_FABRIC) { return; } var p = vec3f(0); var most = 0.0; var own = i; var wet = 0.0;
+  for (var k = S[FINER_START + i]; k < S[FINER_START + i + 1]; k++) { let w = num(FINER_SHARE + k); let j = S[FINER_FROM + k]; p += w * at_(j); wet += w * X[SOAK + j].x; if (w > most) { most = w; own = j; } }
   let near = C[NEAR_AT + own]; let above = num(ABOVE + i); var best = 1e9; var on = vec3f(0); var way = vec3f(0); var look = near;
   for (var hop = 0; hop < 3; hop++) {
     var d = bared(look) - p; var b = dot(d, d); let from_ = look;
@@ -557,7 +567,7 @@ fn show(i: u32, p: vec3f) { D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p
     if (far < best) { best = far; on = s.at; way = unit(K[OUT + c.x].xyz * s.share.x + K[OUT + c.y].xyz * s.share.y + K[OUT + c.z].xyz * s.share.z); }
   }
   if (best < 0.02) { let d = p - on; let side = sign(dot(d, way)); if (best * side < above) { p = on + select(way, unit(d) * side, best > 1e-4) * above; } }
-  show(i, p);
+  show(i, p); D[WETS + i] = wet;
 }
 @compute @workgroup_size(64) fn drawLook(@builtin(global_invocation_id) g: vec3u) {
   let i = t.start + g.x; if (g.x >= t.many) { return; } var n = vec3f(0);
@@ -572,7 +582,9 @@ fn show(i: u32, p: vec3f) { D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p
 // how far the clothes press every point of the character in, in the numbers of its file
 @compute @workgroup_size(64) fn drawDents(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= B) { return; } let d = -three(SKIN_LOOK + 3 * i) * K[DENT + i].x;
-  for (var k = S[OWN_ROW + i]; k < S[OWN_ROW + i + 1]; k++) { let o = DENTS + 3 * S[OWN_OF + k]; D[o] = d.x; D[o + 1] = d.y; D[o + 2] = d.z; }
+  for (var k = S[OWN_ROW + i]; k < S[OWN_ROW + i + 1]; k++) {
+    let j = S[OWN_OF + k]; let o = DENTS + 3 * j; D[o] = d.x; D[o + 1] = d.y; D[o + 2] = d.z; D[PRESSURE + j] = K[FEEL_A + i].z;
+  }
 }
 `;
 };

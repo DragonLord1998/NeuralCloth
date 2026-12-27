@@ -157,6 +157,23 @@ def stuck(body, x):
     return dict(still=np.linalg.solve(A[..., :3], (x - A[..., 3])[..., None])[..., 0], still_bones=most, still_shares=share)
 
 
+def near(body, x, reach=0.10, many=128):
+    """a few points of the skin that can come upon the fabric soon: how fast they move tells how many steps a picture needs"""
+    d, _ = cKDTree(x).query(body.v, distance_upper_bound=reach)
+    i = np.flatnonzero(np.isfinite(d))
+    return i[np.linspace(0, len(i) - 1, min(many, len(i))).astype(int)]
+
+
+def scouts(x, many=512):
+    """points spread evenly over the whole skin: always the one that is furthest from all before it. From the nearest one of them the nearest
+    point of the skin is found by sliding"""
+    out, far = [0], np.linalg.norm(x - x[0], axis=1)
+    while len(out) < min(many, len(x)):
+        out.append(int(far.argmax()))
+        far = np.minimum(far, np.linalg.norm(x - x[out[-1]], axis=1))
+    return np.array(out)
+
+
 def prepare(clothes):
     from .notions import EASING
 
@@ -164,7 +181,7 @@ def prepare(clothes):
     room, sets = limbs(b)
     a = dict(
         x=S.x, faces=S.f, layer=S.layer, same=S.same, grip=S.grip, pair=S.pair, pair_zip=S.pair_zip, pair_open=S.pair_open, pair_shut=S.pair_shut,
-        **rest(b, S), **feel(S, k.feels), **stuck(b, S.x), **room, **pressed(b, S),
+        **rest(b, S), **feel(S, k.feels), **stuck(b, S.x), **room, **pressed(b, S), near=near(b, S.x), scouts=scouts(b.v),
         skin=b.file, skin_faces=b.f, bones=b.bones, weights=b.weights, pick=b.pick, own=b.own, soft=b.soft, skin_start=b.v,
         parent=np.maximum(np.asarray(c.parent), -1) + 1, joints=c.file_joints, fitting=c.matrices(*b.fitting).reshape(-1, 12),
         shown=k.faces, cut=k.cut, above=k.above, hidden=k.hidden,
@@ -187,7 +204,7 @@ def prepare(clothes):
         hips=int(c.roles["hips"]),
         rooms=sets,
         press=small("NARROW BROADER BESIDE BROAD ROOM FREE SWELL LESS GIVE LAG REST WEIGHT NEAR HUG CLOSE") | dict(easing=EASING),
-        moves=small("RADIUS OWN FIRM ZIP_K ZIP_OPEN ZIP_CLOSE APART FLAT PART FIN FASTEST GROUND CLING AIR JUMP"),
+        moves=small("RADIUS OWN FIRM ZIP_K ZIP_OPEN ZIP_CLOSE APART FLAT PART FIN FASTEST GROUND CLING AIR JUMP STRIDE FINEST"),
         water=small("CREEP DOWN DRIPS DAMP DRY"),
         solver=dict(gravity=9.81, damping=0.6, own_firm=1000.0, slip=0.05),
     )
@@ -199,10 +216,16 @@ def prepare(clothes):
         kind = np.float32 if q.dtype.kind == "f" else np.uint8 if q.dtype.kind == "b" else np.uint32
         out[name] = np.ascontiguousarray(q, kind)
     # numbers of skin points and bones fit into two bytes on all but the finest characters
-    for name in ("skin_faces", "feels", "pick", "own", "bones", "main", "still_bones", "limb", "other", "limb_near", "under"):
+    for name in ("skin_faces", "feels", "pick", "own", "bones", "main", "still_bones", "limb", "other", "limb_near", "under", "near", "scouts"):
         if out[name].max(initial=0) < 65536:
             out[name] = out[name].astype(np.uint16)
     return dict(out, about=about)
+
+
+def moving(character, motion, fps=30):
+    """a movement for a page that cannot work one out itself: the matrices of all bones, pictures x bones x 12"""
+    at = [motion.on(character, i / fps) for i in range(round(motion.seconds * fps) + 1)]
+    return np.array([character.matrices(T, character.places(T, hips)) for T, hips in at], np.float32).reshape(len(at), -1, 12)
 
 
 def pack(packet):

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NeuralCloth in a page</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ink: #1d232b;
+        --back: #e9ebee;
+        --line: #b9c0c9;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: #e6e9ed;
+          --back: #22262c;
+          --line: #4a525d;
+        }
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--back);
+        color: var(--ink);
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      form {
+        position: fixed;
+        left: 16px;
+        bottom: 16px;
+        display: grid;
+        gap: 8px;
+        max-width: calc(100% - 32px);
+      }
+      label {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      input[type='range'] {
+        width: 160px;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 12px;
+      }
+      #says {
+        position: fixed;
+        left: 16px;
+        top: 16px;
+        margin: 0;
+        max-width: calc(100% - 32px);
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <p id="says" role="status">Loading</p>
+    <form onsubmit="return false;">
+      <label id="zip" hidden>Open <input type="range" min="0" max="1" step="0.01" value="0" /></label>
+      <label id="tight">Tighter <input type="range" min="-8" max="12" step="1" value="0" /></label>
+      <label id="wind">Wind <input type="range" min="0" max="8" step="0.5" value="0" /></label>
+      <span><button type="button" id="water">Water</button> <button type="button" id="again">From the beginning</button></span>
+    </form>
+    <script type="module" src="browser.js"></script>
+  </body>
+</html>

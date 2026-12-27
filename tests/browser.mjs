@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT ? pathToFileURL(process.env.PLAYWRIGHT) : 'playwright').then((m) => m.default || m);
 const root = fileURLToPath(new URL('..', import.meta.url)),
   data = process.argv[2];
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json' };
 const server = createServer(async (ask, answer) => {
   const path = normalize(decodeURIComponent(new URL(ask.url, 'http://x').pathname));
   const file = path.startsWith('/data/') ? join(data, basename(path)) : join(root, path);

@@ -2,7 +2,7 @@
 <meta charset="utf-8" />
 <title>NeuralCloth: the simulation in a browser</title>
 <script type="module">
-  import { play } from './play.js';
+  import { play } from './play.mjs';
   const get = async (name) => (await fetch('/data/' + name)).arrayBuffer();
   const put = (name, data) => fetch('/data/' + name, { method: 'PUT', body: data });
   play(navigator.gpu, get, put).then(

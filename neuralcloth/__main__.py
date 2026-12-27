@@ -1,6 +1,6 @@
 """python -m neuralcloth wear garments/tshirt.json --character alex.glb --motion sway.motion.json --out dressed.glb
 python -m neuralcloth show garments/*.json --character alex.glb --motion sway.motion.json
-python -m neuralcloth prepare garments/tshirt.json --character alex.glb --out tshirt.cloth"""
+python -m neuralcloth prepare garments/tshirt.json --character alex.glb --motion sway.motion.json --out tshirt.cloth"""
 
 import argparse
 import json
@@ -24,6 +24,7 @@ def main():
         )
         if name == "prepare":
             p.add_argument("--out", required=True, help=".cloth, to be read by readPrepared of js/clothes.js")
+            p.add_argument("--motion", help=".motion.json that goes along, for examples/browser.html")
             continue
         p.add_argument("--motion", required=name == "wear", nargs="+" if name == "show" else None, help=".motion.json")
         p.add_argument("--device", default="cpu", help="cpu, or cuda for an NVIDIA card")
@@ -49,9 +50,12 @@ def main():
     names = ", ".join(r.get("name", "garment") for r in k.recipes)
     print(f"{names}: cut and sewn in {time.time() - t:.0f} s, {len(k.sewn.x)} points", flush=True)
     if q.todo == "prepare":
-        from .prepare import write
+        from .prepare import moving, write
 
-        return print(f"{q.out}: {write(q.out, k.prepare()).stat().st_size / 1e6:.1f} MB")
+        packet = k.prepare()
+        if q.motion:
+            packet["moving"] = moving(k.character, nce.Motion.load(q.motion))
+        return print(f"{q.out}: {write(q.out, packet).stat().st_size / 1e6:.1f} MB")
     from .film import Film
 
     if q.open is not None:

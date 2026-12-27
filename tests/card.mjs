@@ -3,7 +3,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { play } from './play.js';
+import { play } from './play.mjs';
 
 const { create, globals } = await import(process.env.WEBGPU ? pathToFileURL(process.env.WEBGPU) : 'webgpu');
 Object.assign(globalThis, globals);

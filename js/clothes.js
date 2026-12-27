@@ -6,6 +6,7 @@
 //                                                   // Each a Float32Array, or a GPUBuffer that is used as it is
 //   clothes.drawn                                   // { buffer, offset, size }: place and direction of every point, 24 bytes each, to draw from
 //   clothes.dents                                   // the same for the skin: n x 3, how far the clothes press it in; add it to the offset
+//   clothes.wet, clothes.pressure                   // the same: how wet each point of the fabric is, how hard each point of the skin is pressed
 //   clothes.faces, clothes.parts, clothes.home, clothes.hidden     // what does not change
 import { clothesCode } from './clothes.wgsl.js';
 
@@ -72,6 +73,9 @@ const length = (a, i) => Math.hypot(a[3 * i], a[3 * i + 1], a[3 * i + 2]);
 const sub = (a, i, b, j) => [a[3 * i] - b[3 * j], a[3 * i + 1] - b[3 * j + 1], a[3 * i + 2] - b[3 * j + 2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
+// one row of a bone's matrix times a place
+const dot4 = (m, o, a, i) => m[o] * a[i] + m[o + 1] * a[i + 1] + m[o + 2] * a[i + 2] + m[o + 3];
+
 // directions and share of the area of every point of a mesh
 function looksOf(x, faces) {
   const n = new Float32Array(x.length),
@@ -126,7 +130,7 @@ function restOf(p, tighter) {
 export async function createClothes(device, prepared, options = {}) {
   const p = prepared,
     about = p.about,
-    { hz = 60, finest = 120, sweeps = 8, eager = 1, agrees = 4 } = options;
+    { hz = 60, finest = about.moves.finest, sweeps = 8, eager = 1, agrees = 4 } = options;
   const n = p.x.length / 3,
     m = p.faces.length / 3,
     e = p.edges.length / 2,
@@ -186,7 +190,7 @@ export async function createClothes(device, prepared, options = {}) {
     ...Object.fromEntries(
       (
         'skin skin_faces bones weights pick core main soft limb limb_set other limb_near limb_share faces edges same hinge fold stretch mass drinks dry_long ' +
-        'on_skin on_cloth grip pair pair_zip pair_open pair_shut still still_bones still_shares under feels above shown'
+        'on_skin on_cloth grip pair pair_zip pair_open pair_shut still still_bones still_shares under feels above shown scouts'
       )
         .split(' ')
         .map((k) => [k, p[k]]),
@@ -236,9 +240,12 @@ export async function createClothes(device, prepared, options = {}) {
   const VT = 8,
     EE = 6,
     align = (bytes) => Math.ceil(bytes / 256) * 256;
-  const dentsAt = align(24 * points); // where the dents begin, bytes
+  const dentsAt = align(24 * points), // where they begin in the buffer that is drawn from, bytes
+    wetAt = dentsAt + align(12 * skinPoints),
+    pressureAt = wetAt + align(4 * points);
   const count = {
-    N: n, F: m, E: e, B: b, L: p.limb.length, U: u, FELT: felt, BOXES, AIR_WIDE: AIR, VT_MOST: VT, EE_MOST: EE, SHOWN_FABRIC: fabric, TRIMS: trims, DENTS: dentsAt / 4,
+    N: n, F: m, E: e, B: b, L: p.limb.length,
+    SCOUTS_: p.scouts.length, U: u, FELT: felt, BOXES, AIR_WIDE: AIR, VT_MOST: VT, EE_MOST: EE, SHOWN_FABRIC: fabric, TRIMS: trims, DENTS: dentsAt / 4, WETS: wetAt / 4, PRESSURE: pressureAt / 4,
   }; // prettier-ignore
   const seek = Math.max(0.02, 0.6 * about.size);
   const more = {
@@ -265,12 +272,12 @@ export async function createClothes(device, prepared, options = {}) {
   const joints = p.parent.length;
   const S = buffer(4 * size, store, 'clothes: tables'),
     X = buffer(16 * 9 * n, store, 'clothes: fabric'),
-    K = buffer(16 * (7 * b + p.limb.length + m + e), store, 'clothes: skin'),
+    K = buffer(16 * (7 * b + p.limb.length + p.scouts.length + m + e), store | use.VERTEX, 'clothes: skin'),
     A = buffer(4 * (10 * n + 5 * u + 1 + 2 * BOXES + 4 * AIR ** 3), store, 'clothes: sums'),
     C = buffer(4 * (n * (2 + VT) + e * (1 + EE) + m + e), store, 'clothes: lists'),
     M = buffer(48 * joints, store, 'clothes: bones'),
     O = buffer(12 * skinPoints, store, 'clothes: offset'),
-    D = buffer(dentsAt + 12 * skinPoints, store | use.VERTEX, 'clothes: drawn'),
+    D = buffer(pressureAt + 4 * skinPoints, store | use.VERTEX, 'clothes: drawn'),
     frames = buffer(SLOT * (STEPS + 1), use.UNIFORM | use.COPY_DST, 'clothes: numbers'),
     turnSlots = buffer(256 * (turns.length + 2), use.UNIFORM | use.COPY_DST, 'clothes: turns');
   device.queue.writeBuffer(S, 0, words);
@@ -293,7 +300,7 @@ export async function createClothes(device, prepared, options = {}) {
     );
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
   const names =
-    'skinMove skinLook limbFeel skinPlace seek lie still begin drift agreePoints agreeEdges agree go guess finish clear sort findPoints findEdges hold calm touchPoints touchEdges settle ' +
+    'skinMove skinLook limbFeel skinPlace scout seek lie still begin drift agreePoints agreeEdges agree go guess finish clear sort findPoints findEdges hold calm touchPoints touchEdges settle ' +
     'pressClear pressLoad pressOne pressTwo pressThree soak dry carry drawPlace drawLook drawTrims drawDents';
   const pipes = Object.fromEntries(
     await Promise.all(
@@ -333,27 +340,19 @@ export async function createClothes(device, prepared, options = {}) {
     return [0, 1, 2].map((r) => q.reduce((s, v, k) => s + v * bones[12 * j + 4 * r + k], 0));
   };
 
-  // how far the bones take the fabric in one picture, beyond what the hips do: told by a few of its points
-  const some = Uint32Array.from({ length: Math.min(n, 96) }, (_, k) => Math.floor((k * n) / Math.min(n, 96)));
+  // how far the skin near the clothes goes in one picture, beyond what the hips do: told by a few of its points
   let were = null;
   function travels(bones, way) {
-    const are = new Float32Array(3 * some.length);
-    some.forEach((i, k) => {
-      for (let q = 0; q < 6; q++) {
-        const w = p.still_shares[6 * i + q],
-          o = 12 * p.still_bones[6 * i + q];
-        if (w)
-          for (let r = 0; r < 3; r++)
-            are[3 * k + r] +=
-              w *
-              (bones[o + 4 * r] * p.still[3 * i] +
-                bones[o + 4 * r + 1] * p.still[3 * i + 1] +
-                bones[o + 4 * r + 2] * p.still[3 * i + 2] +
-                bones[o + 4 * r + 3]);
+    const are = new Float32Array(3 * p.near.length);
+    p.near.forEach((i, k) => {
+      for (let q = 0; q < 4; q++) {
+        const w = p.weights[4 * i + q],
+          o = 12 * p.bones[4 * i + q];
+        for (let r = 0; r < 3; r++) are[3 * k + r] += w * dot4(bones, o + 4 * r, p.skin, 3 * i);
       }
     });
     let far = 0;
-    if (were) for (let k = 0; k < some.length; k++) far = Math.max(far, Math.hypot(...way.map((v, r) => are[3 * k + r] - were[3 * k + r] - v)));
+    if (were) for (let k = 0; k < p.near.length; k++) far = Math.max(far, Math.hypot(...way.map((v, r) => are[3 * k + r] - were[3 * k + r] - v)));
     were = are;
     return far;
   }
@@ -370,7 +369,7 @@ export async function createClothes(device, prepared, options = {}) {
     const way = start || !before ? [0, 0, 0] : now.map((v, k) => v - before[k]);
     before = now;
     // fast movements need more steps, and in each step everything that is near is looked for twice
-    const looks = Math.ceil((onCard ? 0 : travels(bones, way)) / (0.4 * seek));
+    const looks = Math.ceil((onCard ? 0 : travels(bones, way)) / about.moves.stride);
     const steps = Math.min(STEPS, Math.max(1, Math.round(dt * hz), Math.min(looks, Math.round(dt * finest))));
     const rounds = options.rounds || (onCard || looks > Math.round(dt * hz) ? 2 : 1);
     for (const z of zips) z.at += Math.min(Math.max(z.to - z.at, -about.moves.zip_close * dt), about.moves.zip_open * dt);
@@ -381,7 +380,6 @@ export async function createClothes(device, prepared, options = {}) {
       f32.set([h, dt, s / steps, (s + 1) / steps, 0, 0, 0], o);
       u32[o + 7] = picture;
       f32.set(wind, o + 8);
-      u32[o + 11] = 24;
       f32.set(
         [0, Math.exp(-about.solver.damping * h), drop ? drop.much : 0, drop && drop.at ? drop.reach : 0, ...((drop && drop.at) || [0, 0, 0])],
         o + 12,
@@ -413,7 +411,11 @@ export async function createClothes(device, prepared, options = {}) {
       run('soak', n);
       run('dry', n);
     }
-    run('seek', start ? n : Math.ceil(n / 24), 16);
+    const find = () => {
+      run('scout', p.scouts.length);
+      run('seek', n, 16);
+    };
+    if (start) find();
     const look = () => {
       run('clear', Math.max(2 * BOXES, n), 256);
       run('sort', Math.max(m, e));
@@ -432,6 +434,7 @@ export async function createClothes(device, prepared, options = {}) {
         run('agree', n);
       }
       run('go', n);
+      find();
       for (let r = 0; r < rounds; r++) {
         run('lie', n);
         look();
@@ -546,6 +549,11 @@ export async function createClothes(device, prepared, options = {}) {
     state,
     drawn: { buffer: D, offset: 0, size: 24 * points },
     dents: { buffer: D, offset: dentsAt, size: 12 * skinPoints },
+    // one number each: how wet every point of the fabric is, 0 to 1, and how hard the clothes press on every point of the character, N/m2
+    wet: { buffer: D, offset: wetAt, size: 4 * points },
+    pressure: { buffer: D, offset: pressureAt, size: 4 * skinPoints },
+    // the skin itself without its dents, to draw a plain figure from: place and direction, 16 bytes each, and how deep each point is pressed in
+    skin: { buffer: K, place: 0, looks: 16 * b, dent: 16 * 4 * b, faces: p.skin_faces, points: b },
     faces: p.shown,
     parts: about.parts,
     home: p.cut,
