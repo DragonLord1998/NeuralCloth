@@ -35,7 +35,7 @@ def say(text):
 class Run:
     """moves clothes in the page and, if wanted, in Python"""
 
-    def __init__(self, who, garments, motion, seconds, moments=None, python=True, options=None):
+    def __init__(self, who, garments, motion, seconds, moments=None, python=True, jump=None):
         c = person(who)
         self.k = k = Clothes(c, [HERE / f"garments/{g}.json" for g in garments], detail="coarse", hz=60)
         m = nce.Motion.load(HERE / f"examples/{motion}.motion.json")
@@ -43,8 +43,11 @@ class Run:
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             write(d / "clothes.cloth", self.p)
-            moving(c, m)[: n + 1].tofile(d / "bones.bin")
-            (d / "task.json").write_text(json.dumps(dict(dt=1 / 30, options=options or {}, moments=moments or {})))
+            bones = moving(c, m)[: n + 1]
+            if jump:  # somebody puts the character somewhere else: from this picture on, so many metres away
+                bones[jump[0] :, :, [3, 7, 11]] += np.array(jump[1], np.float32)
+            bones.tofile(d / "bones.bin")
+            (d / "task.json").write_text(json.dumps(dict(dt=1 / 30, moments=moments or {})))
             script = "browser.mjs" if os.environ.get("BROWSER") else "card.mjs"
             r = subprocess.run([os.environ.get("NODE", "node"), str(HERE / "tests" / script), str(d)], capture_output=True, text=True)
             lines = [q for q in r.stdout.splitlines() if q.startswith("{")]
@@ -135,6 +138,23 @@ def test_zip_and_water():
         f"closed again {np.median(gap[-1]):.1f} mm and at its top end {gap[-1].max():.1f} mm"
     )
     say(f"3 s after the rain the fabric still holds {100 * r.wet.mean():.0f} % of the water, the longest thread was {r.threads(r.page).max():.2f}")
+
+
+def test_touch_and_jump():
+    """a ball of 6 cm pushes into the loose front of the T-shirt, then the character stands 2 m further from one picture to the next"""
+    first = Run("sam", ["tshirt"], "sway", 0.2, python=False)
+    x, y = first.page[-1], first.p["x"]
+    front = int(np.argmin(np.abs(y[:, 0]) + np.abs(y[:, 1] - np.quantile(y[:, 1], 0.15)) - y[:, 2]))
+    at = x[front] + [0, 0, 0.045]
+    r = Run(
+        "sam", ["tshirt"], "sway", 2, {8: [["touch", [dict(at=at.tolist(), radius=0.06)]]], 25: [["touch", []]]}, python=False, jump=(40, [2, 0, 0])
+    )
+    near = lambda i: 1e3 * np.linalg.norm(r.page[i] - at, axis=1).min()
+    way = r.page[40:, :, 0].mean(1) - r.page[39, :, 0].mean()
+    assert near(8 - 1) < 50 and near(24) > 58, (near(7), near(24))
+    assert np.abs(way - 2).max() < 0.1 and r.threads(r.page[40:]).max() < 1.5 and r.crossings(r.page) == 0, (way, r.threads(r.page[40:]).max())
+    say(f"the ball pushes the fabric away: {near(7):.0f} mm from its middle before, {near(24):.0f} mm after; 60 mm is where it ends")
+    say(f"after the jump the T-shirt is still on, its longest thread {r.threads(r.page[40:]).max():.2f}")
 
 
 def test_wild():

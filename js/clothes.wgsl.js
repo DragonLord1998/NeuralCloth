@@ -19,16 +19,16 @@ const POS = 0u; const OLD = N; const AIM = 2u * N; const VEL = 3u * N; const HEL
 const RAW = 0u; const OUT = B; const WAS = 2u * B; const NOW = 3u * B; const DENT = 4u * B; const FEEL_A = 5u * B; const FEEL_B = 6u * B; const LIMB_AT = 7u * B; const SCOUT_AT = LIMB_AT + L; const BALL = SCOUT_AT + SCOUTS_;
 const PUSH = 0u; const NEXT_TO = 9u * N; const LOAD = 10u * N; const LIES = LOAD + 5u * U; const HEAD = LIES + 1u; const AIR_AT = HEAD + 2u * BOXES;
 const NEAR_AT = 0u; const MANY_VT = N; const VT = 2u * N; const MANY_EE = VT + VT_MOST * N; const EE = MANY_EE + E; const LINK = EE + EE_MOST * E;
-const GAP = 2e-5; const CLOSE = 0.001; const HARD = 2.0; const FORCE = 1e5; const STIFF = 64.0; const FAR = 1e6; const PRESSED = 2e4;
+const GAP = 2e-5; const CLOSE = 0.001; const HARD = 2.0; const FORCE = 1e5; const STIFF = 64.0; const FAR = 1e6; const TINY = 1e9;
 struct Frame {
   dt: f32, whole: f32, from_: f32, to: f32,
-  spare: vec3f, turn: u32,
-  wind: vec3f, idle: u32,
-  unused: f32, damp: f32, drops: f32, reach: f32,
-  drop: vec3f, first: u32,
+  wind: vec3f, first: u32,
+  drop: vec3f, reach: f32,
+  drops: f32, damp: f32, turn: u32, spare: u32,
   balls: array<vec4f, 4>,
   zips: array<vec4f, 4>,
   closing: array<vec4f, 4>,
+  jump: array<vec4f, 3>,
 }
 struct Turn { start: u32, many: u32, more: vec2u }
 @group(0) @binding(0) var<uniform> f: Frame;
@@ -220,10 +220,10 @@ fn share(p: vec3f, c: vec3i, k: u32) -> f32 {  // smooth, without kinks at the b
   X[HELD + i] = vec4f(u, 0);
 }
 // where folds lie squeezed together, even small differences in their ways are too much: they agree on what would run them into each other
-fn along(i: u32, u: vec3f) { let o = PUSH + 9 * i; for (var a = 0u; a < 3; a++) { atomicAdd(&A[o + a], i32(u[a] * FAR)); } atomicAdd(&A[o + 3], 1); }
+fn along(i: u32, u: vec3f) { let o = PUSH + 9 * i; for (var a = 0u; a < 3; a++) { atomicAdd(&A[o + a], i32(u[a] * TINY)); } atomicAdd(&A[o + 3], 1); }
 fn way(i: u32) -> vec3f { return X[HELD + i].xyz; }
 fn tooFar(apart: vec3f, go: vec3f) -> vec3f {
-  let far = length(apart); if (far < 1e-9) { return vec3f(0); } let n = apart / far; return n * max(-dot(go, n) - 0.4 * far, 0);
+  let far = length(apart); if (far < 1e-9) { return vec3f(0); } let n = apart / far; return n * max(-dot(go, n) - 0.4 * (far - 2 * GAP), 0);
 }
 @compute @workgroup_size(64) fn agreePoints(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; }
@@ -245,7 +245,7 @@ fn tooFar(apart: vec3f, go: vec3f) -> vec3f {
 }
 @compute @workgroup_size(64) fn agree(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; } let o = PUSH + 9 * i; let many = atomicLoad(&A[o + 3]);
-  if (many > 0) { X[HELD + i] += vec4f(vec3f(vec3i(atomicLoad(&A[o]), atomicLoad(&A[o + 1]), atomicLoad(&A[o + 2]))) / FAR / sqrt(f32(many)), 0); }
+  if (many > 0) { X[HELD + i] += vec4f(vec3f(vec3i(atomicLoad(&A[o]), atomicLoad(&A[o + 1]), atomicLoad(&A[o + 2]))) / TINY / sqrt(f32(many)), 0); }
 }
 @compute @workgroup_size(64) fn go(@builtin(global_invocation_id) g: vec3u) { let i = g.x; if (i < N) { X[POS + i] += vec4f(way(i), 0); } }
 @compute @workgroup_size(64) fn guess(@builtin(global_invocation_id) g: vec3u) {
@@ -454,7 +454,7 @@ fn feel(s: ptr<function, Sum>, q: Touch) { (*s).g -= q.force; (*s).d += vec3f(q.
   if (!(abs(det) > 1e-20)) { return; }
   let r = s.g / det;
   let step = vec3f(dot(inv, r), dot(vec3f(inv.y, a * c - e * e, d * e - a * h), r), dot(vec3f(inv.z, d * e - a * h, a * b - d * d), r));
-  let q = within(i, p - EAGER * step);
+  let q = within(i, p - step);
   if (all(q == q)) { X[POS + i] = vec4f(q, 0); }
 }
 
@@ -542,7 +542,14 @@ fn loose(i: u32) -> f32 { return clamp(num(SOFT + i) / 0.4, 0.1, 1); }
   X[SOAK + i].x = select(clamp(w, 0, 1), 0.0, w < 1e-3);
 }
 
-// ---- put somewhere else: it goes along as if it stuck to the skin ----
+// ---- put somewhere else ----
+fn jumped(p: vec3f, w: f32) -> vec4f { let q = vec4f(p, w); return vec4f(dot(f.jump[0], q), dot(f.jump[1], q), dot(f.jump[2], q), 0); }
+// the clothes, and the skin of the last picture, go along with the hips in one piece
+@compute @workgroup_size(64) fn jumpFabric(@builtin(global_invocation_id) g: vec3u) {
+  let i = g.x; if (i >= N) { return; } X[POS + i] = jumped(X[POS + i].xyz, 1); X[VEL + i] = jumped(X[VEL + i].xyz, 0);
+}
+@compute @workgroup_size(64) fn jumpSkin(@builtin(global_invocation_id) g: vec3u) { let i = g.x; if (i < B) { K[NOW + i] = jumped(K[NOW + i].xyz, 1); } }
+// into quite another pose: as if it stuck to the skin
 @compute @workgroup_size(64) fn carry(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; } var p = vec3f(0);
   for (var k = 0u; k < 6; k++) { p += num(STILL_SHARES + 6 * i + k) * bone(S[STILL_BONES + 6 * i + k], three(STILL + 3 * i)); }
