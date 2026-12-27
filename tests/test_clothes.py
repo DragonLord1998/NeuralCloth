@@ -421,6 +421,18 @@ def test_mistakes_are_explained():
     say("mistakes in a recipe are named")
 
 
+def test_list_for_the_browser():
+    """browser.json names what a page can load from here while it runs: every module of Python that cuts or simulates, and nothing that is not there"""
+    root = Path(__file__).resolve().parents[1]
+    d = json.loads((root / "browser.json").read_text(encoding="utf-8"))
+    for name, p in d["python"].items():
+        there = {f.name for f in (root / p["at"]).glob("*.py")} - {"__main__.py", "film.py", "show.py"}
+        assert there == set(p["files"]), f"{name}: {there ^ set(p['files'])}"
+    for f in (*d.get("modules", {}).values(), *(f for v in d.get("files", {}).values() for f in v)):
+        assert (root / f).is_file(), f
+    assert {f.name for f in (root / "garments").glob("*.json")} == {Path(f).name for f in d["files"]["garments"]}
+
+
 if __name__ == "__main__":
     bad, many, all_of_it = 0, 0, time.time()
     for name, run in list(globals().items()):

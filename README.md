@@ -63,6 +63,10 @@ The first `step` also puts the clothes on, which takes longer.
 - [x] The same in a web page with WebGPU, in real time ([docs/browser.md](docs/browser.md))
 - [x] Cutting and sewing with nothing but NumPy and SciPy, so that they can run in a page as well
 
+## From a web page, while it runs
+
+Everything here is also at `https://dragonlord1998.github.io/NeuralCloth/`, as it lies in this folder, a minute after every change. A page can load it from there without a copy or a build: `import { createClothes } from 'https://dragonlord1998.github.io/NeuralCloth/js/clothes.js'`. `browser.json` says what there is to load. [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio) takes its parts that way.
+
 ## What is open
 
 - The way over an NVIDIA card in Python (`--device cuda`) has never been run. Expect mistakes there.
