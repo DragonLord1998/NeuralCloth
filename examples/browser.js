@@ -10,7 +10,7 @@ const $ = (q) => document.querySelector(q),
   canvas = $('canvas');
 
 const LOOK = /* wgsl */ `
-struct Eye { view: mat4x4f, from: vec3f, time: f32 }
+struct Eye { view: mat4x4f, place: vec3f, time: f32 }
 @group(0) @binding(0) var<uniform> eye: Eye;
 struct Seen { @builtin(position) at: vec4f, @location(0) p: vec3f, @location(1) n: vec3f, @location(2) colour: vec3f, @location(3) wet: f32 }
 fn seen(p: vec3f, n: vec3f, colour: vec3f, wet: f32) -> Seen { return Seen(eye.view * vec4f(p, 1), p, n, colour, wet); }
@@ -21,7 +21,7 @@ fn seen(p: vec3f, n: vec3f, colour: vec3f, wet: f32) -> Seen { return Seen(eye.v
 }
 @fragment fn shade(s: Seen, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   if (s.colour.r < 0) { return vec4f(0, 0, 0, 0.10 * exp(-dot(s.p.xz, s.p.xz) * 3)); }
-  let n = normalize(s.n) * select(-1.0, 1.0, front); let v = normalize(eye.from - s.p); let l = normalize(vec3f(0.5, 0.9, 0.6));
+  let n = normalize(s.n) * select(-1.0, 1.0, front); let v = normalize(eye.place - s.p); let l = normalize(vec3f(0.5, 0.9, 0.6));
   let c = s.colour * (1 - 0.45 * s.wet) * select(0.6, 1.0, front);
   let light = 0.35 + 0.25 * n.y + 0.75 * max(dot(n, l), 0); let shine = pow(max(dot(n, normalize(l + v)), 0), 60) * 0.5 * s.wet;
   return vec4f(pow(c * light + shine, vec3f(1 / 2.2)), 1);
@@ -72,7 +72,10 @@ async function start() {
     };
   const colours = new Float32Array((clothes.drawn.size / 24) * 4);
   for (const [, colour, a, o] of clothes.parts) for (let k = 3 * a; k < 3 * o; k++) colours.set(linear(colour), 4 * clothes.faces[k]);
-  const even = new Uint32Array(clothes.skin.faces),
+  // what lies under fabric is left out: with fabric as coarse as this, skin would show between its points
+  const under = new Uint8Array(clothes.skin.points + 1);
+  clothes.hidden.forEach((yes, i) => yes && (under[packet.own[i]] = 1));
+  const even = new Uint32Array(clothes.skin.faces).filter((_, i, all) => [0, 1, 2].some((k) => !under[all[i - (i % 3) + k]])),
     buffers = { cloth: filled(clothes.faces, U.INDEX), skin: filled(even, U.INDEX), colour: filled(colours, U.VERTEX) },
     eye = device.createBuffer({ size: 80, usage: U.UNIFORM | U.COPY_DST });
   const module = device.createShaderModule({ code: LOOK }),
