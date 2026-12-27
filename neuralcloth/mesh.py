@@ -425,7 +425,10 @@ def loops(f):
 
 
 def open_up(f, n, cut):
-    """separates the triangles along these edges -> triangles, and for every point the one it came from"""
+    """separates the triangles along these edges -> triangles, and for every point the one it came from. The side to the left of
+    the edges, as they are directed, keeps the old points, so that a side of a zip is the same side all along"""
+    ways = set(map(tuple, np.asarray(cut).tolist()))
+    keeps = {(t, p) for t, c in enumerate(f.tolist()) for k in range(3) if (c[k], c[(k + 1) % 3]) in ways for p in (c[k], c[(k + 1) % 3])}
     cut = {(min(a, b), max(a, b)) for a, b in np.asarray(cut).tolist()}
     g, origin, around = f.copy(), list(range(n)), {a: [] for e in cut for a in e}
     for t, corners in enumerate(f.tolist()):
@@ -438,7 +441,7 @@ def open_up(f, n, cut):
             for b in f[t].tolist():
                 if b != a and (min(a, b), max(a, b)) not in cut:
                     beside.setdefault(b, []).append(t)
-        left, first = set(T), True
+        left, parts = set(T), []
         while left:
             part, todo = set(), [min(left)]
             while todo:
@@ -447,11 +450,12 @@ def open_up(f, n, cut):
                     part.add(t)
                     todo += [u for b in f[t].tolist() if b != a for u in beside.get(b, []) if u not in part]
             left -= part
-            if not first:
-                for t in part:
-                    g[t][f[t] == a] = len(origin)
-                origin.append(a)
-            first = False
+            parts.append(part)
+        parts.sort(key=lambda part: not any((t, a) in keeps for t in part))
+        for part in parts[1:]:
+            for t in part:
+                g[t][f[t] == a] = len(origin)
+            origin.append(a)
     return g, np.array(origin)
 
 

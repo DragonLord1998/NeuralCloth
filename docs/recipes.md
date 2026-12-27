@@ -62,6 +62,6 @@ Every entry of `sewn` has a `kind` and a place `at`.
 | `strap` | a leather strap |
 | `seam`, `stitch` | makes the fabric stiffer along the line |
 
-`at` is one of `front`, `back`, `front + 6 cm` (to the character's left), `sides`, `over the shoulders`, `top`, `hem`, `cuffs`, or any place from the table above, for a line around the body or both limbs. Lines that run up and down may have `from` and `to`. `colour` and, for things that open, `open` (0 to 1) can be added.
+`at` is one of `front`, `back`, `front + 6 cm` (to the character's left), `sides`, `over the shoulders` (from the back over both shoulders to the front), `top`, `hem`, `cuffs`, or any place from the table above, for a line around the body or both limbs. Lines that run up and down may have `from` and `to`. `colour` and, for things that open, `open` (0 to 1) can be added.
 
 Every outer edge is hemmed without being told.

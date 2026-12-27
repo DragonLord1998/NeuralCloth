@@ -27,7 +27,8 @@ PINCHED = 6.0  # an edge this many times as long as it was cut is held between t
 CAUGHT = 15.0  # beyond this the whole garment flies apart within a few pictures
 FASTEST = 8.0  # m/s; hands reach about 6
 SAFE = 0.004  # metres above the skin at which fabric is put back
-GROUND = 0.003  # metres: fabric lies at least this high above the floor
+GROUND = 0.006  # metres the floor lies lower for the solver: it keeps fabric off by RADIUS, which would be visible there
+WIDE = 15.0  # metres of floor to each side; it goes along in steps when somebody walks far
 JUMP = 0.5  # metres: when the hips go further than this in one step, the character was put somewhere else
 STRIDE = 0.02  # metres: on the processor the skin under the clothes goes no further than this in one step, if FINEST allows it
 FINEST = 240  # steps a second
@@ -104,7 +105,11 @@ class Cloth:
             query_radius=0.02,
         )
         self.model = builder.build(material(N, both), P, filter_rings=rings)
-        self.solver = N.Solver(self.model, self.net, self.posed.f, config=C, detector=None if self.card else nedo.Finder(self.model))
+        n = len(self.body.v)
+        ground = self.on([[n, n + 2, n + 1], [n, n + 3, n + 2]], L)
+        self.solver = N.Solver(
+            self.model, self.net, torch.cat((self.posed.f, ground)), config=C, detector=None if self.card else nedo.Finder(self.model)
+        )
         if len(S.pair):
             self.stitches = self.stitch.clone()
             none = torch.zeros(0, dtype=L, device=self.dev)
@@ -192,7 +197,9 @@ class Cloth:
         before = way[-2] if n > 1 else self.was
         speed = (target - before) * (n / dt)
         if not self.carry(M, target, speed, dt):
-            C, prev = [], self.was
+            on = self.floor(hips)
+            way = [torch.cat((b, on)) for b in way]
+            C, prev = [], torch.cat((self.was, on))
             for b in way:
                 C.append(self.N.Control(prev, b))
                 prev = b
@@ -216,6 +223,11 @@ class Cloth:
             self.press.step(self.x, skin, m, self.since)
             self.since = 0.0
         self.bared = skin - m * self.press.sink[:, None] if self.press else skin
+
+    def floor(self, hips):
+        """the floor under the character as four more points of the skin"""
+        x, z = (2 * WIDE / 3 * round(float(hips[k]) / (2 * WIDE / 3)) for k in (0, 2))
+        return self.on([[x + a * WIDE, -GROUND, z + b * WIDE] for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
 
     def solve(self, controls):
         """on the card a fixed number of iterations, which is what makes it fast; on the processor as many as it takes"""
@@ -385,7 +397,7 @@ class Cloth:
         self.quiet = self.quiet + dt if self.carried == 1.0 else 0.0
         self.skin.update(target)
         lift(self.skin, speed, x, v, SAFE, 0.15)
-        x[:, 1].clamp_(min=GROUND)
+        x[:, 1].clamp_(min=0)
         self.put(x, v if self.quiet else torch.zeros_like(x))
         # crossings would stay for good once the solver has them: it lets go when there are none, and after a while in any case
         if self.quiet > 0.2 and (self.check()["crossings"] == 0 or self.quiet > 4.0):
@@ -444,12 +456,12 @@ class Cloth:
             v.mul_((FASTEST / speed.clamp_min(1e-6)).clamp(max=1.0))
 
     def above(self):
-        """nothing falls through the floor, and what lies there does not slide"""
+        """nothing falls through the floor, however fast"""
         x, v = self.x, self.state.velocity
-        low = x[:, 1] < GROUND
+        low = x[:, 1] < 0
         if low.any():
-            v[low] = v[low] * torch.tensor([0.5, 0.0, 0.5], device=v.device)
-            x[:, 1].clamp_(min=GROUND)
+            v[low, 1] = v[low, 1].clamp_min(0)
+            x[:, 1].clamp_(min=0)
 
     def free(self, target, speed):
         """fabric that a fast movement has left under the skin comes out again, unless it would then run through other fabric"""

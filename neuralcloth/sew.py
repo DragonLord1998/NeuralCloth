@@ -98,10 +98,30 @@ def sew(piece):
     S.hard, S.pull, S.grip = np.concatenate(hard), pull[origin], grip[origin]
     other = np.arange(n)
     other[origin[new]] = new
+    there, S.lines = set(map(tuple, mesh.edges(g).tolist())), []
     for q in lines:
-        q["twin"] = other[q["path"]]
-    S.lines, S.layer, S.size = lines, np.zeros(len(S.x), int), piece.size
+        if q["opens"] or q["cut"]:
+            S.lines.append(dict(q, twin=other[q["path"]]))
+        else:
+            for path, whole in crossing(q["path"], q["whole"], other, there):
+                long = np.linalg.norm(np.diff(S.x[path], axis=0), axis=1).sum()
+                S.lines.append(dict(q, path=path, twin=path, whole=whole, ring=q["whole"], long=long))
+    S.layer, S.size = np.zeros(len(S.x), int), piece.size
     return S
+
+
+def crossing(path, whole, other, there):
+    """A belt or an elastic that crosses a zip is open where the zip is: a ring becomes a band from one of its sides to the other"""
+    pieces = []
+    for a, b in zip(path[:-1].tolist(), path[1:].tolist()):
+        p, q = next((p, q) for p in (a, other[a]) for q in (b, other[b]) if (min(p, q), max(p, q)) in there)
+        if pieces and pieces[-1][-1] == p:
+            pieces[-1].append(q)
+        else:
+            pieces.append([p, q])
+    if whole and len(pieces) > 1 and pieces[-1][-1] == pieces[0][0]:
+        pieces[0] = pieces.pop() + pieces[0][1:]
+    return [(np.array(p), whole and p[0] == p[-1]) for p in pieces if len(p) > 2]
 
 
 def track(p, step=0.003):

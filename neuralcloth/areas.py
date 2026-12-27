@@ -209,8 +209,8 @@ class Area:
             middle = self.ridge_z if x else B.middle
             return [(lambda P: P.x - x, lambda P: between(P) & ((P.z - middle) * sign > 0) & (P.arm < 0.3))]
         if name == "over the shoulders" or name == "braces":
-            x = (self.neckline["side"] + 4) * k
-            return [(lambda P, s=s: P.x * s - x, lambda P: between(P) & (P.arm < 0.35)) for s in (1, -1)]
+            x = (self.neckline["side"] + (self.straps["width"] / 2 if self.straps else 4)) * k
+            return [(lambda P, s=s: P.x * s - x, lambda P: between(P) & (P.arm < 0.7)) for s in (1, -1)]
         if name == "sides":
             z = self.ridge_z
             out = lambda P, s: between(P) & (P.x * s > 0.45 * B.wide) & (P.arm < 0.45) & (P.y < L["armpit"] - 1 * k)

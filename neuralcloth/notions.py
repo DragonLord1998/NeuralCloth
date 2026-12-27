@@ -164,7 +164,7 @@ def dress_up(trims, q, x, path, twin, whole, spots_at):
         trims.add("metal", q["colour"], a, spots_at * a.long, box(0.0012, 0.005, 0.0012), (0, 0, 0.0008))
     elif kind in ("belt", "strap"):
         trims.band("leather", q["colour"], a, q["half"], 0.0042)
-        if kind == "belt" and whole:
+        if kind == "belt" and q["ring"]:
             front = a.s[x[a.path][:, 2].argmax()]
             h, metal = q["half"], q["metal"]
             for part, shift in (

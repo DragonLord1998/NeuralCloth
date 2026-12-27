@@ -4,6 +4,7 @@ weighs    kilograms a square metre
 stretch   newtons a metre against being drawn out, area the same against changing its area
 fold      how hard it folds
 on_skin, on_cloth   friction
+drinks    how many times its own weight in water it holds when it is soaked
 colour, rough, fuzz, thread   its usual colour, roughness 0 to 1, how much its fibres glow at the edge, metres between threads
 
 The numbers for stretching are far smaller than those of real fabric: a real thread hardly gives way at all, and the solver could not

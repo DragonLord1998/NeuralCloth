@@ -16,6 +16,7 @@ from .fabrics import fabric
 from .notions import Trims, dress_up
 from .sew import join, sew
 from .simulate import Cloth
+from .water import Water
 from .touch import crossings_of, keep_clear
 
 DETAIL = {"fine": 0.013, "normal": FINE, "coarse": 0.032}  # metres between the points of the fabric
@@ -58,6 +59,7 @@ class Clothes:
     cut      n x 3: the same points as they were cut and sewn, for patterns on the fabric
     skin     for every point of the character: how far the clothes press it in, in the numbers of its file (add it like the offset of the body)
     hidden   for every point of the character: it lies under fabric and need not be drawn
+    wet      for every point 0, dry, to 1, soaked
     zips     what can be opened: [{'kind', 'garment', 'at'}, ...]"""
 
     def __init__(self, character, recipes, device="cpu", detail="normal", hz=None, iterations=None, smooth=None, softness=None, press=True):
@@ -82,6 +84,7 @@ class Clothes:
         feels = [r.get("fabric", "cotton") for r in recipes]
         tight = [float(r.get("snug", 0)) / 100 for r in recipes]
         self.cloth = Cloth(self.body, self.posed, self.sewn, feels, device, hz, iterations, tight, press)
+        self.water = Water(self.cloth)
         self.crossed_at_start = crossings_of(self.sewn.x, self.sewn.f, self.sewn.same)
         self.zips = [{k: z[k] for k in ("kind", "garment", "at")} for z in self.sewn.zips]
         self.smooth = self.size > 0.015 if smooth is None else smooth
@@ -122,6 +125,13 @@ class Clothes:
             self.faces = np.concatenate((f, self.trims.f + len(x)))
             self.parts += [(n, c, a + len(f), b + len(f)) for n, c, a, b in self.trims.parts]
         self.faces = self.faces.astype(np.int32)
+        few = []  # a buckle has five bars, but it is one part
+        for name, colour, a, b in self.parts:
+            if few and few[-1][:2] == (name, colour):
+                few[-1] = (name, colour, few[-1][2], b)
+            else:
+                few.append((name, colour, a, b))
+        self.parts = few
         size = self.size / (2 if self.smooth else 1)  # between its points a triangle cuts the corner of a round limb
         own = (
             S.layer
@@ -196,6 +206,7 @@ class Clothes:
         self.worn = True
 
     def go(self, turns, places, dt, offset):
+        self.water.step(dt)
         self.cloth.step(self.posed(turns, places, offset), self.posed.matrices(turns, places), dt)
 
     def step(self, turns, places, dt, offset=None):
@@ -220,6 +231,17 @@ class Clothes:
         n = len(self.recipes)
         p = percent if isinstance(percent, (list, tuple)) else [percent] * n
         self.cloth.tight.set([(float(r.get("snug", 0)) + q) / 100 for r, q in zip(self.recipes, p)])
+
+    def soak(self, how_much=1.0, where=None, reach=0.08):
+        """water on the clothes: everywhere, or around these places in the room, metres. It makes them heavier, spreads and dries"""
+        self.water.soak(how_much, where, reach)
+
+    @property
+    def wet(self):
+        """for every drawn point how wet it is, 0 to 1"""
+        w = self.water.wet.cpu().numpy()
+        w = w if self.finer is None else self.finer @ w
+        return np.concatenate((w, np.zeros(len(self.cut) - len(w)))).astype(np.float32)
 
     def blow(self, wind):
         """wind, metres a second"""
