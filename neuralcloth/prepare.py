@@ -202,6 +202,7 @@ def prepare(clothes):
         size=float(S.size),
         height=float(c.height),
         hips=int(c.roles["hips"]),
+        hands=hands(c),
         rooms=sets,
         press=small("NARROW BROADER BESIDE BROAD ROOM FREE SWELL LESS GIVE LAG REST WEIGHT NEAR HUG CLOSE") | dict(easing=EASING),
         moves=small("RADIUS OWN FIRM ZIP_K ZIP_OPEN ZIP_CLOSE APART FLAT PART FIN FASTEST GROUND CLING AIR JUMP STRIDE FINEST"),
@@ -220,6 +221,11 @@ def prepare(clothes):
         if out[name].max(initial=0) < 65536:
             out[name] = out[name].astype(np.uint16)
     return dict(out, about=about)
+
+
+def hands(character):
+    """the bones of the hands, if it has any"""
+    return [int(character.roles[r]) for r in ("hand_l", "hand_r") if r in character.roles]
 
 
 def moving(character, motion, fps=30):

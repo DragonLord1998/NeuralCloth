@@ -28,7 +28,7 @@ wardrobe.step(encoder, { bones, offset }, dt);
 `createFabric`, `dents` and `hide` are those of [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders). `bones` and `offset` are described below.
 
 - `wear` works in the background: the page goes on drawing and calls `step` as always. The old outfit stays on until the new one lies on the body, in the pose the character has by then, and `draw` is done. Then they change places at once and `wear` says `true`. It says `false` if `wear` or `off` was called again meanwhile; what `draw` made is then not needed. What the old outfit was drawn from stays valid until the next change.
-- `off()` takes the outfit off. The characters wear a suit that is part of their skin, and that is where it ends: `drawn` is `null`, `dents` are all 0 and nothing is `hidden`. Tell `character.dents` and `character.hide` again.
+- `off()` takes the outfit off. The characters wear a suit that is part of their skin, and that is where it ends: `drawn` is `null`, and `dents` are all 0. Tell `character.dents` again.
 - `tighten(percent)` makes what is worn tighter, or looser below 0.
 - `furnish(rows)` tells what stands in the room, once, for everything that is worn from then on. The rows are described below.
 - The wardrobe has two settings. `full` is for fast graphics cards, `light` for small ones that have a room, skin and hair to draw as well; what they cost is in the README. By itself it begins with `full` and changes to `light` when the pictures of about two seconds took longer than 28 ms on average, judged by the `dt` given to `step`. If they then stay below 18 ms for ten seconds it tries `full` once more. The clothes stay the same, only the work for each picture changes, so nobody sees it. `use('full')`, `use('light')` and `use('auto')` decide it yourself, also at the start with `openWardrobe(device, { character, setting: 'light' })`; `works` says which it is now.
@@ -81,7 +81,7 @@ clothes.step(encoder, { bones, offset }, dt);
 | `clothes.dents` | points of the character x 3, metres: how far the clothes press the skin in. To be added to `offset` when the skin is drawn, not when `step` is called |
 | `clothes.pressure` | how hard they press there, newtons per square metre |
 
-Each is `{ buffer, offset, size }` and can be bound as a vertex buffer or copied. `clothes.faces`, `clothes.parts` (`[fabric, colour, from, to]`), `clothes.home` and `clothes.hidden` (what of the character lies under fabric) do not change.
+Each is `{ buffer, offset, size }` and can be bound as a vertex buffer or copied. `clothes.faces`, `clothes.parts` (`[fabric, colour, from, to]`) and `clothes.home` do not change. `clothes.hidden` is there for pages that call `character.hide`, and says that nothing is hidden: where a sleeve slips back, the arm has to be there.
 
 | To do with it | |
 | --- | --- |
@@ -92,16 +92,17 @@ Each is `{ buffer, offset, size }` and can be bound as a vertex buffer or copied
 | `touch([{ at, radius }])` | up to four balls that push the fabric: hands, a pointer |
 | `furnish(rows)` | what stands in the room, for clothes to lie on: rows of x, y, z of the middle, width, height, depth, turn, as [NeuralHome](https://github.com/DragonLord1998/NeuralHome) gives them. All of a flat can be given once; the 8 next to the hips count. The character may sink into them by up to 12 cm |
 | `work` | how much is done for a picture: `hz` steps a second, `sweeps` and `agrees` for each. Can be changed at any time |
-| `reset()`, `putOn(...)` | from the beginning. Needed when `clothes.state.lost` is true: then the character went into quite another pose from one picture to the next, as after a tab was hidden, and fabric may have run through fabric. The wardrobe sees to it by itself: it puts the same clothes on once more out of sight, and those that are worn take over how they lie |
+| `reset()`, `putOn(...)` | from the beginning. Needed when `clothes.state.lost` is true: then the character went into quite another pose from one picture to the next, as after a tab was hidden, and fabric may have run through fabric; or a garment is off, as after a wild fall. For that the card counts every 12 pictures how many points are more than 4 cm further from their place on the body than fabric can hang there (`state.astray`), and how many triangles are drawn out to twice their size (`state.drawn`); more than 4 or 3 of 100, twice in a row, and it is lost; half of that takes twice as long, and so on, down to a tenth. The wardrobe sees to it by itself: it puts the same clothes on once more out of sight, and those that are worn take over how they lie |
 
 ## How it works
 
 The energies and all their numbers are those of the solver in Python ([`neuralcloth/settings.py`](../neuralcloth/settings.py) and `fabrics.json`): stretch, folds, inertia, weight, contact and friction. What differs is how the lowest energy is found. NeDO asks a trained network for the next step. Here every point looks for its own best place while its neighbours hold still, colour after colour, so that no two neighbours move at once. This way of solving is known as vertex block descent (Chen, Liu, Yang and Yuksel, 2024), and the second rule below is close to that of offset geometric contact (Chen and others, 2025). The code was written for this repo; none of theirs is in it.
 
-Two rules keep fabric from running through fabric:
+Three rules keep clothes on the body and fabric from running through fabric:
 
-1. First everything moves along with the air around the body, a field on a grid with cells of 9 cm. It changes so little from place to place that no two layers can change sides in it. Where folds lie squeezed together, they agree on their way before. Then every pair that is close looks where it would end. If one would come too close or change sides, all of the fabric goes only the part of its own way that is safe for every pair, and the rest of it with the hips, in one piece.
-2. After that no point goes further than 0.42 times its distance to the next fabric before all distances are measured again.
+1. Every point knows the place on the body where it was put on, and goes along with it first: a sleeve with the arm, trousers with the legs, and what hangs wide with the hips, turning as they turn. How much each bone counts is mixed along the fabric, so that sleeve and chest are not torn apart when an arm goes up. A point may slide along its limb by a hand's breadth and hang as far to the side as the garment is wide there; beyond that it is held back. What is left of its own way it shares with the air around it, a field on a grid with cells of 9 cm. If a limb has gone past a point or a thread, so that it lies deep in the body, the skin lets go of it until it is back at its place.
+2. A long way is gone in pieces, up to 12 in a step, none longer than half as far as fabric looks around itself. Before each piece, folds that lie squeezed together agree on their way, and every pair that is close looks whether it would run into each other on it. Then its points wait and catch up later. If that is not enough, all of the fabric goes with the hips in one piece.
+3. After that no point goes further than 0.42 times its distance to the next fabric before all distances are measured again.
 
 It asks for nothing beyond what every WebGPU device has: 8 storage buffers per shader, and with the garments of this repo no buffer larger than 10 MB.
 

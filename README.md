@@ -74,6 +74,7 @@ The first `step` also puts the clothes on, which takes longer.
 - [x] Fabric that takes up water, gets heavier, passes it on and dries
 - [x] The same in a web page with WebGPU, in real time ([docs/browser.md](docs/browser.md))
 - [x] Outfits that lie here ready-sewn for the characters of the series, and a wardrobe that changes them while the page goes on drawing
+- [x] On a page, clothes that stay on in a jump, in a fall and when getting up again; if a garment slips off all the same, the wardrobe notices and puts it on anew
 - [x] On a page, clothes that lie on chairs, sofas and beds: the boxes of a home, as NeuralHome gives them
 - [x] Cutting and sewing with nothing but NumPy and SciPy, so that they can run in a page as well
 
@@ -86,6 +87,7 @@ Everything here is also at `https://dragonlord1998.github.io/NeuralCloth/`, as i
 - The way over an NVIDIA card in Python (`--device cuda`) has never been run. Expect mistakes there.
 - In Python with only 60 steps a second (`--steps 60`), the hoodie on Alex comes apart when they fall on their back. With the usual 120 it stays whole, and in the page as well.
 - In fast movements single threads are drawn out to two or three times their length for a moment.
+- In a wild fall on a page, up to a sixth of the threads are drawn out for a while, and some fabric can run through fabric. In 11 of 15 falls tried with `light`, from a hard push, half of them onto furniture, a garment slipped so far that the wardrobe put it on anew; in all 15 every garment sat where it belongs in the end. One sees that as a jump of the fabric from one picture to the next. A few crossings without anything else being wrong are not noticed.
 - In fast movements in Python up to 21 points of the fabric at once lay under the skin, the deepest 28 mm. What is drawn is lifted out of it, `clothes.check()` tells it. Under a belt single points dip in by a millimetre or two.
 - The page has been tried on one graphics card only, an Intel UHD 620, with Chromium. Cutting inside the page with Pyodide has not been tried.
 - On Alex, dungarees over a T-shirt, dungarees between shirt and hoodie, and a T-shirt and shirt together in trousers cross at 3 to 12 places as sewn. The other 15 of 18 combinations tried on Sam and Alex do not.
@@ -162,6 +164,7 @@ python tests/speed.py                   # how fast is this computer?
 
 npm install webgpu                      # the WebGPU of Chrome for Node, about 140 MB
 python tests/test_browser.py            # the simulation for pages against the one in Python
+python tests/test_browser.py stays_on   # a jump, sitting down, a fall and getting up, in every outfit; the fall needs: pip install mujoco
 ```
 
 They look for `sam.glb` and `alex.glb` in a NeuralCharacterEngine folder beside this one, or in the folder that `CHARACTERS` names.

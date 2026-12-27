@@ -176,7 +176,7 @@ def make(characters, only=None):
                     file.write_bytes(data)
                     print(f"{file.relative_to(HERE)}: {len(data) / 1e3:.0f} KB")
                 sums.append(sum_of(file.read_bytes())[:12])
-            listed[c.stem] = dict(glb=body[1]["glb"], body=f"outfits/{c.stem}/body.cloth", sum=sums[0], wear=[])
+            listed[c.stem] = dict(glb=body[1]["glb"], hands=rest[1]["hands"], body=f"outfits/{c.stem}/body.cloth", sum=sums[0], wear=[])
             rows[outfit["id"]] = dict(id=outfit["id"], name=outfit["name"], file=f"outfits/{c.stem}/{outfit['id']}.cloth", sum=sums[1])
             listed[c.stem]["wear"] = [rows[o["id"]] for o in known() if o["id"] in rows]
     where.write_text(text.rstrip().removesuffix("}").rstrip().split(',\n  "outfits":')[0] + ",\n" + listing(listed) + "\n}\n", encoding="utf-8")

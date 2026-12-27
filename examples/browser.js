@@ -55,10 +55,8 @@ async function start() {
     };
   const colours = new Float32Array((clothes.drawn.size / 24) * 4);
   for (const [, colour, a, o] of clothes.parts) for (let k = 3 * a; k < 3 * o; k++) colours.set(linear(colour), 4 * clothes.faces[k]);
-  // what lies under fabric is left out: with fabric as coarse as this, skin would show between its points
-  const under = new Uint8Array(clothes.skin.points + 1);
-  clothes.hidden.forEach((yes, i) => yes && (under[packet.own[i]] = 1));
-  const even = new Uint32Array(clothes.skin.faces).filter((_, i, all) => [0, 1, 2].some((k) => !under[all[i - (i % 3) + k]])),
+  // all of the skin is drawn: a sleeve slips back, and then the arm has to be there
+  const even = new Uint32Array(clothes.skin.faces),
     buffers = { cloth: filled(clothes.faces, U.INDEX), skin: filled(even, U.INDEX), colour: filled(colours, U.VERTEX) },
     eye = device.createBuffer({ size: 80, usage: U.UNIFORM | U.COPY_DST });
   const module = device.createShaderModule({ code: LOOK }),

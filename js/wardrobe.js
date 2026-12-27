@@ -18,7 +18,7 @@ const HERE = new URL('../', import.meta.url).href;
 // things to draw as well: threads are drawn out more in fast movements and on a seat, but nothing crosses
 export const SETTINGS = {
   full: { hz: 60, finest: 240, stride: 0.02, sweeps: 8, slow: 1 },
-  light: { hz: 24, finest: 120, stride: 0.04, sweeps: 6, slow: 4 },
+  light: { hz: 24, finest: 240, stride: 0.05, sweeps: 6, slow: 4 },
 };
 // auto: light as soon as the pictures of two seconds took longer than this on average, full again if they are quick for ten seconds; but only once, or it would
 // go back and forth for ever
@@ -49,6 +49,8 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     label: 'clothes: no dents',
   });
 
+  // no skin is hidden: a sleeve slips back, and the arm has to be there. `dents` keeps it below the fabric that lies on it
+  const hidden = new Uint8Array(points);
   let clothes = null, // what is worn
     before = null, // what was worn before it: a page may still be drawing it
     id = null,
@@ -83,8 +85,8 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     tight = null;
   };
 
-  // After a leap from one pose into quite another, as when a tab was hidden for a while, fabric may have run through fabric. Then the same clothes are
-  // put on once more out of sight, and those that are worn take over how they lie
+  // After a leap from one pose into quite another, as when a tab was hidden for a while, fabric may have run through fabric; and in a wild fall a garment
+  // may slip off. Then the same clothes are put on once more out of sight, and those that are worn take over how they lie. Until then one sees the suit
   async function mend() {
     const torn = clothes,
       pose = () => (clothes === torn ? last : null);
@@ -114,6 +116,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     if (!last) throw new Error('to put clothes on, it takes the pose: { bones, offset }');
     const mine = ++turn;
     const prepared = await whole(body, await small(outfit));
+    prepared.about.hands ??= own.hands;
     if (mine !== turn) return false;
     const next = await createClothes(device, prepared, SETTINGS[light ? 'light' : 'full']);
     next.furnish(room);
@@ -217,7 +220,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
       return clothes?.dents || { buffer: nothing, offset: 0, size: 12 * points };
     },
     get hidden() {
-      return clothes?.hidden || new Uint8Array(points);
+      return hidden;
     },
     destroy() {
       turn++;

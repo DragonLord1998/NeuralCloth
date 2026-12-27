@@ -17,6 +17,7 @@
   "outfits": {
     "alex": {
       "glb": "1eb63c5b6966245b3332c92899f72032f05f85132bd715489d0d19c8af4bc6fe",
+      "hands": [25, 26],
       "body": "outfits/alex/body.cloth",
       "sum": "4a737ae7ff40",
       "wear": [
@@ -28,6 +29,7 @@
     },
     "sam": {
       "glb": "a21a34fc966eaf3822c70ed65945d198ef7c84279c33b476d40efcdfb5e9e866",
+      "hands": [22, 23],
       "body": "outfits/sam/body.cloth",
       "sum": "bb241bc2108f",
       "wear": [
