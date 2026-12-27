@@ -1,0 +1,222 @@
+"""One or several garments worn by a character.
+
+clothes = Clothes(character, ["garments/trousers.json", "garments/tshirt.json"])
+clothes.step(turns, places, dt)
+clothes.points, clothes.faces, clothes.parts"""
+
+import json
+from pathlib import Path
+import numpy as np
+import torch
+from . import mesh
+from .areas import Problem
+from .body import Body, Posed
+from .cut import FINE, MOST, cut
+from .fabrics import fabric
+from .notions import Trims, dress_up
+from .sew import join, sew
+from .simulate import Cloth
+from .touch import crossings_of, keep_clear
+
+DETAIL = {"fine": 0.013, "normal": FINE, "coarse": 0.032}  # metres between the points of the fabric
+GLIDE = 0.8  # seconds from the fitting pose into the first pose
+
+
+def read(recipe):
+    """a recipe: a dict, or the name of a file"""
+    if isinstance(recipe, dict):
+        return recipe
+    r = json.loads(Path(recipe).read_text())
+    if r.get("garment") != 1:
+        raise Problem(f"{recipe} is no garment of this series")
+    return r
+
+
+def between(a, b, t):
+    """turns between two sets of turns, the short way"""
+    d = np.einsum("jba,jbc->jac", a, b)
+    angle = np.arccos(np.clip((np.trace(d, axis1=1, axis2=2) - 1) / 2, -1, 1))
+    axis = np.stack((d[:, 2, 1] - d[:, 1, 2], d[:, 0, 2] - d[:, 2, 0], d[:, 1, 0] - d[:, 0, 1]), 1)
+    size = np.linalg.norm(axis, axis=1, keepdims=True)
+    half = size[:, 0] < 1e-6  # not turned at all, or half round
+    if half.any():
+        w, v = np.linalg.eigh((d[half] + d[half].transpose(0, 2, 1)) / 2)
+        axis[half], size[half] = v[:, :, -1], 1.0
+    axis = axis / size
+    K = np.zeros_like(d)
+    K[:, 0, 1], K[:, 0, 2], K[:, 1, 2] = -axis[:, 2], axis[:, 1], -axis[:, 0]
+    K -= K.transpose(0, 2, 1)
+    s = (angle * t)[:, None, None]
+    return a @ (np.eye(3) + np.sin(s) * K + (1 - np.cos(s)) * K @ K)
+
+
+class Clothes:
+    """
+    points   n x 3, metres, in the room: where fabric, belts, buttons and teeth are now
+    faces    m x 3
+    parts    [(fabric, colour, from, to), ...]: which of the faces are made of what
+    cut      n x 3: the same points as they were cut and sewn, for patterns on the fabric
+    skin     for every point of the character: how far the clothes press it in, in the numbers of its file (add it like the offset of the body)
+    hidden   for every point of the character: it lies under fabric and need not be drawn
+    zips     what can be opened: [{'kind', 'garment', 'at'}, ...]"""
+
+    def __init__(self, character, recipes, device="cpu", detail="normal", hz=None, iterations=None, smooth=None, softness=None, press=True):
+        """recipes: from the inside to the outside. device: "cpu" or "cuda". detail: "coarse", "normal", "fine", or metres between the points
+        of the fabric; coarse fabric is several times faster. smooth: draw it with four times the triangles, which is usual unless the fabric is fine"""
+        self.character, self.device = character, device
+        if str(device).startswith("cuda") and not torch.cuda.is_available():
+            raise Problem("there is no NVIDIA card here that can be used; take device='cpu'")
+        recipes = [read(r) for r in ([recipes] if isinstance(recipes, (dict, str, Path)) else recipes)]
+        if not recipes:
+            raise Problem("no garment was named")
+        self.recipes, self.size = recipes, DETAIL[detail] if isinstance(detail, str) else float(detail)
+        self.body = Body(character, softness)
+        self.pieces = []
+        for r in recipes:
+            fabric(r.get("fabric", "cotton"))
+            self.pieces.append(cut(self.body, r, self.size, self.pieces))
+        self.sewn = join([sew(p) for p in self.pieces])
+        if len(self.sewn.x) > MOST:
+            raise Problem("these garments have too many points together; take a coarser detail")
+        self.posed = Posed(self.body, torch.device(device))
+        feels = [r.get("fabric", "cotton") for r in recipes]
+        tight = [float(r.get("snug", 0)) / 100 for r in recipes]
+        self.cloth = Cloth(self.body, self.posed, self.sewn, feels, device, hz, iterations, tight, press)
+        self.crossed_at_start = crossings_of(self.sewn.x, self.sewn.f, self.sewn.same)
+        self.zips = [{k: z[k] for k in ("kind", "garment", "at")} for z in self.sewn.zips]
+        self.smooth = self.size > 0.015 if smooth is None else smooth
+        self.drawing()
+        self.covering()
+        self.worn = False
+
+    # ---- what is drawn ----
+    def drawing(self):
+        S, f = self.sewn, self.sewn.f
+        order = np.argsort(S.layer[f[:, 0]], kind="stable")
+        f = f[order]
+        layer = S.layer[f[:, 0]]
+        self.finer = None
+        if self.smooth:
+            self.finer, g = mesh.finer(len(S.x), f)
+            e = mesh.edges(f)
+            code, n = e[:, 0] * len(S.x) + e[:, 1], len(S.x)
+            half = lambda a, b: n + np.searchsorted(code, np.minimum(a, b) * n + np.maximum(a, b))
+            o = np.argsort(np.tile(layer, 4), kind="stable")
+            f, layer = g[o], np.tile(layer, 4)[o]
+        x = S.x if self.finer is None else self.finer @ S.x
+        self.trims = Trims()
+        for q in S.lines:
+            a, b = q["path"], q["twin"]
+            if self.finer is not None:
+                weave = lambda p: np.r_[np.column_stack((p[:-1], half(p[:-1], p[1:]))).ravel(), p[-1]]
+                a, b = weave(a), weave(b)
+            dress_up(self.trims, q, x, a, b, q["whole"], q["spots"])
+        self.shown = f  # the faces of the fabric alone
+        self.parts = []
+        for i, r in enumerate(self.recipes):
+            k = np.flatnonzero(layer == i)
+            self.parts.append((r.get("fabric", "cotton"), r.get("colour") or fabric(r.get("fabric", "cotton"))["colour"], int(k[0]), int(k[-1]) + 1))
+        self.faces = f
+        if self.trims.ready():
+            self.faces = np.concatenate((f, self.trims.f + len(x)))
+            self.parts += [(n, c, a + len(f), b + len(f)) for n, c, a, b in self.trims.parts]
+        self.faces = self.faces.astype(np.int32)
+        size = self.size / (2 if self.smooth else 1)  # between its points a triangle cuts the corner of a round limb
+        own = (
+            S.layer
+            if self.finer is None
+            else S.layer[self.finer.argmax(1).A1 if hasattr(self.finer.argmax(1), "A1") else np.asarray(self.finer.argmax(1)).ravel()]
+        )
+        self.above = torch.tensor(0.001 + size**2 / 0.08 + 0.0015 * own, dtype=torch.float32, device=self.device)
+        self.cut = self.draw(S.x, False)
+
+    def draw(self, x, clear=True):
+        """the points that are shown: rounder than the simulated ones if wished, nowhere under the skin, and with everything that is sewn on"""
+        x = x if self.finer is None else self.finer @ x
+        if clear:
+            self.cloth.skin.update(self.cloth.bared)
+            x = keep_clear(self.cloth.skin, torch.tensor(x, dtype=torch.float32, device=self.device), self.above).cpu().numpy().astype(float)
+        if self.trims.n:
+            x = np.concatenate((x, self.trims.places(x, mesh.normals(x, self.shown))))
+        return x.astype(np.float32)
+
+    def covering(self):
+        """which points of the character lie well inside of a garment"""
+        from .areas import Places
+
+        P = Places(self.body, self.body.v)
+        P.q = self.body.common
+        on = np.zeros(len(self.body.v), bool)
+        for p in self.pieces:
+            on |= p.area(P) > 0.035 * self.body.k
+        self.hidden = np.zeros(len(self.character.points), bool)
+        have = self.body.own >= 0
+        self.hidden[have] = on[self.body.own[have]]
+
+    @property
+    def points(self):
+        return self.draw(self.cloth.x.cpu().numpy())
+
+    @property
+    def fabric(self):
+        """the points of the fabric as they are simulated, without smoothing and trimmings"""
+        return self.cloth.x.cpu().numpy()
+
+    @property
+    def skin(self):
+        out = np.zeros((len(self.character.points), 3))
+        if self.cloth.press:
+            b = self.body
+            n = mesh.normals(b.file, b.f)
+            have = b.own >= 0
+            out[have] = (-n * self.cloth.press.sink.cpu().numpy()[:, None])[b.own[have]]
+        return out
+
+    # ---- moving ----
+    def put_on(self, turns, places, dt=1 / 30, offset=None, seconds=GLIDE):
+        """from the fitting pose into this one, simulated: takes a while on a slow processor. `step` does it by itself the first time"""
+        turns, places = np.asarray(turns, float), np.asarray(places, float)
+        self.cloth.reset()
+        A, hips = self.body.fitting[0], self.character.roles["hips"]
+        n = max(2, round(seconds / dt))
+        for k in range(n + 1):
+            t = k / n
+            t = t * t * (3 - 2 * t)
+            T = between(A, turns, t)
+            P = self.character.places(T, self.body.fitting[1][hips] * (1 - t) + places[hips] * t)
+            self.go(T, P, dt, None if offset is None else np.asarray(offset) * t)
+        self.worn = True
+
+    def go(self, turns, places, dt, offset):
+        self.cloth.step(self.posed(turns, places, offset), self.posed.matrices(turns, places), dt)
+
+    def step(self, turns, places, dt, offset=None):
+        """turns: J x 3 x 3, how the bones are turned in the room; places: J x 3, where they begin; dt: seconds since the last step;
+        offset: how far each point of the character has moved before the bones move it (soft tissue)"""
+        if not self.worn:
+            self.put_on(turns, places, offset=offset)
+        self.go(np.asarray(turns, float), np.asarray(places, float), dt, offset)
+
+    def settle(self, seconds=0.5, dt=1 / 30, turns=None, places=None):
+        """lets it hang for a while"""
+        for _ in range(max(1, round(seconds / dt))):
+            self.go(*((turns, places) if turns is not None else self.body.fitting), dt, None)
+
+    # ---- things one can do with it ----
+    def open(self, i, how_far):
+        """opens zip or row of buttons number i (see `zips`): 0 closed, 1 all the way"""
+        self.cloth.zip_to[i] = float(np.clip(how_far, 0, 1))
+
+    def tighten(self, percent):
+        """tighter (above 0) or looser than the recipe says: a number for all garments, or one for each"""
+        n = len(self.recipes)
+        p = percent if isinstance(percent, (list, tuple)) else [percent] * n
+        self.cloth.tight.set([(float(r.get("snug", 0)) + q) / 100 for r, q in zip(self.recipes, p)])
+
+    def blow(self, wind):
+        """wind, metres a second"""
+        self.cloth.wind = np.asarray(wind, float)
+
+    def check(self):
+        """crossings of the fabric with itself, points in the skin, how far the longest edge is drawn out"""
+        return self.cloth.check()

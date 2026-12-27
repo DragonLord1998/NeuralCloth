@@ -1,0 +1,10 @@
+{
+  "garment": 1,
+  "name": "Tank top",
+  "fabric": "rib",
+  "colour": "#e8e4da",
+  "covers": { "from": "neck", "to": "hip" },
+  "neckline": { "shape": "round", "front": 11, "back": 6, "side": 8 },
+  "straps": { "width": 5, "armhole": 4 },
+  "room": 0.3
+}

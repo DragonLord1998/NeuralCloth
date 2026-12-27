@@ -1,0 +1,14 @@
+{
+  "garment": 1,
+  "name": "Shirt",
+  "fabric": "cotton",
+  "colour": "#7f9fc4",
+  "covers": { "from": "neck", "to": "hip + 1 cm", "sleeves": "forearm 90%" },
+  "cut": "straight",
+  "neckline": { "collar": 3 },
+  "room": { "chest": 2, "waist": 2, "hem": 2, "sleeves": 2.2, "cuffs": 1 },
+  "sewn": [
+    { "kind": "buttons", "at": "front", "every": 8 },
+    { "kind": "seam", "at": "sides" }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "garment": 1,
+  "name": "Skirt",
+  "fabric": "wool",
+  "colour": "#6b2f3a",
+  "covers": { "from": "waist", "to": "thigh 75%" },
+  "flare": 9,
+  "room": { "waist": 0.3, "hip": 0.8, "hem": 1.5 },
+  "sewn": [
+    { "kind": "belt", "at": "waist - 2 cm", "width": 3, "draw": 7, "colour": "#232022", "metal": "#e0ba68" },
+    { "kind": "zip", "at": "back", "from": "waist - 5 cm", "to": "hip - 1 cm" }
+  ]
+}

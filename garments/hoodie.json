@@ -1,0 +1,14 @@
+{
+  "garment": 1,
+  "name": "Hoodie",
+  "fabric": "fleece",
+  "colour": "#8a8f98",
+  "covers": { "from": "neck", "to": "hip + 2 cm", "sleeves": "forearm 95%", "hood": true },
+  "cut": "straight",
+  "room": { "chest": 3, "waist": 3, "hem": 2.5, "sleeves": 2.5, "cuffs": 1.5 },
+  "sewn": [
+    { "kind": "zip", "at": "front", "open": 0.25 },
+    { "kind": "elastic", "at": "hem", "width": 3, "draw": 12 },
+    { "kind": "elastic", "at": "cuffs", "width": 3, "draw": 20 }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "garment": 1,
+  "name": "Dungarees",
+  "fabric": "canvas",
+  "colour": "#8c6a3f",
+  "covers": { "from": "neck", "legs": "shin 85%" },
+  "neckline": { "shape": "straight", "front": 16, "back": 20, "side": 9 },
+  "straps": { "width": 5, "armhole": 8 },
+  "room": { "chest": 1, "waist": 1.5, "hip": 1.2, "thigh": 1.8, "ankle": 2.5 },
+  "sewn": [
+    { "kind": "strap", "at": "over the shoulders", "width": 3 },
+    { "kind": "belt", "at": "waist - 2 cm", "width": 3, "draw": 4 }
+  ]
+}

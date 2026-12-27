@@ -1,0 +1,19 @@
+{
+  "cotton":   { "weighs": 0.12, "stretch": 30, "area": 60,  "fold": 0.0008,  "on_skin": 0.55, "on_cloth": 0.30, "colour": "#dfe6ee", "rough": 0.72, "fuzz": 0.4,  "thread": 0.0007, "about": "light and smooth, for shirts" },
+  "linen":    { "weighs": 0.20, "stretch": 30, "area": 60,  "fold": 0.0015,  "on_skin": 0.60, "on_cloth": 0.30, "colour": "#d9cbb4", "rough": 0.70, "fuzz": 0.25, "thread": 0.0012, "about": "crisp, holds a fold" },
+  "denim":    { "weighs": 0.40, "stretch": 60, "area": 120, "fold": 0.0040,  "on_skin": 0.70, "on_cloth": 0.40, "colour": "#2f4a6b", "rough": 0.75, "fuzz": 0.3,  "thread": 0.0010, "about": "heavy and firm" },
+  "canvas":   { "weighs": 0.45, "stretch": 60, "area": 120, "fold": 0.0080,  "on_skin": 0.70, "on_cloth": 0.40, "colour": "#b9a47c", "rough": 0.80, "fuzz": 0.2,  "thread": 0.0015, "about": "stiff, for coats and work clothes" },
+  "flannel":  { "weighs": 0.19, "stretch": 20, "area": 40,  "fold": 0.0009,  "on_skin": 0.70, "on_cloth": 0.40, "colour": "#8d2f2b", "rough": 0.85, "fuzz": 0.9,  "thread": 0.0010, "about": "soft and brushed" },
+  "jersey":   { "weighs": 0.20, "stretch": 10, "area": 20,  "fold": 0.0005,  "on_skin": 0.60, "on_cloth": 0.30, "colour": "#3d4a5c", "rough": 0.75, "fuzz": 0.6,  "thread": 0.0006, "about": "soft and stretchy, for T-shirts" },
+  "rib":      { "weighs": 0.26, "stretch": 6,  "area": 14,  "fold": 0.0006,  "on_skin": 0.65, "on_cloth": 0.35, "colour": "#6b7a55", "rough": 0.80, "fuzz": 0.6,  "thread": 0.0020, "about": "very stretchy" },
+  "knit":     { "weighs": 0.40, "stretch": 6,  "area": 14,  "fold": 0.0020,  "on_skin": 0.80, "on_cloth": 0.45, "colour": "#e6dcc6", "rough": 0.85, "fuzz": 0.9,  "thread": 0.0030, "about": "thick, for pullovers" },
+  "fleece":   { "weighs": 0.26, "stretch": 9,  "area": 18,  "fold": 0.0016,  "on_skin": 0.75, "on_cloth": 0.40, "colour": "#5c7fa3", "rough": 0.90, "fuzz": 1.0,  "thread": 0.0015, "about": "short, fluffy pile, for hoodies" },
+  "wool":     { "weighs": 0.26, "stretch": 28, "area": 56,  "fold": 0.0014,  "on_skin": 0.60, "on_cloth": 0.30, "colour": "#343a44", "rough": 0.85, "fuzz": 1.0,  "thread": 0.0020, "about": "falls cleanly, for suits and skirts" },
+  "felt":     { "weighs": 0.35, "stretch": 40, "area": 80,  "fold": 0.0100,  "on_skin": 0.60, "on_cloth": 0.30, "colour": "#6d7f7a", "rough": 0.95, "fuzz": 1.0,  "thread": 0.0000, "about": "thick and stiff" },
+  "silk":     { "weighs": 0.10, "stretch": 15, "area": 30,  "fold": 0.00015, "on_skin": 0.35, "on_cloth": 0.20, "colour": "#b98a7a", "rough": 0.36, "fuzz": 0.05, "thread": 0.0003, "about": "light and flowing" },
+  "satin":    { "weighs": 0.22, "stretch": 34, "area": 68,  "fold": 0.0030,  "on_skin": 0.40, "on_cloth": 0.20, "colour": "#7c1f3a", "rough": 0.32, "fuzz": 0.05, "thread": 0.0003, "about": "heavy shine, stands in folds" },
+  "velvet":   { "weighs": 0.30, "stretch": 18, "area": 36,  "fold": 0.0009,  "on_skin": 0.70, "on_cloth": 0.40, "colour": "#1f5a4a", "rough": 0.80, "fuzz": 1.0,  "thread": 0.0000, "about": "deep colour, bright edges" },
+  "leather":  { "weighs": 0.75, "stretch": 50, "area": 100, "fold": 0.0060,  "on_skin": 0.60, "on_cloth": 0.40, "colour": "#4e2f1c", "rough": 0.42, "fuzz": 0.0,  "thread": 0.0040, "about": "heavy, with a fine grain" },
+  "nylon":    { "weighs": 0.10, "stretch": 40, "area": 80,  "fold": 0.0009,  "on_skin": 0.40, "on_cloth": 0.20, "colour": "#e2b714", "rough": 0.45, "fuzz": 0.05, "thread": 0.0004, "about": "light, for rain jackets" },
+  "neoprene": { "weighs": 0.50, "stretch": 16, "area": 32,  "fold": 0.0080,  "on_skin": 0.50, "on_cloth": 0.30, "colour": "#1f2a44", "rough": 0.60, "fuzz": 0.1,  "thread": 0.0000, "about": "thick and springy" }
+}

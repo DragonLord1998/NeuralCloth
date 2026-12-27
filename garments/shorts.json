@@ -1,0 +1,11 @@
+{
+  "garment": 1,
+  "name": "Shorts",
+  "fabric": "nylon",
+  "colour": "#2c6e63",
+  "covers": { "from": "waist - 2 cm", "legs": "thigh 45%" },
+  "room": { "waist": 0.5, "hip": 1.2, "hem": 2.5 },
+  "sewn": [
+    { "kind": "elastic", "at": "waist - 4 cm", "width": 2.5, "draw": 15 }
+  ]
+}
