@@ -4,6 +4,9 @@ import numpy as np
 import torch
 import warp as wp
 
+wp.config.quiet = True
+wp.init()
+
 
 class Surface:
     """triangles with a tree for fast questions"""

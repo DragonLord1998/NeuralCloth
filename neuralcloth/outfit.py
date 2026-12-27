@@ -5,19 +5,16 @@ clothes.step(turns, places, dt)
 clothes.points, clothes.faces, clothes.parts"""
 
 import json
+from functools import cached_property
 from pathlib import Path
 import numpy as np
-import torch
 from . import mesh
 from .areas import Places, Problem
-from .body import Body, Posed
+from .body import Body
 from .cut import FINE, MOST, cut
 from .fabrics import fabric
 from .notions import Trims, dress_up
 from .sew import join, sew
-from .simulate import Cloth
-from .water import Water
-from .touch import crossings_of, keep_clear
 
 DETAIL = {"fine": 0.013, "normal": FINE, "coarse": 0.032}  # metres between the points of the fabric
 GLIDE = 0.8  # seconds from the fitting pose into the first pose
@@ -66,11 +63,16 @@ class Clothes:
         """recipes: from the inside to the outside. device: "cpu" or "cuda". detail: "coarse", "normal", "fine", or metres between the points
         of the fabric; coarse fabric is several times faster. smooth: draw it with four times the triangles, which is usual unless the fabric is fine"""
         self.character, self.device = character, device
-        if str(device).startswith("cuda") and not torch.cuda.is_available():
-            raise Problem("there is no NVIDIA card here that can be used; take device='cpu'")
+        if str(device).startswith("cuda"):
+            import torch
+
+            if not torch.cuda.is_available():
+                raise Problem("there is no NVIDIA card here that can be used; take device='cpu'")
+        self.finely = dict(hz=hz, iterations=iterations, press=press)
         recipes = [read(r) for r in ([recipes] if isinstance(recipes, (dict, str, Path)) else recipes)]
         if not recipes:
             raise Problem("no garment was named")
+        self.feels = [r.get("fabric", "cotton") for r in recipes]
         self.recipes, self.size = recipes, DETAIL[detail] if isinstance(detail, str) else float(detail)
         self.body = Body(character, softness)
         self.pieces = []
@@ -80,17 +82,37 @@ class Clothes:
         self.sewn = join([sew(p) for p in self.pieces])
         if len(self.sewn.x) > MOST:
             raise Problem("these garments have too many points together; take a coarser detail")
-        self.posed = Posed(self.body, torch.device(device))
-        feels = [r.get("fabric", "cotton") for r in recipes]
-        tight = [float(r.get("snug", 0)) / 100 for r in recipes]
-        self.cloth = Cloth(self.body, self.posed, self.sewn, feels, device, hz, iterations, tight, press)
-        self.water = Water(self.cloth)
-        self.crossed_at_start = crossings_of(self.sewn.x, self.sewn.f, self.sewn.same)
         self.zips = [{k: z[k] for k in ("kind", "garment", "at")} for z in self.sewn.zips]
         self.smooth = self.size > 0.015 if smooth is None else smooth
         self.drawing()
         self.covering()
         self.worn = False
+
+    # ---- the simulation is loaded when it is needed: cutting and sewing work without torch, also in a browser ----
+    @cached_property
+    def cloth(self):
+        import torch
+        from .posed import Posed
+        from .simulate import Cloth
+
+        self.posed = Posed(self.body, torch.device(self.device))
+        tight = [float(r.get("snug", 0)) / 100 for r in self.recipes]
+        return Cloth(
+            self.body, self.posed, self.sewn, self.feels, self.device, self.finely["hz"], self.finely["iterations"], tight, self.finely["press"]
+        )
+
+    @cached_property
+    def water(self):
+        from .water import Water
+
+        return Water(self.cloth)
+
+    @cached_property
+    def crossed_at_start(self):
+        """how often the fabric runs through itself as it was sewn"""
+        from .touch import crossings_of
+
+        return crossings_of(self.sewn.x, self.sewn.f, self.sewn.same)
 
     # ---- what is drawn ----
     def drawing(self):
@@ -138,15 +160,14 @@ class Clothes:
             if self.finer is None
             else S.layer[self.finer.argmax(1).A1 if hasattr(self.finer.argmax(1), "A1") else np.asarray(self.finer.argmax(1)).ravel()]
         )
-        self.above = torch.tensor(0.001 + size**2 / 0.08 + 0.0015 * own, dtype=torch.float32, device=self.device)
+        self.above = (0.001 + size**2 / 0.08 + 0.0015 * own).astype(np.float32)  # metres from the skin at which it is drawn at least
         self.cut = self.draw(S.x, False)
 
     def draw(self, x, clear=True):
         """the points that are shown: rounder than the simulated ones if wished, nowhere under the skin, and with everything that is sewn on"""
         x = x if self.finer is None else self.finer @ x
         if clear:
-            self.cloth.skin.update(self.cloth.bared)
-            x = keep_clear(self.cloth.skin, torch.tensor(x, dtype=torch.float32, device=self.device), self.above).cpu().numpy().astype(float)
+            x = self.cloth.clear(x, self.above)
         if self.trims.n:
             x = np.concatenate((x, self.trims.places(x, mesh.normals(x, self.shown))))
         return x.astype(np.float32)
@@ -207,7 +228,8 @@ class Clothes:
 
     def go(self, turns, places, dt, offset):
         self.water.step(dt)
-        self.cloth.step(self.posed(turns, places, offset), self.posed.matrices(turns, places), dt)
+        cloth = self.cloth
+        cloth.step(self.posed(turns, places, offset), self.posed.matrices(turns, places), dt)
 
     def step(self, turns, places, dt, offset=None):
         """turns: J x 3 x 3, how the bones are turned in the room; places: J x 3, where they begin; dt: seconds since the last step;

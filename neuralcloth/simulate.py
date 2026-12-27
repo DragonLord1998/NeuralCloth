@@ -14,7 +14,7 @@ from .fit import Shape, Tight, around
 from .mesh import normals
 from .press import Press
 from .room import Room
-from .touch import Surface, crossed, inside, lift
+from .touch import Surface, crossed, inside, keep_clear, lift
 
 RADIUS, OWN = 0.009, 0.004  # metres: at which fabric feels the body, and fabric feels fabric
 FIRM = 1e4  # N/m with which skin holds off each point of the fabric; much more, and the solver goes wild when legs move fast
@@ -362,6 +362,11 @@ class Cloth:
         push = AIR / 2 * a * ((w * a).sum(1) / a.norm(dim=1).clamp_min(1e-9))[:, None] * w.norm(dim=1)[:, None]
         by = (push * (dt / 3)).repeat_interleave(3, 0) / self.model.vertex_mass[f.flatten()][:, None]
         v.index_add_(0, f.flatten(), by.clamp(-1, 1))
+
+    def clear(self, x, above):
+        """points that are drawn, no closer to the skin than this, so that it never shows through"""
+        self.skin.update(self.bared)
+        return keep_clear(self.skin, self.on(x), self.on(above)).cpu().numpy().astype(float)
 
     # ---- the safety net ----
     def lies(self, M):

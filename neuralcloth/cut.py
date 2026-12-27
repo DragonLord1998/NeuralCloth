@@ -5,7 +5,8 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 from . import mesh
 from .areas import Area, Places, Problem, steps
-from .body import BAND, Grid
+from .body import BAND
+from .field import Grid
 
 GAP = 0.0085  # metres between skin and fabric at the start
 LAYER = 0.0075  # metres between one garment and the next one over it

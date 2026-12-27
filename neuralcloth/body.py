@@ -4,11 +4,10 @@ Garments are cut in the fitting pose, arms half down and legs a little apart, so
 body are always told in the common pose of the series, where arms point to the sides and legs straight down."""
 
 import numpy as np
-import torch
-from scipy import ndimage, sparse
+from scipy import sparse
 from scipy.spatial import cKDTree
-import warp as wp
 from . import mesh
+from .field import around
 
 TALL = 1.70  # recipes give centimetres on a body this tall; on others they grow or shrink with it
 ARMS_DOWN, LEGS_OUT = np.radians(42), np.radians(9)
@@ -17,52 +16,9 @@ BAND = 0.072  # metres around the skin in which distances are known exactly: as 
 KNOWN = {}  # distance fields that have been computed, by body
 
 
-@wp.kernel(enable_backward=False)
-def distance(mesh_id: wp.uint64, p: wp.array(dtype=wp.vec3), far: float, out: wp.array(dtype=float)):
-    q = wp.mesh_query_point_sign_winding_number(mesh_id, p[wp.tid()], far)
-    out[wp.tid()] = 99.0
-    if q.result:
-        out[wp.tid()] = q.sign * wp.length(p[wp.tid()] - wp.mesh_eval_position(mesh_id, q.face, q.u, q.v))
-
-
 def round_z(a):
     c, s = np.cos(a), np.sin(a)
     return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
-
-
-class Grid:
-    """numbers on a regular grid, and the places between them"""
-
-    def __init__(self, lo, h, a):
-        self.lo, self.h, self.a = np.asarray(lo, float), h, a
-
-    def places(self):
-        return np.stack(np.meshgrid(*(self.lo[k] + self.h * np.arange(self.a.shape[k]) for k in range(3)), indexing="ij"), -1)
-
-    def __call__(self, p):
-        return ndimage.map_coordinates(self.a, ((p - self.lo) / self.h).T, order=1, mode="nearest")
-
-    def slope(self, p):
-        e = np.eye(3) * self.h * 0.5
-        return mesh.unit(np.stack([self(p + e[k]) - self(p - e[k]) for k in range(3)], 1))
-
-    def onto(self, p, level, rounds=2):
-        """the places moved to where the grid has this value"""
-        for _ in range(rounds):
-            p = p - self.slope(p) * np.clip(self(p) - level, -self.h, self.h)[:, None]
-        return p
-
-    def surface(self, level):
-        """the surface where the grid has this value, looking outwards"""
-        wp.init()
-        m = wp.MarchingCubes(*self.a.shape, device="cpu")
-        m.surface(wp.array(self.a.astype(np.float32), dtype=float, device="cpu"), float(level))
-        v, f = m.verts.numpy().astype(float), m.indices.numpy().reshape(-1, 3).astype(np.int64)
-        if not len(f):
-            return v, f
-        v = v * self.h + self.lo
-        f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
-        return v, f if (mesh.crosses(v, f) * self.slope(v[f].mean(1))).sum() > 0 else f[:, ::-1]
 
 
 class Body:
@@ -236,60 +192,8 @@ class Body:
         key = (hash(self.v.astype(np.float32).tobytes()), round(h, 6))
         if key in KNOWN:
             return KNOWN[key]
-        wp.init()
-        room = np.array([0.16, 0.06, 0.16]) * self.k
-        lo = self.v.min(0) - room
-        size = np.ceil((np.ptp(self.v, axis=0) + 2 * room) / h).astype(int) + 1
-        g = Grid(lo, h, np.full(tuple(size), 99.0, np.float32))
-        rough = Grid(lo, 4 * h, np.zeros(tuple(size // 4 + 2)))
-        d = self.tree.query(rough.places().reshape(-1, 3), distance_upper_bound=BAND + 9 * h)[0].reshape(rough.a.shape)
-        near = np.isfinite(d).repeat(4, 0).repeat(4, 1).repeat(4, 2)[: size[0], : size[1], : size[2]]
-        p = g.places()[near]
-        m = wp.Mesh(
-            wp.array(self.v.astype(np.float32), dtype=wp.vec3, device="cpu"),
-            wp.array(self.f.astype(np.int32).ravel(), dtype=int, device="cpu"),
-            support_winding_number=True,
-        )
-        out = wp.zeros(len(p), dtype=float, device="cpu")
-        wp.launch(distance, len(p), inputs=[m.id, wp.array(p.astype(np.float32), dtype=wp.vec3, device="cpu"), BAND, out], device="cpu")
-        g.a[near] = out.numpy()
-        far = g.a > 50  # nothing is near: outside if it hangs together with the edge of the grid, else deep inside
-        group, _ = ndimage.label(far)
-        inside = far & (group != group[0, 0, 0])
-        g.a[far] = BAND
-        g.a[inside] = -BAND
-        g.a = g.a.astype(np.float64)
+        g = around(self.v, self.f, h, np.array([0.16, 0.06, 0.16]) * self.k, BAND)
         KNOWN[key] = g
         while len(KNOWN) > 4:
             KNOWN.pop(next(iter(KNOWN)))
         return g
-
-
-class Posed:
-    """the skin in any pose, as tensors on the device the fabric is computed on"""
-
-    def __init__(self, body, device):
-        t = lambda a, k=torch.float32: torch.tensor(np.asarray(a), dtype=k, device=device)
-        self.body, self.device = body, device
-        self.file, self.bones, self.weights, self.f = t(body.file), t(body.bones, torch.long), t(body.weights), t(body.f, torch.long)
-        self.pick = t(body.pick, torch.long)
-
-    def matrices(self, turns, places):
-        return torch.tensor(self.body.c.matrices(np.asarray(turns, float), np.asarray(places, float)), dtype=torch.float32, device=self.device)
-
-    def move(self, M, x, bones, weights):
-        """points of the file, moved by the bones they hang on"""
-        A = (weights[:, :, None, None] * M[bones]).sum(1)
-        return torch.einsum("nab,nb->na", A[..., :3], x) + A[..., 3]
-
-    def __call__(self, turns, places, offset=None):
-        x = self.file if offset is None else self.file + torch.as_tensor(np.asarray(offset, np.float32), device=self.device)[self.pick]
-        return self.move(self.matrices(turns, places), x, self.bones, self.weights)
-
-    def normals(self, x):
-        f = self.f
-        c = torch.linalg.cross(x[f[:, 1]] - x[f[:, 0]], x[f[:, 2]] - x[f[:, 0]])
-        n = torch.zeros_like(x)
-        for k in range(3):
-            n.index_add_(0, f[:, k], c)
-        return torch.nn.functional.normalize(n, dim=1)

@@ -4,6 +4,7 @@ python tests/test_clothes.py          all of it, on the processor
 python tests/test_clothes.py belt     only tests with this in their name"""
 
 import json
+import subprocess
 import sys
 import tempfile
 import time
@@ -114,6 +115,27 @@ def test_every_neckline_and_kind():
         assert crossings_of(s.x, s.f, s.same) == 0, item
         many += 1
     say(f"3 more necklines and {many} things to sew on, all cut and sewn without a crossing")
+
+
+WITHOUT = """
+import sys
+class No:
+    def find_spec(self, name, path=None, target=None):
+        if name.split(".")[0] in ("torch", "warp", "nedo", "trimesh", "yaml"):
+            raise ImportError(name + " was asked for")
+sys.meta_path.insert(0, No())
+sys.path[:0] = [r"{here}/tests", r"{here}"]
+from bodies import person
+from neuralcloth import Clothes
+k = Clothes(person(), r"{here}/garments/shorts.json", detail="coarse")
+print(len(k.sewn.x), "points,", len(k.faces), "faces")
+"""
+
+
+def test_cut_and_sewn_without_torch():
+    r = subprocess.run([sys.executable, "-c", WITHOUT.format(here=HERE)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-300:]
+    say(f"as in a browser, where there is no torch: {r.stdout.strip()}")
 
 
 def test_every_skin_is_closed():
