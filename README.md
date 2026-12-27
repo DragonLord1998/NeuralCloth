@@ -96,7 +96,7 @@ So about 3000 points are the limit here with something left for drawing. The exa
 
 In none of these pictures did fabric run through fabric. The longest thread was 1.1 to 1.3 times as long as cut in the calm movement and 1.6 to 3.2 times in the wild one, with all nine garments on Alex.
 
-**Against Python**, the same garments and the same calm movement for 2 s: threads are on average 1.005 times as long as cut in the page and 1.006 times in Python, no hem and no waistband is further than 4 mm from where Python has it, and the elastic of the shorts presses in at most 12 mm in the page and 13 mm in Python.
+**Against Python**, the same garments and the same calm movement for 2 s: threads are on average 1.005 times as long as cut in the page and 1.006 times in Python, no hem and no waistband is further than 5 mm from where Python has it, and the elastic of the shorts presses in at most 12 mm in the page and 13 mm in Python.
 
 **In Python**, on the processor, coarse, 60 steps a second, the wild movement:
 
