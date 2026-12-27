@@ -2,6 +2,40 @@
 
 `js/clothes.js` moves clothes on the graphics card with WebGPU. The page needs no server besides one that hands out files.
 
+## Ready outfits
+
+For Alex and Sam there are outfits that lie here ready-sewn. `js/wardrobe.js` fetches them, puts them on and changes them:
+
+```js
+import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';
+
+const wardrobe = await openWardrobe(device, { character: 'alex', glb: bytes }); // glb is not needed; with it a wrong version of the character is noticed
+wardrobe.outfits; // [{ id: 'tshirt_trousers', name: 'T-shirt and trousers' }, ...]
+
+// draw(clothes) makes what your page needs to draw the new clothes, and may take its time
+let fabric, next;
+const draw = async ({ home, faces, parts, drawn, wet }) => (next = await createFabric(device, options, { points: home, faces, parts, drawn, wet }));
+if (await wardrobe.wear('tshirt_trousers', { bones, offset }, draw)) {
+  fabric = next;
+  character.dents(wardrobe.dents);
+  character.hide(wardrobe.hidden);
+}
+
+// for every picture, each with a submit of its own
+wardrobe.step(encoder, { bones, offset }, dt);
+```
+
+`createFabric`, `dents` and `hide` are those of [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders). `bones` and `offset` are described below.
+
+- `wear` works in the background: the page goes on drawing and calls `step` as always. The old outfit stays on until the new one lies on the body, in the pose the character has by then, and `draw` is done. Then they change places at once and `wear` says `true`. It says `false` if `wear` or `off` was called again meanwhile; what `draw` made is then not needed. What the old outfit was drawn from stays valid until the next change.
+- `off()` takes the outfit off. The characters wear a suit that is part of their skin, and that is where it ends: `drawn` is `null`, `dents` are all 0 and nothing is `hidden`. Tell `character.dents` and `character.hide` again.
+- `tighten(percent)` makes what is worn tighter, or looser below 0.
+- `use('light')` costs less for each picture, `use('full')` is the usual; also at the start, `openWardrobe(device, { character, setting: 'light' })`. It takes half as many steps; in fast movements single threads are drawn out a little further. What it saves is in the README. A page can decide by itself: if the middle one of the last 60 pictures took longer than 28 ms, change to `light`, and stay there.
+- `clothes` is everything else, for what is worn: `open`, `soak`, `blow`, `touch`, `furnish`, `pressure`, `state`, all described below. It is `null` when nothing is worn over the suit.
+- `destroy()` frees the graphics card.
+
+The outfits are written by `python -m neuralcloth outfits alex.glb sam.glb` after the list in [`outfits/outfits.json`](../outfits/outfits.json), which can be longer: a line there and the command, that is all. It refuses combinations that cross as they are sewn. Each character has one file with the shape of its skin, which all outfits share, and one for each outfit. They hold numbers in steps of 1/65536 of their range, 0.03 mm on the body, and leave out what a page can work out itself. Each says from which .glb, by its SHA-256, and from which recipes it was made, and a test compares.
+
 ## Two halves
 
 **Cutting and sewing** stay in Python and need only NumPy and SciPy. They can run beforehand, or in the page itself with Pyodide. The result is one packet of plain arrays:
@@ -27,7 +61,7 @@ The packet belongs to one character: it holds the shape of the skin that the fab
 import { createClothes, readPrepared } from './js/clothes.js';
 
 const clothes = await createClothes(device, readPrepared(bytes));
-await clothes.putOn(bones, offset); // 0.8 s of movement from the pose of the fitting into this one
+await clothes.putOn(bones, offset); // 0.8 s of movement from the pose of the fitting into this one. For somebody who moves on: putOn(() => ({ bones, offset }))
 
 // for every picture, each with a submit of its own
 clothes.step(encoder, { bones, offset }, dt);
@@ -35,7 +69,7 @@ clothes.step(encoder, { bones, offset }, dt);
 
 | Given | |
 | --- | --- |
-| `bones` | bones x 12 numbers, the upper three rows of the matrix of every bone, as `Character.matrices` of the engine gives them. A `Float32Array`; or a `GPUBuffer`, and then `hips: [x, y, z]` along with it. An array is better: from it the solver sees how fast the movement is, and takes more steps where that is needed |
+| `bones` | bones x 12 numbers, the upper three rows of the matrix of every bone, as `Character.matrices` of the engine gives them. A `Float32Array`; or a `GPUBuffer` that can be copied from, and then `hips: [x, y, z]` along with it. An array is better: from it the solver sees how fast the movement is, and takes more steps where that is needed |
 | `offset` | points x 3, metres: how far soft tissue has moved each point of the character before the bones move it. `Float32Array`, `GPUBuffer` or nothing |
 | `dt` | seconds since the last picture |
 
@@ -55,6 +89,8 @@ Each is `{ buffer, offset, size }` and can be bound as a vertex buffer or copied
 | `soak(0..1, place, reach)` | water, everywhere or around a place |
 | `blow([x, y, z])` | wind, metres a second |
 | `touch([{ at, radius }])` | up to four balls that push the fabric: hands, a pointer |
+| `furnish(rows)` | what stands in the room, for clothes to lie on: rows of x, y, z of the middle, width, height, depth, turn, as [NeuralHome](https://github.com/DragonLord1998/NeuralHome) gives them. All of a flat can be given once; the 8 next to the hips count. The character may sink into them by up to 12 cm |
+| `work` | how much is done for a picture: `hz` steps a second, `sweeps` and `agrees` for each. Can be changed at any time |
 | `reset()`, `putOn(...)` | from the beginning. Needed when `clothes.state.lost` is true: then the character went into quite another pose from one picture to the next |
 
 ## How it works

@@ -24,6 +24,7 @@ from bodies import person  # noqa: E402
 from neuralcloth import Clothes  # noqa: E402
 from neuralcloth.prepare import moving, write  # noqa: E402
 from neuralcloth.touch import crossings_of  # noqa: E402
+from neuralcloth.wardrobe import read as small  # noqa: E402
 
 SAID = []
 
@@ -32,13 +33,20 @@ def say(text):
     SAID.append(text)
 
 
+def threads(p, x):
+    """how long every thread is, 1 is as it was cut"""
+    e = p["edges"].astype(int)
+    long = np.linalg.norm(p["edge"] - p["edge_less"][:, None] * p["edge_round"], axis=1)
+    return np.linalg.norm(x[..., e[:, 0], :] - x[..., e[:, 1], :], axis=-1) / long
+
+
 class Run:
     """moves clothes in the page and, if wanted, in Python"""
 
     def __init__(self, who, garments, motion, seconds, moments=None, python=True, jump=None):
         c = person(who)
         self.k = k = Clothes(c, [HERE / f"garments/{g}.json" for g in garments], detail="coarse", hz=60)
-        m = nce.Motion.load(HERE / f"examples/{motion}.motion.json")
+        m = nce.Motion.load(motion if isinstance(motion, Path) else HERE / f"examples/{motion}.motion.json")
         self.p, n = k.prepare(), round(30 * seconds)
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
@@ -71,9 +79,7 @@ class Run:
             self.python = np.stack(out)
 
     def threads(self, x):
-        e = self.p["edges"].astype(int)
-        long = np.linalg.norm(self.p["edge"] - self.p["edge_less"][:, None] * self.p["edge_round"], axis=1)
-        return np.linalg.norm(x[..., e[:, 0], :] - x[..., e[:, 1], :], axis=-1) / long
+        return threads(self.p, x)
 
     def crossings(self, x):
         return sum(crossings_of(np.ascontiguousarray(q), self.p["faces"].astype(np.int32), self.p["same"].astype(np.int32)) for q in x)
@@ -165,6 +171,61 @@ def test_wild():
         # when the head hits the floor, a few threads of the hood under it are drawn out to 3.2 times their length for 0.3 s
         assert bad == 0 and a.max() < 3.5 and a[-1].max() < 1.6, (who, garments, bad, a.max(), a[-1].max())
         say(f"{who}, {' and '.join(garments)}: 0 crossings, longest thread {a.max():.2f}, {r.said['picture']:.0f} ms a picture")
+
+
+def test_seat():
+    """a squat onto a box, so low that the character sinks 2 to 3 cm into it: the dress stays on top"""
+    who, motion = "alex", HERE.parent / "NeuralCharacterEngine/examples/moves/squat.motion.json"
+    c, m = person(who), nce.Motion.load(motion)
+    at = [c.places(*m.on(c, i / 30)) for i in range(round(30 * m.seconds) + 1)]
+    low = int(np.argmin([p[c.roles["hips"]][1] for p in at]))
+    x, _, z = at[low][c.roles["hips"]]
+    top = min(at[low][c.roles[f"thigh_{s}"]][1] for s in "lr") - 0.07
+    seat = [float(v) for v in (x, top / 2, z - 0.10, 0.6, top, 0.3, 0.0)]
+    r = Run(who, ["dress"], motion, (low + 15) / 30, {1: [["furnish", [seat]]]}, python=False)
+    inside = np.minimum.reduce([seat[3 + q] / 2 - np.abs(r.page[:, :, q] - seat[q]) for q in range(3)])  # how deep each point is in the box
+    lies = (np.abs(r.page[low, :, 1] - top) < 0.01) & (inside[low] > -0.01)
+    assert r.crossings(r.page) == 0 and inside[2:].max() < 0.006 and lies.sum() > 8, (r.crossings(r.page), inside[2:].max(), lies.sum())
+    say(
+        f"{lies.sum()} points of the dress lie on the seat, none goes deeper than {1e3 * inside[2:].max():.1f} mm; {r.said['picture']:.0f} ms a picture"
+    )
+
+
+def dressed(who, motion="sway", wear=None, pictures=45, **task):
+    """js/wardrobe.js puts one ready outfit on after the other, while the character moves -> what it says, and for each outfit its places"""
+    glb = HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"
+    bones = moving(nce.load(glb), nce.Motion.load(HERE / f"examples/{motion}.motion.json"))
+    wear = wear or [q["id"] for q in json.loads((HERE / "outfits/outfits.json").read_text(encoding="utf-8"))]
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        bones.tofile(d / "bones.bin")
+        (d / "task.json").write_text(json.dumps(dict(character=who, glb=str(glb), wear=wear, frames=len(bones), pictures=pictures, **task)))
+        r = subprocess.run([os.environ.get("NODE", "node"), str(HERE / "tests/wardrobe.mjs"), str(d)], capture_output=True, text=True)
+        lines = [q for q in r.stdout.splitlines() if q.startswith("{")]
+        assert lines, f"node ended with {r.returncode}: {r.stderr[-500:]}"
+        said = json.loads(lines[-1])
+        assert not said["troubles"], said["troubles"]
+        return said, {o: np.fromfile(d / f"{o}.bin", np.float32).reshape(pictures, -1, 4)[:, :, :3] for o in wear}
+
+
+def test_wardrobe():
+    """the ready outfits, for both characters: nothing crosses, and the page goes on drawing while clothes are changed"""
+    for who in ("sam", "alex"):
+        said, places = dressed(who)
+        assert "another version" in said["wrong"] and "no clothes for nobody" in said["stranger"] and "no outfit" in said["unknown"], said
+        assert said["suit"] == [None, None, 0, True, False] and said["off"] == [False, None, None], (said["suit"], said["off"])
+        assert said["mind"] == [False, True, list(places)[1]], said["mind"]
+        for o, x in places.items():
+            q = said["outfits"][o]
+            about, a = small(HERE / f"outfits/{who}/{o}.cloth")
+            bad = sum(crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in x)
+            assert bad == 0 and q["worn"] == o and q["change"]["answer"] and q["early"] == [True, True], (who, o, bad, q)
+            long = threads(a, x)
+            assert abs(long.mean() - 1) < 0.02 and long.max() < 2, (who, o, long.mean(), long.max())
+            say(
+                f"{who}, {about['name']}: {q['points']} points, 0 crossings and no thread longer than {long.max():.2f} in {len(x)} pictures, {q['usual']:.0f} ms a picture; on after "
+                f"{q['change']['seconds']:.1f} s, meanwhile {q['change']['pictures']} pictures, the longest gap {q['change']['longest']:.0f} ms"
+            )
 
 
 if __name__ == "__main__":

@@ -426,11 +426,38 @@ def test_list_for_the_browser():
     root = Path(__file__).resolve().parents[1]
     d = json.loads((root / "browser.json").read_text(encoding="utf-8"))
     for name, p in d["python"].items():
-        there = {f.name for f in (root / p["at"]).glob("*.py")} - {"__main__.py", "film.py", "show.py"}
+        there = {f.name for f in (root / p["at"]).glob("*.py")} - {"__main__.py", "film.py", "show.py", "wardrobe.py"}
         assert there == set(p["files"]), f"{name}: {there ^ set(p['files'])}"
     for f in (*d.get("modules", {}).values(), *(f for v in d.get("files", {}).values() for f in v)):
         assert (root / f).is_file(), f
     assert {f.name for f in (root / "garments").glob("*.json")} == {Path(f).name for f in d["files"]["garments"]}
+
+
+def test_ready_outfits():
+    """what lies in outfits/ was made from the characters and recipes as they are now, and browser.json lists it. If not: python -m neuralcloth outfits"""
+    from neuralcloth import wardrobe as w
+
+    root = Path(__file__).resolve().parents[1]
+    listed, size = json.loads((root / "browser.json").read_text(encoding="utf-8"))["outfits"], 0
+    glb = {name: root.parent / f"NeuralCharacterEngine/examples/{name}.glb" for name in listed}
+    for name, q in listed.items():
+        about, body = w.read(root / q["body"])
+        assert q["glb"] == about["glb"] == w.sum_of(glb[name].read_bytes()), f"{name} has changed since its clothes were sewn"
+        assert [(o["id"], o["name"]) for o in q["wear"]] == [(o["id"], o["name"]) for o in w.known()], name
+        for o, made in zip(q["wear"], w.known()):
+            of, a = w.read(root / o["file"])
+            assert of["skin"] == about["skin"] and of["recipes"] == w.recipes(made), f"{name}, {o['name']}: something has changed since it was sewn"
+            assert a["under"].max() < len(body["skin"]) and len(a["hidden"]) == len(body["own"])
+            say(f"{name}, {o['name']}: {len(a['x'])} points, {(root / o['file']).stat().st_size / 1e3:.0f} KB")
+        for file, sum_ in ((q["body"], q["sum"]), *((o["file"], o["sum"]) for o in q["wear"])):
+            data = (root / file).read_bytes()
+            size += len(data)
+            assert w.sum_of(data).startswith(sum_), file
+    say(f"all of them together {size / 1e6:.1f} MB")
+    # and one of them sewn anew
+    _, (now, _) = w.sew(glb["sam"], w.known()[0])
+    _, then = w.read(root / listed["sam"]["wear"][0]["file"])
+    assert (now["faces"] == then["faces"]).all() and np.abs(now["x"] - then["x"]).max() < 1e-4, "the sewing has changed: make the outfits anew"
 
 
 if __name__ == "__main__":

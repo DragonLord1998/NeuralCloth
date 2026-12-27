@@ -24,7 +24,19 @@ Several garments are named from the inside to the outside: `wear garments/trouse
 
 ### In a page, without a server
 
-Cut and sew once, then let the graphics card of the visitor do the rest with WebGPU:
+For Alex and Sam four outfits lie here ready-sewn: T-shirt and trousers, a dress, shirt and skirt, hoodie and shorts. A page loads them while it runs:
+
+```js
+import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';
+
+const wardrobe = await openWardrobe(device, { character: 'alex' });
+await wardrobe.wear('tshirt_trousers', { bones, offset }, draw); // in the background; what was worn before stays on until this is on
+wardrobe.step(encoder, { bones, offset }, dt); // once for every picture
+```
+
+The first outfit is about 0.7 MB to load, every other one 0.2 to 0.3 MB. All of it is described in [docs/browser.md](docs/browser.md).
+
+For other characters and combinations, cut and sew once, then let the graphics card of the visitor do the rest with WebGPU:
 
 ```
 python -m neuralcloth prepare garments/trousers.json garments/tshirt.json --character alex.glb --motion examples/sway.motion.json --out dressed.cloth
@@ -61,6 +73,8 @@ The first `step` also puts the clothes on, which takes longer.
 - [x] Fast movements: a turn, a kick, a jump and a fall on the back
 - [x] Fabric that takes up water, gets heavier, passes it on and dries
 - [x] The same in a web page with WebGPU, in real time ([docs/browser.md](docs/browser.md))
+- [x] Outfits that lie here ready-sewn for the characters of the series, and a wardrobe that changes them while the page goes on drawing
+- [x] On a page, clothes that lie on chairs, sofas and beds: the boxes of a home, as NeuralHome gives them
 - [x] Cutting and sewing with nothing but NumPy and SciPy, so that they can run in a page as well
 
 ## From a web page, while it runs
@@ -75,7 +89,8 @@ Everything here is also at `https://dragonlord1998.github.io/NeuralCloth/`, as i
 - In fast movements in Python up to 21 points of the fabric at once lay under the skin, the deepest 28 mm. What is drawn is lifted out of it, `clothes.check()` tells it. Under a belt single points dip in by a millimetre or two.
 - The page has been tried on one graphics card only, an Intel UHD 620, with Chromium. Cutting inside the page with Pyodide has not been tried.
 - On Alex, dungarees over a T-shirt, dungarees between shirt and hoodie, and a T-shirt and shirt together in trousers cross at 3 to 12 places as sewn. The other 15 of 18 combinations tried on Sam and Alex do not.
-- Clothes touch the body, other clothes and the floor, but no furniture and no hair.
+- On a page clothes also lie on the boxes of a room; in Python they touch the body, other clothes and the floor only. Hair they touch nowhere.
+- Where a character sits on its own dress, a few threads are held from both sides and drawn out to twice their length.
 - The dents in the skin are in `clothes.skin` and on the page, but not in the exported .glb.
 
 ## Measured
@@ -149,7 +164,7 @@ Seven repos that fit together. Each one is meant to work alone, and all of them 
 
 ## Characters
 
-No character is kept in this repo. The examples and tests use two adults from [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine):
+No character is kept in this repo, only the shape of their skin in `outfits/`, under the terms of the character. The examples, the tests and the ready outfits use two adults from [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine):
 
 - **Alex** is by [DragonLord1998](https://github.com/DragonLord1998), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it for anything, but name the author. The head is a changed version of the head of [GNM](https://github.com/google/GNM) by Google (Apache License 2.0). Alex wears a suit that is part of the character; the garments go over it.
 - **Sam** is an average adult, free for any use (CC0), made from the body data of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is CC0 too.

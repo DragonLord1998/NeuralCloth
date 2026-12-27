@@ -9,30 +9,16 @@
 //   clothes.wet, clothes.pressure                   // the same: how wet each point of the fabric is, how hard each point of the skin is pressed
 //   clothes.faces, clothes.parts, clothes.home, clothes.hidden     // what does not change
 import { clothesCode } from './clothes.wgsl.js';
+import { looksOf, readPrepared, slowly } from './packet.js';
 
-const KINDS = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, u8: Uint8Array };
-const SLOT = 512; // bytes between two sets of numbers for the shaders
+export { readPrepared };
+
+const FRAME = 560,
+  SLOT = 768; // bytes of a set of numbers for the shaders, and between two of them
+const THINGS = 8; // boxes of a room that are looked at in one picture, those next to the hips
 const BOXES = 4096;
 const AIR = 32; // knots of the grid of air to each side; it repeats, so it is as large as the space that clothes take up: 2.9 m
 const STEPS = 16; // at most in one picture
-
-// bytes: an ArrayBuffer, or the Uint8Array that `pack` of prepare.py gives when Python runs in the page
-export function readPrepared(bytes) {
-  if (ArrayBuffer.isView(bytes)) bytes = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const mark = new TextDecoder().decode(new Uint8Array(bytes, 0, 8));
-  if (mark !== 'NCLOTH01') throw new Error('these are no prepared clothes');
-  const long = new DataView(bytes).getUint32(8, true);
-  const { about, arrays } = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 12, long)));
-  const out = { about };
-  for (const [name, { kind, shape, at }] of Object.entries(arrays)) {
-    out[name] = new KINDS[kind](
-      bytes,
-      12 + long + at,
-      shape.reduce((a, b) => a * b, 1),
-    );
-  }
-  return out;
-}
 
 // for every one of n things the places in which it occurs -> where its row begins, and the rows
 function rows(n, ids, what = (k) => k) {
@@ -46,15 +32,19 @@ function rows(n, ids, what = (k) => k) {
 }
 
 // points that pull on each other get different colours -> the points in the order of their colours, and [first, how many] of each
-function colours(n, groups) {
+function* colours(n, groups) {
   const near = Array.from({ length: n }, () => new Set());
   for (const [ids, size] of groups)
-    for (let k = 0; k < ids.length; k += size)
+    for (let k = 0; k < ids.length; k += size) {
       for (let a = 0; a < size; a++) for (let b = 0; b < size; b++) if (ids[k + a] !== ids[k + b]) near[ids[k + a]].add(ids[k + b]);
+      if (k % (500 * size) === 0) yield;
+    }
   const colour = new Int32Array(n).fill(-1);
   const first = Uint32Array.from({ length: n }, (_, i) => i).sort((a, b) => near[b].size - near[a].size);
-  let many = 0;
+  let many = 0,
+    done = 0;
   for (const i of first) {
+    if (++done % 200 === 0) yield;
     const taken = new Set([...near[i]].map((j) => colour[j]));
     let c = 0;
     while (taken.has(c)) c++;
@@ -72,8 +62,6 @@ function colours(n, groups) {
 }
 
 const length = (a, i) => Math.hypot(a[3 * i], a[3 * i + 1], a[3 * i + 2]);
-const sub = (a, i, b, j) => [a[3 * i] - b[3 * j], a[3 * i + 1] - b[3 * j + 1], a[3 * i + 2] - b[3 * j + 2]];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 // one row of a bone's matrix times a place
 const dot4 = (m, o, a, i) => m[o] * a[i] + m[o + 1] * a[i + 1] + m[o + 2] * a[i + 2] + m[o + 3];
@@ -88,93 +76,90 @@ function carried(was, now) {
   return out;
 }
 
-// directions and share of the area of every point of a mesh
-function looksOf(x, faces) {
-  const n = new Float32Array(x.length),
-    area = new Float32Array(x.length / 3);
-  for (let k = 0; k < faces.length; k += 3) {
-    const c = cross(sub(x, faces[k + 1], x, faces[k]), sub(x, faces[k + 2], x, faces[k]));
-    for (let a = 0; a < 3; a++) {
-      for (let q = 0; q < 3; q++) n[3 * faces[k + a] + q] += c[q];
-      area[faces[k + a]] += Math.hypot(...c) / 6;
-    }
-  }
-  for (let i = 0; i < area.length; i++) {
-    const l = length(n, i) || 1;
-    for (let q = 0; q < 3; q++) n[3 * i + q] /= l;
-  }
-  return [n, area];
-}
-
 // how much the places of the skin around every place count that fabric can press
-function shares(p, area, size, many) {
+function* shares(p, area, size, many) {
   const all = p.feels.length / p.under.length,
     out = new Float32Array(p.under.length * many),
     x = p.skin_start;
-  p.under.forEach((i, u) => {
+  for (let u = 0; u < p.under.length; u++) {
+    const i = 3 * p.under[u];
     let sum = 1e-12;
     for (let k = 0; k < many; k++) {
-      const j = p.feels[u * all + k];
       if (p.feels_off[u * all + k]) continue;
-      const d = Math.hypot(...sub(x, i, x, j)) / size;
-      sum += out[u * many + k] = Math.exp(-0.5 * d * d) * area[j];
+      const j = p.feels[u * all + k],
+        d = (x[i] - x[3 * j]) ** 2 + (x[i + 1] - x[3 * j + 1]) ** 2 + (x[i + 2] - x[3 * j + 2]) ** 2;
+      sum += out[u * many + k] = Math.exp((-0.5 * d) / size ** 2) * area[j];
     }
     for (let k = 0; k < many; k++) out[u * many + k] /= sum;
-  });
+    if (u % 256 === 255) yield;
+  }
   return out;
 }
 
 // the rest shape for the shader: the inverse of the triangle laid flat, and its area. tighter: for every garment, 0.1 for 10 %
 function restOf(p, tighter) {
-  const m = p.faces.length / 3,
-    out = new Float32Array(4 * m);
-  for (let k = 0; k < m; k++) {
+  const { first, first_round, second, second_round } = p,
+    out = new Float32Array((4 * p.faces.length) / 3);
+  for (let k = 0; k < out.length / 4; k++) {
     const by = p.first_less[k] + tighter[p.layer[p.faces[3 * k]]];
-    const a = [0, 1, 2].map((q) => p.first[3 * k + q] - by * p.first_round[3 * k + q]);
-    const b = [0, 1, 2].map((q) => p.second[3 * k + q] - by * p.second_round[3 * k + q]);
-    const long = Math.hypot(...a),
-      twice = Math.hypot(...cross(a, b));
-    out.set([1 / long, -(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (long * twice), long / twice, twice / 2], 4 * k);
+    let aa = 0,
+      ab = 0,
+      bb = 0;
+    for (let q = 3 * k; q < 3 * k + 3; q++) {
+      const a = first[q] - by * first_round[q],
+        b = second[q] - by * second_round[q];
+      aa += a * a;
+      ab += a * b;
+      bb += b * b;
+    }
+    const long = Math.sqrt(aa),
+      twice = Math.sqrt(Math.max(aa * bb - ab * ab, 0));
+    out.set([1 / long, -ab / (long * twice), long / twice, twice / 2], 4 * k);
   }
   return out;
 }
 
-export async function createClothes(device, prepared, options = {}) {
-  const p = prepared,
-    about = p.about,
-    { hz = 60, finest = about.moves.finest, sweeps = 8, agrees = 4 } = options;
-  const n = p.x.length / 3,
+const skins = new WeakMap(); // the tables of the skins seen so far: somebody who changes clothes keeps the skin
+
+function* skinTables(p, b) {
+  const [row, of] = rows(b, p.skin_faces, (k) => Math.floor(k / 3));
+  yield;
+  const [look] = yield* looksOf(p.skin, p.skin_faces);
+  yield;
+  const [, area] = yield* looksOf(p.skin_start, p.skin_faces);
+  yield;
+  // one point of the skin stands for all points of the character that lie there; number b collects those that belong to no skin, the eyes
+  const [ownRow, ownOf] = rows(b + 1, p.own);
+  return { skin_row: row, skin_of: of, skin_look: look, skin_area: area, own_row: ownRow, own_of: ownOf };
+}
+
+// all that never changes while the clothes are worn, one array after the other, and where each begins
+function* tablesOf(p, tighter) {
+  const about = p.about,
+    n = p.x.length / 3,
     m = p.faces.length / 3,
     e = p.edges.length / 2,
     b = p.skin.length / 3,
-    u = p.under.length,
-    felt = p.feels.length / u,
-    fabric = p.above.length,
-    trims = p.trim_a ? p.trim_a.length : 0,
-    points = fabric + trims,
-    skinPoints = p.hidden.length,
+    felt = p.feels.length / p.under.length,
+    points = p.above.length + (p.trim_a ? p.trim_a.length : 0),
     pairs = p.pair.length / 2;
-  let tighter = about.garments.map((g) => g.snug);
-
-  // ---- tables ----
-  const [skinRow, skinOf] = rows(b, p.skin_faces, (k) => Math.floor(k / 3));
   const [faceRow, faceOf] = rows(n, p.faces, (k) => 4 * Math.floor(k / 3) + (k % 3));
   const [hingeRow, hingeOf] = rows(n, p.hinge, (k) => 4 * Math.floor(k / 4) + (k % 4));
   const [edgeRow, edgeTo] = rows(n, p.edges, (k) => p.edges[k ^ 1]);
+  yield;
   const [shownRow, shownOf] = rows(points, p.shown, (k) => Math.floor(k / 3));
-  const [order, turns] = colours(n, [
+  yield;
+  const [order, turns] = yield* colours(n, [
     [p.faces, 3],
     [p.hinge, 4],
     [p.pair, 2],
   ]);
   const zipOf = new Uint32Array(n);
   for (let k = 0; k < 2 * pairs; k++) zipOf[p.pair[k]] = k + 1;
-  const [skinLook] = looksOf(p.skin, p.skin_faces),
-    [, skinArea] = looksOf(p.skin_start, p.skin_faces);
+  if (!skins.has(p.skin)) skins.set(p.skin, yield* skinTables(p, b));
+  const skin = skins.get(p.skin);
   const underAt = new Uint32Array(b);
   p.under.forEach((i, k) => (underAt[i] = k + 1));
-  // one point of the skin stands for all points of the character that lie there; number b collects those that belong to no skin, the eyes
-  const [ownRow, ownOf] = rows(b + 1, p.own);
   const sets = new Float32Array(4 * about.rooms.length),
     setBounds = new Uint32Array(sets.buffer);
   let firstOther = 0;
@@ -184,20 +169,26 @@ export async function createClothes(device, prepared, options = {}) {
     setBounds[4 * i + 2] = firstOther;
     setBounds[4 * i + 3] = firstOther += r.others;
   });
+  yield;
   let longest = 0,
     widest = 0; // of the edges, and from the middle of a triangle to its corners
   for (let k = 0; k < e; k++) longest = Math.max(longest, length(p.edge, k));
-  for (let k = 0; k < m; k++) {
-    const a = [0, 1, 2].map((q) => p.first[3 * k + q]),
-      c = [0, 1, 2].map((q) => p.second[3 * k + q]);
-    widest = Math.max(
-      widest,
-      Math.hypot(...a.map((v, q) => v + c[q])) / 3,
-      Math.hypot(...a.map((v, q) => 2 * v - c[q])) / 3,
-      Math.hypot(...a.map((v, q) => 2 * c[q] - v)) / 3,
-    );
+  for (let k = 0; k < 3 * m; k += 3) {
+    let a = 0,
+      b = 0,
+      c = 0;
+    for (let q = k; q < k + 3; q++) {
+      const v = p.first[q],
+        w = p.second[q];
+      a += (v + w) ** 2;
+      b += (2 * v - w) ** 2;
+      c += (2 * w - v) ** 2;
+    }
+    widest = Math.max(widest, Math.sqrt(Math.max(a, b, c)) / 3);
   }
-
+  yield;
+  const rest = restOf(p, tighter);
+  yield;
   const still = {
     ...Object.fromEntries(
       (
@@ -208,10 +199,8 @@ export async function createClothes(device, prepared, options = {}) {
         .map((k) => [k, p[k]]),
     ),
     area: p.area.map((a, k) => a + p.stretch[k]),
-    rest: restOf(p, tighter),
+    rest,
     free_skin: p.free,
-    skin_row: skinRow,
-    skin_of: skinOf,
     face_row: faceRow,
     face_of: faceOf,
     hinge_row: hingeRow,
@@ -223,14 +212,11 @@ export async function createClothes(device, prepared, options = {}) {
     order,
     zip_of: zipOf,
     zip_long: Float32Array.from(about.zips, (z) => z.long),
-    skin_look: skinLook,
-    skin_area: skinArea,
+    ...skin,
     under_at: underAt,
-    own_row: ownRow,
-    own_of: ownOf,
     sets: setBounds,
-    felt_broad: shares(p, skinArea, about.press.broader, felt),
-    felt_narrow: shares(p, skinArea, about.press.narrow, 19),
+    felt_broad: yield* shares(p, skin.skin_area, about.press.broader, felt),
+    felt_narrow: yield* shares(p, skin.skin_area, about.press.narrow, 19),
     finer_start: p.finer_start || Uint32Array.from({ length: n + 1 }, (_, i) => i),
     finer_from: p.finer_from || Uint32Array.from({ length: n }, (_, i) => i),
     finer_share: p.finer_share || new Float32Array(n).fill(1),
@@ -247,8 +233,30 @@ export async function createClothes(device, prepared, options = {}) {
   }
   const words = new Uint32Array(size),
     floats = new Float32Array(words.buffer);
+  yield;
   for (const [k, a] of Object.entries(still)) (a instanceof Float32Array ? floats : words).set(a, at[k]);
+  return { at, words, turns, longest, widest };
+}
 
+export async function createClothes(device, prepared, options = {}) {
+  const p = prepared,
+    about = p.about,
+    // how much is done for one picture: steps a second, in slow and in fast movements; how often each step finds out where all has to go, and how
+    // often neighbours agree on their speed. rounds: how often a step looks for what is near, 0 as it needs
+    work = { hz: 60, finest: about.moves.finest, sweeps: 8, agrees: 4, rounds: 0, ...options };
+  const n = p.x.length / 3,
+    m = p.faces.length / 3,
+    e = p.edges.length / 2,
+    b = p.skin.length / 3,
+    u = p.under.length,
+    felt = p.feels.length / u,
+    fabric = p.above.length,
+    trims = p.trim_a ? p.trim_a.length : 0,
+    points = fabric + trims,
+    skinPoints = p.hidden.length;
+  let tighter = about.garments.map((g) => g.snug);
+
+  const { at, words, turns, longest, widest } = await slowly(tablesOf(p, tighter));
   const VT = 8,
     EE = 6,
     align = (bytes) => Math.ceil(bytes / 256) * 256;
@@ -281,7 +289,7 @@ export async function createClothes(device, prepared, options = {}) {
   };
   const store = use.STORAGE | use.COPY_DST | use.COPY_SRC;
   const joints = p.parent.length;
-  const S = buffer(4 * size, store, 'clothes: tables'),
+  const S = buffer(words.byteLength, store, 'clothes: tables'),
     X = buffer(16 * 9 * n, store, 'clothes: fabric'),
     K = buffer(16 * (7 * b + p.limb.length + p.scouts.length + m + e), store | use.VERTEX, 'clothes: skin'),
     A = buffer(4 * (10 * n + 5 * u + 1 + 2 * BOXES + 4 * AIR ** 3), store, 'clothes: sums'),
@@ -298,7 +306,7 @@ export async function createClothes(device, prepared, options = {}) {
   const uniform = (binding, bytes) => ({ binding, visibility: GPUShaderStage.COMPUTE, buffer: { hasDynamicOffset: true, minBindingSize: bytes } });
   const storage = (binding, type = 'storage') => ({ binding, visibility: GPUShaderStage.COMPUTE, buffer: { type } });
   const layout = device.createBindGroupLayout({
-    entries: [uniform(0, 304), uniform(1, 16), storage(2, 'read-only-storage'), storage(3), storage(4), storage(5), storage(6), storage(7, 'read-only-storage'), storage(8, 'read-only-storage'), storage(9)],
+    entries: [uniform(0, FRAME), uniform(1, 16), storage(2, 'read-only-storage'), storage(3), storage(4), storage(5), storage(6), storage(7, 'read-only-storage'), storage(8, 'read-only-storage'), storage(9)],
   }); // prettier-ignore
   const module = device.createShaderModule({ code: clothesCode(at, count, { ...about, moves: { ...about.moves, ...more } }), label: 'clothes' });
   const problems = (await module.getCompilationInfo()).messages.filter((q) => q.type === 'error');
@@ -313,19 +321,22 @@ export async function createClothes(device, prepared, options = {}) {
   const names =
     'skinMove skinLook limbFeel skinPlace scout seek lie still begin drift agreePoints agreeEdges agree go guess finish clear sort findPoints findEdges hold calm touchPoints touchEdges settle ' +
     'pressClear pressLoad pressOne pressTwo pressThree soak dry jumpFabric jumpSkin carry drawPlace drawLook drawTrims drawDents';
-  const pipes = Object.fromEntries(
-    await Promise.all(
-      names
-        .split(' ')
-        .map(async (k) => [k, await device.createComputePipelineAsync({ layout: pipelineLayout, compute: { module, entryPoint: k }, label: k })]),
-    ),
-  );
+  // two at a time: all at once would keep every core busy, and the page could not draw meanwhile
+  const pipes = {},
+    todo = names.split(' ');
+  const build = async () => {
+    while (todo.length) {
+      const k = todo.shift();
+      pipes[k] = await device.createComputePipelineAsync({ layout: pipelineLayout, compute: { module, entryPoint: k }, label: k });
+    }
+  };
+  await Promise.all([build(), build()]);
   let group, boundTo;
   const bind = (bones, offset) => {
     if (group && boundTo[0] === bones && boundTo[1] === offset) return;
     boundTo = [bones, offset];
     const entries = [
-      { buffer: frames, size: 304 },
+      { buffer: frames, size: FRAME },
       { buffer: turnSlots, size: 16 },
       ...[S, X, K, A, C, bones, offset, D].map((q) => ({ buffer: q })),
     ];
@@ -336,6 +347,7 @@ export async function createClothes(device, prepared, options = {}) {
   const zips = about.zips.map((z) => ({ at: z.open, to: z.open }));
   let wind = [0, 0, 0],
     balls = [],
+    boxes = [],
     drop = null,
     wet = false,
     first = true,
@@ -370,10 +382,23 @@ export async function createClothes(device, prepared, options = {}) {
   let hipsWere = null;
   const hipBone = (bones) => bones.slice(12 * about.hips, 12 * about.hips + 12);
 
+  // the boxes of the room next to this place, as the shaders want them
+  function around([x, y, z]) {
+    const near = [];
+    for (const [a, b, c, wide, high, deep, turn = 0] of boxes) {
+      const s = Math.sin(turn),
+        k = Math.cos(turn),
+        beyond = [(x - a) * k - (z - c) * s, y - b, (x - a) * s + (z - c) * k].map((v, q) => Math.max(0, Math.abs(v) - [wide, high, deep][q] / 2));
+      const far = Math.hypot(...beyond);
+      if (far < about.height) near.push([far, a, b, c, s, wide / 2, high / 2, deep / 2, k]);
+    }
+    return near.sort((p, q) => p[0] - q[0]).slice(0, THINGS);
+  }
+
   // hips: where they are now, metres; needed when the bones come as a buffer
   function step(encoder, { bones, offset, hips }, dt) {
     const onCard = !(bones instanceof Float32Array);
-    if (!onCard) device.queue.writeBuffer(M, 0, bones);
+    if (!onCard) device.queue.writeBuffer(M, 0, bones, 0, 12 * joints); // bones that somebody has added at the end move no clothes
     if (offset instanceof Float32Array) device.queue.writeBuffer(O, 0, offset);
     bind(onCard ? bones : M, offset && !(offset instanceof Float32Array) ? offset : O);
     const now = hips || (onCard ? before || [0, 0, 0] : hipsOf(bones));
@@ -392,9 +417,10 @@ export async function createClothes(device, prepared, options = {}) {
     if (!onCard) hipsWere = hipBone(bones);
     // fast movements need more steps, and in each step everything that is near is looked for twice
     const looks = Math.ceil((onCard ? 0 : travels(bones, way)) / about.moves.stride);
-    const steps = Math.min(STEPS, Math.max(1, Math.round(dt * hz), Math.min(looks, Math.round(dt * finest))));
-    const rounds = options.rounds || (onCard || looks > Math.round(dt * hz) ? 2 : 1);
+    const steps = Math.min(STEPS, Math.max(1, Math.round(dt * work.hz), Math.min(looks, Math.round(dt * work.finest))));
+    const rounds = work.rounds || (onCard || looks > Math.round(dt * work.hz) ? 2 : 1);
     for (const z of zips) z.at += Math.min(Math.max(z.to - z.at, -about.moves.zip_close * dt), about.moves.zip_open * dt);
+    const things = around(now);
     for (let s = 0; s <= steps; s++) {
       const o = (SLOT / 4) * s,
         h = dt / steps;
@@ -410,6 +436,8 @@ export async function createClothes(device, prepared, options = {}) {
         f32[o + 48 + k] = z.at > z.to ? 1 : 0;
       });
       if (jump) f32.set(jump, o + 64);
+      u32[o + 15] = things.length;
+      things.forEach(([, ...q], k) => f32.set(q, o + 76 + 8 * k));
     }
     device.queue.writeBuffer(frames, 0, numbers, 0, SLOT * (steps + 1));
 
@@ -449,7 +477,7 @@ export async function createClothes(device, prepared, options = {}) {
       run('still', 4 * AIR ** 3, 256);
       run('begin', n);
       run('drift', n);
-      for (let k = 0; k < agrees; k++) {
+      for (let k = 0; k < work.agrees; k++) {
         run('calm', 9 * n, 256);
         run('agreePoints', n);
         run('agreeEdges', e);
@@ -461,7 +489,7 @@ export async function createClothes(device, prepared, options = {}) {
         run('lie', n);
         look();
         run('guess', r ? 0 : n);
-        for (let k = 0; k < Math.max(4, Math.ceil(sweeps / rounds)); k++) {
+        for (let k = 0; k < Math.max(4, Math.ceil(work.sweeps / rounds)); k++) {
           run('calm', 9 * n, 256);
           run('touchPoints', n);
           run('touchEdges', e);
@@ -502,7 +530,7 @@ export async function createClothes(device, prepared, options = {}) {
 
   // the bones on the way from one pose to another, 0 to 1: every bone turns, and hangs on the one above it
   function between(from, to, t) {
-    const out = new Float32Array(from.length),
+    const out = new Float32Array(12 * joints),
       J = p.joints;
     for (let j = 0; j < joints; j++) {
       const A = [0, 1, 2].map((r) => [0, 1, 2].map((c) => from[12 * j + 4 * r + c])),
@@ -535,22 +563,29 @@ export async function createClothes(device, prepared, options = {}) {
     return out;
   }
 
-  // from the fitting pose into this one, simulated, all at once: 0.8 s of movement
+  // from the fitting pose into this one, simulated: 0.8 s of movement, one step after the other, so that the page goes on drawing meanwhile.
+  // Instead of bones a function can be given that tells { bones, offset } anew for every step, for somebody who moves on; if it says null, this ends
   async function putOn(bones, offset, seconds = 0.8) {
     reset();
-    const many = Math.round(seconds * 30);
+    const many = Math.round(seconds * 30),
+      now = typeof bones === 'function' ? bones : () => ({ bones, offset });
     for (let k = 0; k <= many; k++) {
+      const pose = now();
+      if (!pose) return false;
+      const onto = pose.bones instanceof Float32Array ? pose.bones : await read(pose.bones, 0, 48 * joints),
+        by = pose.offset;
       let t = k / many;
       t = t * t * (3 - 2 * t);
       const encoder = device.createCommandEncoder();
       step(
         encoder,
-        { bones: between(p.fitting, bones, t), offset: offset instanceof Float32Array ? offset.map((v) => v * t) : k === many ? offset : null },
+        { bones: between(p.fitting, onto, t), offset: by instanceof Float32Array ? by.map((v) => v * t) : k === many ? by : null },
         1 / 30,
       );
       device.queue.submit([encoder.finish()]);
-      if (k % 4 === 3) await device.queue.onSubmittedWorkDone(); // so that the page stays alive
+      await device.queue.onSubmittedWorkDone();
     }
+    return true;
   }
 
   async function read(source, from, bytes) {
@@ -570,6 +605,7 @@ export async function createClothes(device, prepared, options = {}) {
     putOn,
     reset,
     state,
+    work,
     drawn: { buffer: D, offset: 0, size: 24 * points },
     dents: { buffer: D, offset: dentsAt, size: 12 * skinPoints },
     // one number each: how wet every point of the fabric is, 0 to 1, and how hard the clothes press on every point of the character, N/m2
@@ -603,6 +639,11 @@ export async function createClothes(device, prepared, options = {}) {
     // up to four balls that push the fabric, for a hand or a pointer: [{ at: [x, y, z], radius }]
     touch(list) {
       balls = list;
+    },
+    // what stands in the room, for clothes to lie on: rows of x, y, z of the middle, width, height, depth, turn, as NeuralHome gives them. Metres.
+    // Those next to the character count
+    furnish(rows) {
+      boxes = rows;
     },
     // for looking at the numbers: where the simulated points are, four numbers each
     fabric: () => read(X, 0, 16 * n),

@@ -1,6 +1,7 @@
 """python -m neuralcloth wear garments/tshirt.json --character alex.glb --motion sway.motion.json --out dressed.glb
 python -m neuralcloth show garments/*.json --character alex.glb --motion sway.motion.json
-python -m neuralcloth prepare garments/tshirt.json --character alex.glb --motion sway.motion.json --out tshirt.cloth"""
+python -m neuralcloth prepare garments/tshirt.json --character alex.glb --motion sway.motion.json --out tshirt.cloth
+python -m neuralcloth outfits ../NeuralCharacterEngine/examples/alex.glb ../NeuralCharacterEngine/examples/sam.glb"""
 
 import argparse
 import json
@@ -36,7 +37,14 @@ def main():
             p.add_argument("--tighter", type=float, default=0, metavar="PERCENT", help="tighter than the recipes say, or looser if below 0")
         else:
             p.add_argument("--port", type=int, default=8013)
+    p = todo.add_parser("outfits", help="sew the outfits of outfits/outfits.json for these characters, for js/wardrobe.js")
+    p.add_argument("characters", nargs="+", help=".glb; the name of the file is the name of the character")
+    p.add_argument("--only", nargs="+", metavar="ID", help="only these outfits")
     q = a.parse_args()
+    if q.todo == "outfits":
+        from .wardrobe import make
+
+        return make(q.characters, q.only)
     detail = q.detail if q.detail.isalpha() else float(q.detail)
     if q.todo == "show":
         from .show import serve

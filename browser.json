@@ -8,9 +8,34 @@
     }
   },
   "modules": {
-    "clothes": "js/clothes.js"
+    "clothes": "js/clothes.js",
+    "wardrobe": "js/wardrobe.js"
   },
   "files": {
     "garments": ["garments/dress.json", "garments/dungarees.json", "garments/hoodie.json", "garments/shirt.json", "garments/shorts.json", "garments/skirt.json", "garments/tank_top.json", "garments/trousers.json", "garments/tshirt.json"]
+  },
+  "outfits": {
+    "alex": {
+      "glb": "1eb63c5b6966245b3332c92899f72032f05f85132bd715489d0d19c8af4bc6fe",
+      "body": "outfits/alex/body.cloth",
+      "sum": "4a737ae7ff40",
+      "wear": [
+        {"id": "tshirt_trousers", "name": "T-shirt and trousers", "file": "outfits/alex/tshirt_trousers.cloth", "sum": "fa150e0ee01b"},
+        {"id": "dress", "name": "Dress", "file": "outfits/alex/dress.cloth", "sum": "26aea40f2ae8"},
+        {"id": "shirt_skirt", "name": "Shirt and skirt", "file": "outfits/alex/shirt_skirt.cloth", "sum": "ceb90cbc5390"},
+        {"id": "hoodie_shorts", "name": "Hoodie and shorts", "file": "outfits/alex/hoodie_shorts.cloth", "sum": "d3f90e352883"}
+      ]
+    },
+    "sam": {
+      "glb": "a21a34fc966eaf3822c70ed65945d198ef7c84279c33b476d40efcdfb5e9e866",
+      "body": "outfits/sam/body.cloth",
+      "sum": "bb241bc2108f",
+      "wear": [
+        {"id": "tshirt_trousers", "name": "T-shirt and trousers", "file": "outfits/sam/tshirt_trousers.cloth", "sum": "9687e2e82617"},
+        {"id": "dress", "name": "Dress", "file": "outfits/sam/dress.cloth", "sum": "243b33aadb05"},
+        {"id": "shirt_skirt", "name": "Shirt and skirt", "file": "outfits/sam/shirt_skirt.cloth", "sum": "ff79649299c7"},
+        {"id": "hoodie_shorts", "name": "Hoodie and shorts", "file": "outfits/sam/hoodie_shorts.cloth", "sum": "4895b1494808"}
+      ]
+    }
   }
 }

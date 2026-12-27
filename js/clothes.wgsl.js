@@ -24,11 +24,12 @@ struct Frame {
   dt: f32, whole: f32, from_: f32, to: f32,
   wind: vec3f, first: u32,
   drop: vec3f, reach: f32,
-  drops: f32, damp: f32, turn: u32, spare: u32,
+  drops: f32, damp: f32, turn: u32, things: u32,
   balls: array<vec4f, 4>,
   zips: array<vec4f, 4>,
   closing: array<vec4f, 4>,
   jump: array<vec4f, 3>,
+  boxes: array<vec4f, 16>,  // middle and sine of the turn, half the size and cosine
 }
 struct Turn { start: u32, many: u32, more: vec2u }
 @group(0) @binding(0) var<uniform> f: Frame;
@@ -48,6 +49,14 @@ fn ids(i: u32) -> vec3u { return vec3u(S[i], S[i + 1], S[i + 2]); }
 fn unit(a: vec3f) -> vec3f { return a / max(length(a), 1e-12); }
 fn bone(j: u32, p: vec3f) -> vec3f { let q = vec4f(p, 1); return vec3f(dot(M[3 * j], q), dot(M[3 * j + 1], q), dot(M[3 * j + 2], q)); }
 fn mass(i: u32) -> f32 { return num(MASS + i) * (1 + num(DRINKS + i) * X[SOAK + i].x); }
+// how far a place is from box number k of the room, below 0 inside of it, and the way out
+fn out(k: u32, p: vec3f) -> vec4f {
+  let m = f.boxes[2 * k]; let h = f.boxes[2 * k + 1]; let d = p - m.xyz;
+  let q = vec3f(d.x * h.w - d.z * m.w, d.y, d.x * m.w + d.z * h.w); let r = abs(q) - h.xyz; let o = max(r, vec3f(0)); var far = length(o);
+  var n = o / max(far, 1e-9);
+  if (far < 1e-6) { far = max(r.x, max(r.y, r.z)); n = select(vec3f(0), vec3f(1), r == vec3f(far)); }
+  n *= sign(q); return vec4f(n.x * h.w + n.z * m.w, n.y, n.z * h.w - n.x * m.w, far);
+}
 // how much of the zip has been opened, and which point of it is free
 fn isOpen(p: u32) -> bool {
   let z = S[PAIR_ZIP + p]; let a = f.zips[z / 4][z % 4];
@@ -93,6 +102,8 @@ fn isOpen(p: u32) -> bool {
   var p = K[RAW + i].xyz - K[OUT + i].xyz * (dent.x + dent.y * dent.z);
   p = mix(p, bone(S[MAIN + i], three(CORE + 3 * i)), 0.85 * much);
   p.y = max(p.y, 0.010);
+  // somebody who sits sinks into the seat a little: fabric lies between the two, so the skin that it feels ends above the seat
+  for (var k = 0u; k < f.things; k++) { let o = out(k, p); let deep = 0.010 - o.w; if (deep > 0) { p += o.xyz * deep * clamp((0.16 - deep) / 0.04, 0, 1); } }
   K[WAS + i] = select(K[NOW + i], vec4f(p, 0), f.first == 1);
   K[NOW + i] = vec4f(p, 0);
 }
@@ -217,6 +228,8 @@ fn share(p: vec3f, c: vec3i, k: u32) -> f32 {  // smooth, without kinks at the b
     let a = AIR_AT + 4 * air(c, k); let w = share(p, c, k); let many = f32(atomicLoad(&A[a + 3])) / 1e4;
     if (many > 1e-3) { u += w * vec3f(vec3i(atomicLoad(&A[a]), atomicLoad(&A[a + 1]), atomicLoad(&A[a + 2]))) / FAR / many; }
   }
+  // the air does not blow into a chair: the closer, the less, so evenly that still nothing can cross in it
+  for (var k = 0u; k < f.things; k++) { let q = out(k, p); u -= q.xyz * min(dot(u, q.xyz), 0) * clamp(1 - q.w / AIR_CELL, 0, 1); }
   X[HELD + i] = vec4f(u, 0);
 }
 // where folds lie squeezed together, even small differences in their ways are too much: they agree on what would run them into each other
@@ -444,6 +457,7 @@ fn feel(s: ptr<function, Sum>, q: Touch) { (*s).g -= q.force; (*s).d += vec3f(q.
   if (on.w > 0) { let n = X[WAY + i].xyz; let deep = RADIUS - dot(p - on.xyz, n); if (deep > 0) { feel(&s, press(n, deep, go - X[SLIDE + i].xyz, RADIUS, FIRM, num(ON_SKIN + i))); } }
   let low = RADIUS - (p.y + GROUND); if (low > 0) { feel(&s, press(vec3f(0, 1, 0), low, go, RADIUS, FIRM, num(ON_SKIN + i))); }
   for (var k = 0; k < 4; k++) { let b = f.balls[k]; if (b.w > 0) { let d = p - b.xyz; let deep = RADIUS - (length(d) - b.w); if (deep > 0) { feel(&s, press(unit(d), deep, vec3f(0), RADIUS, FIRM, 0)); } } }
+  for (var k = 0u; k < f.things; k++) { let q = out(k, p); let deep = min(RADIUS - q.w - GROUND, 4 * RADIUS); if (deep > 0) { feel(&s, press(q.xyz, deep, go, RADIUS, FIRM, num(ON_SKIN + i))); } }
   let o = PUSH + 9 * i;
   s.g -= vec3f(vec3i(atomicLoad(&A[o]), atomicLoad(&A[o + 1]), atomicLoad(&A[o + 2]))) / FORCE;
   s.d += vec3f(vec3i(atomicLoad(&A[o + 3]), atomicLoad(&A[o + 4]), atomicLoad(&A[o + 5]))) / STIFF;
