@@ -1,0 +1,585 @@
+// Clothes on the graphics card, for a page without a server. What they are made of comes from Python: neuralcloth/prepare.py.
+//
+//   import { createClothes, readPrepared } from './clothes.js';
+//   const clothes = await createClothes(device, readPrepared(await (await fetch('tshirt.cloth')).arrayBuffer()));
+//   clothes.step(encoder, { bones, offset }, dt);   // bones: J x 12, rows of 3 x 4, as Character.matrices gives them; offset: n x 3, metres.
+//                                                   // Each a Float32Array, or a GPUBuffer that is used as it is
+//   clothes.drawn                                   // { buffer, offset, size }: place and direction of every point, 24 bytes each, to draw from
+//   clothes.dents                                   // the same for the skin: n x 3, how far the clothes press it in; add it to the offset
+//   clothes.faces, clothes.parts, clothes.home, clothes.hidden     // what does not change
+import { clothesCode } from './clothes.wgsl.js';
+
+const KINDS = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, u8: Uint8Array };
+const SLOT = 512; // bytes between two sets of numbers for the shaders
+const BOXES = 4096;
+const AIR = 32; // knots of the grid of air to each side; it repeats, so it is as large as the space that clothes take up: 2.9 m
+const STEPS = 16; // at most in one picture
+
+export function readPrepared(bytes) {
+  const mark = new TextDecoder().decode(new Uint8Array(bytes, 0, 8));
+  if (mark !== 'NCLOTH01') throw new Error('these are no prepared clothes');
+  const long = new DataView(bytes).getUint32(8, true);
+  const { about, arrays } = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 12, long)));
+  const out = { about };
+  for (const [name, { kind, shape, at }] of Object.entries(arrays)) {
+    out[name] = new KINDS[kind](
+      bytes,
+      12 + long + at,
+      shape.reduce((a, b) => a * b, 1),
+    );
+  }
+  return out;
+}
+
+// for every one of n things the places in which it occurs -> where its row begins, and the rows
+function rows(n, ids, what = (k) => k) {
+  const start = new Uint32Array(n + 1);
+  for (const i of ids) start[i + 1]++;
+  for (let i = 0; i < n; i++) start[i + 1] += start[i];
+  const next = start.slice(0, n),
+    of = new Uint32Array(ids.length);
+  ids.forEach((i, k) => (of[next[i]++] = what(k)));
+  return [start, of];
+}
+
+// points that pull on each other get different colours -> the points in the order of their colours, and [first, how many] of each
+function colours(n, groups) {
+  const near = Array.from({ length: n }, () => new Set());
+  for (const [ids, size] of groups)
+    for (let k = 0; k < ids.length; k += size)
+      for (let a = 0; a < size; a++) for (let b = 0; b < size; b++) if (ids[k + a] !== ids[k + b]) near[ids[k + a]].add(ids[k + b]);
+  const colour = new Int32Array(n).fill(-1);
+  const first = Uint32Array.from({ length: n }, (_, i) => i).sort((a, b) => near[b].size - near[a].size);
+  let many = 0;
+  for (const i of first) {
+    const taken = new Set([...near[i]].map((j) => colour[j]));
+    let c = 0;
+    while (taken.has(c)) c++;
+    colour[i] = c;
+    many = Math.max(many, c + 1);
+  }
+  const order = [],
+    turns = [];
+  for (let c = 0; c < many; c++) {
+    const start = order.length;
+    for (let i = 0; i < n; i++) if (colour[i] === c) order.push(i);
+    turns.push([start, order.length - start]);
+  }
+  return [Uint32Array.from(order), turns];
+}
+
+const length = (a, i) => Math.hypot(a[3 * i], a[3 * i + 1], a[3 * i + 2]);
+const sub = (a, i, b, j) => [a[3 * i] - b[3 * j], a[3 * i + 1] - b[3 * j + 1], a[3 * i + 2] - b[3 * j + 2]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+// directions and share of the area of every point of a mesh
+function looksOf(x, faces) {
+  const n = new Float32Array(x.length),
+    area = new Float32Array(x.length / 3);
+  for (let k = 0; k < faces.length; k += 3) {
+    const c = cross(sub(x, faces[k + 1], x, faces[k]), sub(x, faces[k + 2], x, faces[k]));
+    for (let a = 0; a < 3; a++) {
+      for (let q = 0; q < 3; q++) n[3 * faces[k + a] + q] += c[q];
+      area[faces[k + a]] += Math.hypot(...c) / 6;
+    }
+  }
+  for (let i = 0; i < area.length; i++) {
+    const l = length(n, i) || 1;
+    for (let q = 0; q < 3; q++) n[3 * i + q] /= l;
+  }
+  return [n, area];
+}
+
+// how much the places of the skin around every place count that fabric can press
+function shares(p, area, size, many) {
+  const all = p.feels.length / p.under.length,
+    out = new Float32Array(p.under.length * many),
+    x = p.skin_start;
+  p.under.forEach((i, u) => {
+    let sum = 1e-12;
+    for (let k = 0; k < many; k++) {
+      const j = p.feels[u * all + k];
+      if (p.feels_off[u * all + k]) continue;
+      const d = Math.hypot(...sub(x, i, x, j)) / size;
+      sum += out[u * many + k] = Math.exp(-0.5 * d * d) * area[j];
+    }
+    for (let k = 0; k < many; k++) out[u * many + k] /= sum;
+  });
+  return out;
+}
+
+// the rest shape for the shader: the inverse of the triangle laid flat, and its area. tighter: for every garment, 0.1 for 10 %
+function restOf(p, tighter) {
+  const m = p.faces.length / 3,
+    out = new Float32Array(4 * m);
+  for (let k = 0; k < m; k++) {
+    const by = p.first_less[k] + tighter[p.layer[p.faces[3 * k]]];
+    const a = [0, 1, 2].map((q) => p.first[3 * k + q] - by * p.first_round[3 * k + q]);
+    const b = [0, 1, 2].map((q) => p.second[3 * k + q] - by * p.second_round[3 * k + q]);
+    const long = Math.hypot(...a),
+      twice = Math.hypot(...cross(a, b));
+    out.set([1 / long, -(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (long * twice), long / twice, twice / 2], 4 * k);
+  }
+  return out;
+}
+
+export async function createClothes(device, prepared, options = {}) {
+  const p = prepared,
+    about = p.about,
+    { hz = 60, finest = 120, sweeps = 8, eager = 1, agrees = 4 } = options;
+  const n = p.x.length / 3,
+    m = p.faces.length / 3,
+    e = p.edges.length / 2,
+    b = p.skin.length / 3,
+    u = p.under.length,
+    felt = p.feels.length / u,
+    fabric = p.above.length,
+    trims = p.trim_a ? p.trim_a.length : 0,
+    points = fabric + trims,
+    skinPoints = p.hidden.length,
+    pairs = p.pair.length / 2;
+  let tighter = about.garments.map((g) => g.snug);
+
+  // ---- tables ----
+  const [skinRow, skinOf] = rows(b, p.skin_faces, (k) => Math.floor(k / 3));
+  const [faceRow, faceOf] = rows(n, p.faces, (k) => 4 * Math.floor(k / 3) + (k % 3));
+  const [hingeRow, hingeOf] = rows(n, p.hinge, (k) => 4 * Math.floor(k / 4) + (k % 4));
+  const [edgeRow, edgeTo] = rows(n, p.edges, (k) => p.edges[k ^ 1]);
+  const [shownRow, shownOf] = rows(points, p.shown, (k) => Math.floor(k / 3));
+  const [order, turns] = colours(n, [
+    [p.faces, 3],
+    [p.hinge, 4],
+    [p.pair, 2],
+  ]);
+  const zipOf = new Uint32Array(n);
+  for (let k = 0; k < 2 * pairs; k++) zipOf[p.pair[k]] = k + 1;
+  const [skinLook] = looksOf(p.skin, p.skin_faces),
+    [, skinArea] = looksOf(p.skin_start, p.skin_faces);
+  const underAt = new Uint32Array(b);
+  p.under.forEach((i, k) => (underAt[i] = k + 1));
+  // one point of the skin stands for all points of the character that lie there; number b collects those that belong to no skin, the eyes
+  const [ownRow, ownOf] = rows(b + 1, p.own);
+  const sets = new Float32Array(4 * about.rooms.length),
+    setBounds = new Uint32Array(sets.buffer);
+  let firstOther = 0;
+  about.rooms.forEach((r, i) => {
+    sets[4 * i] = r.close;
+    sets[4 * i + 1] = r.touch;
+    setBounds[4 * i + 2] = firstOther;
+    setBounds[4 * i + 3] = firstOther += r.others;
+  });
+  let longest = 0,
+    widest = 0; // of the edges, and from the middle of a triangle to its corners
+  for (let k = 0; k < e; k++) longest = Math.max(longest, length(p.edge, k));
+  for (let k = 0; k < m; k++) {
+    const a = [0, 1, 2].map((q) => p.first[3 * k + q]),
+      c = [0, 1, 2].map((q) => p.second[3 * k + q]);
+    widest = Math.max(
+      widest,
+      Math.hypot(...a.map((v, q) => v + c[q])) / 3,
+      Math.hypot(...a.map((v, q) => 2 * v - c[q])) / 3,
+      Math.hypot(...a.map((v, q) => 2 * c[q] - v)) / 3,
+    );
+  }
+
+  const still = {
+    ...Object.fromEntries(
+      (
+        'skin skin_faces bones weights pick core main soft limb limb_set other limb_near limb_share faces edges same hinge fold stretch mass drinks dry_long ' +
+        'on_skin on_cloth grip pair pair_zip pair_open pair_shut still still_bones still_shares under feels above shown'
+      )
+        .split(' ')
+        .map((k) => [k, p[k]]),
+    ),
+    area: p.area.map((a, k) => a + p.stretch[k]),
+    rest: restOf(p, tighter),
+    free_skin: p.free,
+    skin_row: skinRow,
+    skin_of: skinOf,
+    face_row: faceRow,
+    face_of: faceOf,
+    hinge_row: hingeRow,
+    hinge_of: hingeOf,
+    edge_row: edgeRow,
+    edge_to: edgeTo,
+    shown_row: shownRow,
+    shown_of: shownOf,
+    order,
+    zip_of: zipOf,
+    zip_long: Float32Array.from(about.zips, (z) => z.long),
+    skin_look: skinLook,
+    skin_area: skinArea,
+    under_at: underAt,
+    own_row: ownRow,
+    own_of: ownOf,
+    sets: setBounds,
+    felt_broad: shares(p, skinArea, about.press.broader, felt),
+    felt_narrow: shares(p, skinArea, about.press.narrow, 19),
+    finer_start: p.finer_start || Uint32Array.from({ length: n + 1 }, (_, i) => i),
+    finer_from: p.finer_from || Uint32Array.from({ length: n }, (_, i) => i),
+    finer_share: p.finer_share || new Float32Array(n).fill(1),
+    trim_a: p.trim_a || [],
+    trim_b: p.trim_b || [],
+    trim_w: p.trim_w || new Float32Array(0),
+    trim_off: p.trim_off || new Float32Array(0),
+  };
+  const at = {};
+  let size = 0;
+  for (const [k, a] of Object.entries(still)) {
+    at[k] = size;
+    size += Math.max(a.length, 1);
+  }
+  const words = new Uint32Array(size),
+    floats = new Float32Array(words.buffer);
+  for (const [k, a] of Object.entries(still)) (a instanceof Float32Array ? floats : words).set(a, at[k]);
+
+  const VT = 8,
+    EE = 6,
+    align = (bytes) => Math.ceil(bytes / 256) * 256;
+  const dentsAt = align(24 * points); // where the dents begin, bytes
+  const count = {
+    N: n, F: m, E: e, B: b, L: p.limb.length, U: u, FELT: felt, BOXES, AIR_WIDE: AIR, VT_MOST: VT, EE_MOST: EE, SHOWN_FABRIC: fabric, TRIMS: trims, DENTS: dentsAt / 4,
+  }; // prettier-ignore
+  const seek = Math.max(0.02, 0.6 * about.size);
+  const more = {
+    eager,
+    air_cell: 0.09,
+    seek,
+    // so wide that everything within reach lies in the same box or one beside it, also when it is drawn out by a quarter
+    face_cell: seek + 1.25 * widest,
+    edge_cell: seek + 1.25 * longest,
+    over: about.size ** 2 / 0.4,
+    pushes: Math.max(about.press.narrow, 0.4 * about.size),
+    weighs: 9.81 * p.mass.reduce((a, c) => a + c, 0),
+  };
+
+  // ---- buffers ----
+  const use = GPUBufferUsage,
+    made = [];
+  const buffer = (bytes, usage, label) => {
+    const q = device.createBuffer({ size: Math.max(16, Math.ceil(bytes / 4) * 4), usage, label });
+    made.push(q);
+    return q;
+  };
+  const store = use.STORAGE | use.COPY_DST | use.COPY_SRC;
+  const joints = p.parent.length;
+  const S = buffer(4 * size, store, 'clothes: tables'),
+    X = buffer(16 * 9 * n, store, 'clothes: fabric'),
+    K = buffer(16 * (7 * b + p.limb.length + m + e), store, 'clothes: skin'),
+    A = buffer(4 * (10 * n + 5 * u + 1 + 2 * BOXES + 4 * AIR ** 3), store, 'clothes: sums'),
+    C = buffer(4 * (n * (2 + VT) + e * (1 + EE) + m + e), store, 'clothes: lists'),
+    M = buffer(48 * joints, store, 'clothes: bones'),
+    O = buffer(12 * skinPoints, store, 'clothes: offset'),
+    D = buffer(dentsAt + 12 * skinPoints, store | use.VERTEX, 'clothes: drawn'),
+    frames = buffer(SLOT * (STEPS + 1), use.UNIFORM | use.COPY_DST, 'clothes: numbers'),
+    turnSlots = buffer(256 * (turns.length + 2), use.UNIFORM | use.COPY_DST, 'clothes: turns');
+  device.queue.writeBuffer(S, 0, words);
+  [...turns, [0, fabric], [fabric, trims]].forEach((q, i) => device.queue.writeBuffer(turnSlots, 256 * i, Uint32Array.from([...q, 0, 0])));
+
+  // ---- programs ----
+  const uniform = (binding, bytes) => ({ binding, visibility: GPUShaderStage.COMPUTE, buffer: { hasDynamicOffset: true, minBindingSize: bytes } });
+  const storage = (binding, type = 'storage') => ({ binding, visibility: GPUShaderStage.COMPUTE, buffer: { type } });
+  const layout = device.createBindGroupLayout({
+    entries: [uniform(0, 288), uniform(1, 16), storage(2, 'read-only-storage'), storage(3), storage(4), storage(5), storage(6), storage(7, 'read-only-storage'), storage(8, 'read-only-storage'), storage(9)],
+  }); // prettier-ignore
+  const module = device.createShaderModule({ code: clothesCode(at, count, { ...about, moves: { ...about.moves, ...more } }), label: 'clothes' });
+  const problems = (await module.getCompilationInfo()).messages.filter((q) => q.type === 'error');
+  if (problems.length)
+    throw new Error(
+      problems
+        .slice(0, 5)
+        .map((q) => `clothes, line ${q.lineNum}: ${q.message}`)
+        .join('\n'),
+    );
+  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
+  const names =
+    'skinMove skinLook limbFeel skinPlace seek lie still begin drift agreePoints agreeEdges agree go guess finish clear sort findPoints findEdges hold calm touchPoints touchEdges settle ' +
+    'pressClear pressLoad pressOne pressTwo pressThree soak dry carry drawPlace drawLook drawTrims drawDents';
+  const pipes = Object.fromEntries(
+    await Promise.all(
+      names
+        .split(' ')
+        .map(async (k) => [k, await device.createComputePipelineAsync({ layout: pipelineLayout, compute: { module, entryPoint: k }, label: k })]),
+    ),
+  );
+  let group, boundTo;
+  const bind = (bones, offset) => {
+    if (group && boundTo[0] === bones && boundTo[1] === offset) return;
+    boundTo = [bones, offset];
+    const entries = [
+      { buffer: frames, size: 288 },
+      { buffer: turnSlots, size: 16 },
+      ...[S, X, K, A, C, bones, offset, D].map((q) => ({ buffer: q })),
+    ];
+    group = device.createBindGroup({ layout, entries: entries.map((resource, binding) => ({ binding, resource })) });
+  };
+
+  // ---- moving ----
+  const zips = about.zips.map((z) => ({ at: z.open, to: z.open }));
+  let wind = [0, 0, 0],
+    balls = [],
+    drop = null,
+    wet = false,
+    first = true,
+    before = null,
+    picture = 0;
+  const state = { steps: 0, rounds: 0 };
+  const numbers = new ArrayBuffer(SLOT * (STEPS + 1)),
+    f32 = new Float32Array(numbers),
+    u32 = new Uint32Array(numbers);
+  const hipsOf = (bones) => {
+    const j = about.hips,
+      q = [p.joints[3 * j], p.joints[3 * j + 1], p.joints[3 * j + 2], 1];
+    return [0, 1, 2].map((r) => q.reduce((s, v, k) => s + v * bones[12 * j + 4 * r + k], 0));
+  };
+
+  // how far the bones take the fabric in one picture, beyond what the hips do: told by a few of its points
+  const some = Uint32Array.from({ length: Math.min(n, 96) }, (_, k) => Math.floor((k * n) / Math.min(n, 96)));
+  let were = null;
+  function travels(bones, way) {
+    const are = new Float32Array(3 * some.length);
+    some.forEach((i, k) => {
+      for (let q = 0; q < 6; q++) {
+        const w = p.still_shares[6 * i + q],
+          o = 12 * p.still_bones[6 * i + q];
+        if (w)
+          for (let r = 0; r < 3; r++)
+            are[3 * k + r] +=
+              w *
+              (bones[o + 4 * r] * p.still[3 * i] +
+                bones[o + 4 * r + 1] * p.still[3 * i + 1] +
+                bones[o + 4 * r + 2] * p.still[3 * i + 2] +
+                bones[o + 4 * r + 3]);
+      }
+    });
+    let far = 0;
+    if (were) for (let k = 0; k < some.length; k++) far = Math.max(far, Math.hypot(...way.map((v, r) => are[3 * k + r] - were[3 * k + r] - v)));
+    were = are;
+    return far;
+  }
+
+  // hips: where they are now, metres; needed when the bones come as a buffer
+  function step(encoder, { bones, offset, hips }, dt) {
+    const onCard = !(bones instanceof Float32Array);
+    if (!onCard) device.queue.writeBuffer(M, 0, bones);
+    if (offset instanceof Float32Array) device.queue.writeBuffer(O, 0, offset);
+    bind(onCard ? bones : M, offset && !(offset instanceof Float32Array) ? offset : O);
+    const now = hips || (onCard ? before || [0, 0, 0] : hipsOf(bones));
+    const jumped = before && Math.hypot(...now.map((v, k) => v - before[k])) > about.moves.jump;
+    const start = first || jumped;
+    const way = start || !before ? [0, 0, 0] : now.map((v, k) => v - before[k]);
+    before = now;
+    // fast movements need more steps, and in each step everything that is near is looked for twice
+    const looks = Math.ceil((onCard ? 0 : travels(bones, way)) / (0.4 * seek));
+    const steps = Math.min(STEPS, Math.max(1, Math.round(dt * hz), Math.min(looks, Math.round(dt * finest))));
+    const rounds = options.rounds || (onCard || looks > Math.round(dt * hz) ? 2 : 1);
+    for (const z of zips) z.at += Math.min(Math.max(z.to - z.at, -about.moves.zip_close * dt), about.moves.zip_open * dt);
+    for (let s = 0; s <= steps; s++) {
+      const o = (SLOT / 4) * s,
+        h = dt / steps;
+      f32.fill(0, o, o + SLOT / 4);
+      f32.set([h, dt, s / steps, (s + 1) / steps, 0, 0, 0], o);
+      u32[o + 7] = picture;
+      f32.set(wind, o + 8);
+      u32[o + 11] = 24;
+      f32.set(
+        [0, Math.exp(-about.solver.damping * h), drop ? drop.much : 0, drop && drop.at ? drop.reach : 0, ...((drop && drop.at) || [0, 0, 0])],
+        o + 12,
+      );
+      u32[o + 19] = start ? 1 : 0;
+      balls.slice(0, 4).forEach((q, k) => f32.set([...q.at, q.radius], o + 20 + 4 * k));
+      zips.slice(0, 16).forEach((z, k) => {
+        f32[o + 36 + k] = z.at;
+        f32[o + 52 + k] = z.at > z.to ? 1 : 0;
+      });
+    }
+    device.queue.writeBuffer(frames, 0, numbers, 0, SLOT * (steps + 1));
+
+    const pass = encoder.beginComputePass({ label: 'clothes', timestampWrites: options.timestampWrites });
+    let slot = 0;
+    const run = (name, things, per = 64, turn = 0) => {
+      if (!things) return;
+      pass.setPipeline(pipes[name]);
+      pass.setBindGroup(0, group, [slot * SLOT, turn * 256]);
+      pass.dispatchWorkgroups(Math.ceil(things / per));
+    };
+    run('skinMove', b);
+    run('skinLook', b);
+    run('limbFeel', start ? p.limb.length : Math.ceil(p.limb.length / 2), 16);
+    run('skinPlace', b);
+    if (jumped) run('carry', n);
+    if (drop) wet = true;
+    if (wet) {
+      run('soak', n);
+      run('dry', n);
+    }
+    run('seek', start ? n : Math.ceil(n / 24), 16);
+    const look = () => {
+      run('clear', Math.max(2 * BOXES, n), 256);
+      run('sort', Math.max(m, e));
+      run('findPoints', n, 16);
+      run('findEdges', e, 16);
+      run('hold', n);
+    };
+    for (; slot < steps; slot++) {
+      run('still', 4 * AIR ** 3, 256);
+      run('begin', n);
+      run('drift', n);
+      for (let k = 0; k < agrees; k++) {
+        run('calm', 9 * n, 256);
+        run('agreePoints', n);
+        run('agreeEdges', e);
+        run('agree', n);
+      }
+      run('go', n);
+      for (let r = 0; r < rounds; r++) {
+        run('lie', n);
+        look();
+        run('guess', r ? 0 : n);
+        for (let k = 0; k < Math.max(4, Math.ceil(sweeps / rounds)); k++) {
+          run('calm', 9 * n, 256);
+          run('touchPoints', n);
+          run('touchEdges', e);
+          turns.forEach((q, i) => run('settle', q[1], 16, i));
+        }
+      }
+      run('finish', n);
+    }
+    run('pressClear', 5 * u + 1);
+    run('pressLoad', n, 16);
+    run('pressOne', u);
+    run('pressTwo', u, 16);
+    run('pressThree', u, 16);
+    run('drawPlace', fabric);
+    run('drawLook', fabric, 64, turns.length);
+    run('drawTrims', trims);
+    run('drawLook', trims, 64, turns.length + 1);
+    run('drawDents', b);
+    pass.end();
+    first = false;
+    drop = null;
+    picture++;
+    state.steps += steps;
+    state.rounds += steps * rounds;
+  }
+
+  // back to how they were cut, in the fitting pose
+  function reset() {
+    const x = new Float32Array(4 * 9 * n);
+    for (let i = 0; i < n; i++) x.set(p.x.subarray(3 * i, 3 * i + 3), 4 * i);
+    device.queue.writeBuffer(X, 0, x);
+    device.queue.writeBuffer(K, 0, new Float32Array(4 * (7 * b + p.limb.length)));
+    first = true;
+    before = were = null;
+    zips.forEach((z, i) => (z.at = z.to = about.zips[i].open));
+  }
+
+  // the bones on the way from one pose to another, 0 to 1: every bone turns, and hangs on the one above it
+  function between(from, to, t) {
+    const out = new Float32Array(from.length),
+      J = p.joints;
+    for (let j = 0; j < joints; j++) {
+      const A = [0, 1, 2].map((r) => [0, 1, 2].map((c) => from[12 * j + 4 * r + c])),
+        B = [0, 1, 2].map((r) => [0, 1, 2].map((c) => to[12 * j + 4 * r + c]));
+      const R = A.map((_, r) => [0, 1, 2].map((c) => A[0][r] * B[0][c] + A[1][r] * B[1][c] + A[2][r] * B[2][c]));
+      const cosine = Math.min(1, Math.max(-1, (R[0][0] + R[1][1] + R[2][2] - 1) / 2)),
+        angle = Math.acos(cosine);
+      let w = [R[2][1] - R[1][2], R[0][2] - R[2][0], R[1][0] - R[0][1]];
+      if (Math.hypot(...w) < 1e-6) w = angle > 1 ? [0, 1, 2].map((k) => Math.sqrt(Math.max(0, (R[k][k] + 1) / 2))) : [0, 1, 0];
+      const l = Math.hypot(...w),
+        [x, y, z] = w.map((q) => q / l),
+        s = Math.sin(angle * t),
+        c = Math.cos(angle * t),
+        k = 1 - c;
+      const Q = [
+        [c + x * x * k, x * y * k - z * s, x * z * k + y * s],
+        [y * x * k + z * s, c + y * y * k, y * z * k - x * s],
+        [z * x * k - y * s, z * y * k + x * s, c + z * z * k],
+      ];
+      const T = A.map((row) => [0, 1, 2].map((q) => row[0] * Q[0][q] + row[1] * Q[1][q] + row[2] * Q[2][q]));
+      const at = [J[3 * j], J[3 * j + 1], J[3 * j + 2]],
+        place = (m_, i) =>
+          [0, 1, 2].map((r) => m_[12 * i + 4 * r] * at[0] + m_[12 * i + 4 * r + 1] * at[1] + m_[12 * i + 4 * r + 2] * at[2] + m_[12 * i + 4 * r + 3]);
+      const above = p.parent[j] - 1,
+        a = place(from, j),
+        d = place(to, j);
+      const o = above >= 0 ? place(out, above) : a.map((v, q) => v * (1 - t) + d[q] * t);
+      T.forEach((row, r) => out.set([...row, o[r] - row[0] * at[0] - row[1] * at[1] - row[2] * at[2]], 12 * j + 4 * r));
+    }
+    return out;
+  }
+
+  // from the fitting pose into this one, simulated, all at once: 0.8 s of movement
+  async function putOn(bones, offset, seconds = 0.8) {
+    reset();
+    const many = Math.round(seconds * 30);
+    for (let k = 0; k <= many; k++) {
+      let t = k / many;
+      t = t * t * (3 - 2 * t);
+      const encoder = device.createCommandEncoder();
+      step(
+        encoder,
+        { bones: between(p.fitting, bones, t), offset: offset instanceof Float32Array ? offset.map((v) => v * t) : k === many ? offset : null },
+        1 / 30,
+      );
+      device.queue.submit([encoder.finish()]);
+      if (k % 4 === 3) await device.queue.onSubmittedWorkDone(); // so that the page stays alive
+    }
+  }
+
+  async function read(source, from, bytes) {
+    const q = device.createBuffer({ size: bytes, usage: use.COPY_DST | use.MAP_READ }),
+      encoder = device.createCommandEncoder();
+    encoder.copyBufferToBuffer(source, from, q, 0, bytes);
+    device.queue.submit([encoder.finish()]);
+    await q.mapAsync(GPUMapMode.READ);
+    const out = new Float32Array(q.getMappedRange().slice(0));
+    q.destroy();
+    return out;
+  }
+
+  reset();
+  return {
+    step,
+    putOn,
+    reset,
+    state,
+    drawn: { buffer: D, offset: 0, size: 24 * points },
+    dents: { buffer: D, offset: dentsAt, size: 12 * skinPoints },
+    faces: p.shown,
+    parts: about.parts,
+    home: p.cut,
+    hidden: p.hidden,
+    zips: about.zips,
+    colours: turns.length,
+    // zip or row of buttons number i: 0 closed, 1 all the way
+    open(i, howFar) {
+      zips[i].to = Math.min(1, Math.max(0, howFar));
+    },
+    // percent, for all or for each garment; above 0 tighter than the recipe says
+    tighten(percent) {
+      tighter = about.garments.map((g, i) => Math.min(0.3, Math.max(-0.15, g.snug + (Array.isArray(percent) ? percent[i] : percent) / 100)));
+      device.queue.writeBuffer(S, 4 * at.rest, restOf(p, tighter));
+    },
+    // water, 0 to 1: everywhere, or around a place in the room
+    soak(much = 1, place = null, reach = 0.08) {
+      drop = { much, at: place, reach };
+    },
+    // metres a second
+    blow(way) {
+      wind = [...way];
+    },
+    // up to four balls that push the fabric, for a hand or a pointer: [{ at: [x, y, z], radius }]
+    touch(list) {
+      balls = list;
+    },
+    // for looking at the numbers: where the simulated points are, four numbers each
+    fabric: () => read(X, 0, 16 * n),
+    speeds: () => read(X, 16 * 3 * n, 16 * n),
+    wetness: () => read(X, 16 * 8 * n, 16 * n),
+    skinNow: () => read(K, 16 * 3 * b, 16 * b),
+    dented: () => read(K, 16 * 4 * b, 16 * b),
+    shown: () => read(D, 0, 24 * points),
+    destroy: () => made.forEach((q) => q.destroy()),
+  };
+}

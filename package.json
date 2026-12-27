@@ -1,0 +1,9 @@
+{
+  "name": "neuralcloth",
+  "version": "0.1.0",
+  "description": "Moves clothes that were cut and sewn by NeuralCloth in a web page, on the graphics card",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": "./js/clothes.js",
+  "files": ["js"]
+}
