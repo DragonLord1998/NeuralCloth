@@ -377,13 +377,14 @@ export async function createClothes(device, prepared, options = {}) {
     if (offset instanceof Float32Array) device.queue.writeBuffer(O, 0, offset);
     bind(onCard ? bones : M, offset && !(offset instanceof Float32Array) ? offset : O);
     const now = hips || (onCard ? before || [0, 0, 0] : hipsOf(bones));
+    if (onCard) were = hipsWere = null; // what is on the card is not read back
     let start = first,
       jump = null;
     if (before && Math.hypot(...now.map((v, k) => v - before[k])) > about.moves.jump) {
       // put somewhere else: the clothes go along in one piece, if the pose is still about the same
-      jump = onCard ? [1, 0, 0, now[0] - before[0], 0, 1, 0, now[1] - before[1], 0, 0, 1, now[2] - before[2]] : carried(hipsWere, hipBone(bones));
-      if (!onCard) were = were.map((_, i) => dot4(jump, 4 * (i % 3), were, i - (i % 3)));
-      if (!onCard && travels(bones, [0, 0, 0], false) > 0.25) start = state.lost = true;
+      jump = !hipsWere ? [1, 0, 0, now[0] - before[0], 0, 1, 0, now[1] - before[1], 0, 0, 1, now[2] - before[2]] : carried(hipsWere, hipBone(bones));
+      if (hipsWere) were = were.map((_, i) => dot4(jump, 4 * (i % 3), were, i - (i % 3)));
+      if (hipsWere && travels(bones, [0, 0, 0], false) > 0.25) start = state.lost = true;
       before = null;
     }
     const way = start || !before ? [0, 0, 0] : now.map((v, k) => v - before[k]);
@@ -495,7 +496,7 @@ export async function createClothes(device, prepared, options = {}) {
     device.queue.writeBuffer(K, 0, new Float32Array(4 * (7 * b + p.limb.length)));
     first = true;
     state.lost = false;
-    before = were = null;
+    before = were = hipsWere = null;
     zips.forEach((z, i) => (z.at = z.to = about.zips[i].open));
   }
 
