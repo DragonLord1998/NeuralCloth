@@ -66,7 +66,7 @@ The first `step` also puts the clothes on, which takes longer.
 ## What is open
 
 - The way over an NVIDIA card in Python (`--device cuda`) has never been run. Expect mistakes there.
-- In Python, the hoodie on Alex comes apart when they fall on their back. It is then held as it was put on until the fall is over. In the page it stays whole.
+- In Python with only 60 steps a second (`--steps 60`), the hoodie on Alex comes apart when they fall on their back. With the usual 120 it stays whole, and in the page as well.
 - In fast movements single threads are drawn out to about twice their length for a moment.
 - The page has been tried on one graphics card only, an Intel UHD 620, with Chromium.
 - Clothes touch the body, other clothes and the floor, but no furniture and no hair.
@@ -108,9 +108,9 @@ In none of these pictures did fabric run through fabric. The longest thread was 
 | Dungarees | 723 ms | 2.1 | 815 ms | 2.7 |
 | Shirt | 747 ms | 2.3 | 814 ms | 2.4 |
 | Skirt | 458 ms | 1.9 | 544 ms | 1.5 |
-| Hoodie | 1164 ms | 3.8 | comes apart | |
+| Hoodie | 1164 ms | 3.8 | comes apart; 1178 ms with 120 steps | 3.7 |
 
-Fabric ran through fabric in none of them but the last. Cutting and sewing one garment takes 5 to 15 s, putting it on about as long.
+Fabric ran through fabric in none of them but the hoodie on Alex, and with 120 steps a second not there either. Cutting and sewing one garment takes 5 to 15 s, putting it on about as long.
 
 A belt cut to 80 cm draws together to 70 cm around a waist of 73 cm and presses in 9 mm, at most 13 mm. An elastic in shorts, 81 cm long, draws together to 64 cm around 72 cm of skin and presses in 8 mm, at most 12 mm.
 
