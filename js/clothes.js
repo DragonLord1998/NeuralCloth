@@ -725,6 +725,18 @@ export async function createClothes(device, prepared, options = {}) {
     furnish(rows) {
       boxes = rows;
     },
+    // from now on they lie as `other` does, made from the same `prepared`. How wet they are stays
+    lieLike(other) {
+      const from = other.inside,
+        encoder = device.createCommandEncoder();
+      encoder.copyBufferToBuffer(from.X, 0, X, 0, 16 * 8 * n);
+      encoder.copyBufferToBuffer(from.K, 0, K, 0, K.size);
+      encoder.copyBufferToBuffer(from.C, 0, C, 0, C.size);
+      device.queue.submit([encoder.finish()]);
+      [before, were, hipsWere] = from.pose();
+      first = state.lost = false;
+    },
+    inside: { X, K, C, pose: () => [before, were, hipsWere] },
     // for looking at the numbers: where the simulated points are, four numbers each
     fabric: () => read(X, 0, 16 * n),
     speeds: () => read(X, 16 * 3 * n, 16 * n),

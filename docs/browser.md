@@ -70,7 +70,7 @@ clothes.step(encoder, { bones, offset }, dt);
 
 | Given | |
 | --- | --- |
-| `bones` | bones x 12 numbers, the upper three rows of the matrix of every bone, as `Character.matrices` of the engine gives them. A `Float32Array`; or a `GPUBuffer` that can be copied from, and then `hips: [x, y, z]` along with it. An array is better: from it the solver sees how fast the movement is, and takes more steps where that is needed |
+| `bones` | bones x 12 numbers, the upper three rows of the matrix of every bone, as `Character.matrices` of the engine gives them, in the order of `Character.names`. That is not the order in the file: whoever draws the character with NeuralShaders says so once with `character.order(names)`, or arms and legs fly apart. A `Float32Array`; or a `GPUBuffer` that can be copied from, and then `hips: [x, y, z]` along with it. An array is better: from it the solver sees how fast the movement is, and takes more steps where that is needed |
 | `offset` | points x 3, metres: how far soft tissue has moved each point of the character before the bones move it. `Float32Array`, `GPUBuffer` or nothing |
 | `dt` | seconds since the last picture |
 
@@ -92,7 +92,7 @@ Each is `{ buffer, offset, size }` and can be bound as a vertex buffer or copied
 | `touch([{ at, radius }])` | up to four balls that push the fabric: hands, a pointer |
 | `furnish(rows)` | what stands in the room, for clothes to lie on: rows of x, y, z of the middle, width, height, depth, turn, as [NeuralHome](https://github.com/DragonLord1998/NeuralHome) gives them. All of a flat can be given once; the 8 next to the hips count. The character may sink into them by up to 12 cm |
 | `work` | how much is done for a picture: `hz` steps a second, `sweeps` and `agrees` for each. Can be changed at any time |
-| `reset()`, `putOn(...)` | from the beginning. Needed when `clothes.state.lost` is true: then the character went into quite another pose from one picture to the next |
+| `reset()`, `putOn(...)` | from the beginning. Needed when `clothes.state.lost` is true: then the character went into quite another pose from one picture to the next, as after a tab was hidden, and fabric may have run through fabric. The wardrobe sees to it by itself: it puts the same clothes on once more out of sight, and those that are worn take over how they lie |
 
 ## How it works
 

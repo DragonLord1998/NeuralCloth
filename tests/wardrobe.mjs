@@ -1,5 +1,5 @@
 // A page that uses js/wardrobe.js, without the page: node tests/wardrobe.mjs <folder>, called by test_browser.py.
-// The folder holds task.json: { character, glb, wear: [ids], pictures, setting, room }, and bones.bin, a movement that is played forwards and backwards.
+// The folder holds task.json: { character, glb, wear: [ids], pictures, setting, room, leap }, and bones.bin, a movement that is played forwards and backwards.
 // For every outfit it leaves <id>.bin, the places of the fabric in every picture.
 import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -97,6 +97,28 @@ for (const id of task.wear) {
   places.forEach((p, k) => out.set(p, k * p.length));
   await writeFile(join(folder, `${id}.bin`), new Uint8Array(out.buffer));
   said.outfits[id] = { change, early, worn: wardrobe.worn, points: places[0].length / 4, slowest: Math.max(...slow), usual: middle(slow) };
+}
+// from one pose into quite another between two pictures, as when the tab was hidden: the clothes are put right, and it is the same clothes that are worn
+if (task.leap) {
+  const worn = wardrobe.clothes,
+    places = [];
+  const stay = async (at) => {
+    picture = at;
+    await draw();
+    await new Promise((go) => setTimeout(go, 5));
+  };
+  for (let k = 0; k < 40; k++) await stay(task.leap[0]);
+  await stay(task.leap[1]);
+  said.leap = { mending: wardrobe.mending, pictures: 0 };
+  for (let k = 0; k < 3; k++) await stay(task.leap[1]);
+  places.push(await worn.fabric());
+  for (; wardrobe.mending && said.leap.pictures < 2000; said.leap.pictures++) await stay(task.leap[1]);
+  for (let k = 0; k < 10; k++) await stay(task.leap[1]);
+  places.push(await worn.fabric());
+  Object.assign(said.leap, { over: !wardrobe.mending, same: wardrobe.clothes === worn });
+  const out = new Float32Array(2 * places[0].length);
+  places.forEach((p, k) => out.set(p, k * p.length));
+  await writeFile(join(folder, 'leap.bin'), new Uint8Array(out.buffer));
 }
 // slow pictures: it changes to the light setting by itself, and what is worn stays the same
 wardrobe.use('full');

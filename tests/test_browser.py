@@ -229,7 +229,8 @@ def dressed(who, motion=HERE / "examples/sway.motion.json", wear=None, pictures=
         assert lines, f"node ended with {r.returncode}: {r.stderr[-500:]}"
         said = json.loads(lines[-1])
         assert not said["troubles"], said["troubles"]
-        return said, {o: np.fromfile(d / f"{o}.bin", np.float32).reshape(pictures, -1, 4)[:, :, :3] for o in wear}
+        names = wear + ["leap"] * ("leap" in task)
+        return said, {o: np.fromfile(d / f"{o}.bin", np.float32).reshape(2 if o == "leap" else pictures, -1, 4)[:, :, :3] for o in names}
 
 
 def test_wardrobe():
@@ -263,6 +264,16 @@ def test_squeezed():
         bad = [crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in x]
         assert sum(bad) == 0, (o, bad)
     say(f"{' and '.join(places)}: no crossings in {len(x)} pictures each")
+
+
+def test_leap():
+    """from one pose into quite another between two pictures, as after a tab was hidden: fabric runs through fabric, and the wardrobe puts it right"""
+    for wear in ("shirt_skirt", "hoodie_shorts"):
+        said, places = dressed("alex", HERE / "examples/wild.motion.json", [wear], 5, setting="light", leap=[72, 84])
+        a, q = small(HERE / f"outfits/alex/{wear}.cloth")[1], said["leap"]
+        torn, mended = (crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in places["leap"])
+        assert q["mending"] and q["over"] and q["same"] and torn > 0 and mended == 0, (wear, q, torn, mended)
+        say(f"{wear}: {torn} crossings right after the leap, none {q['pictures']} pictures later")
 
 
 def test_light():

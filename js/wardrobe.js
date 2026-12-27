@@ -52,6 +52,9 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
   let clothes = null, // what is worn
     before = null, // what was worn before it: a page may still be drawing it
     id = null,
+    cut = null, // what the clothes were made from
+    tight = null, // percent, if somebody asked for it
+    mending = false,
     last = null, // the newest pose
     room = [], // the boxes to lie on
     light = setting === 'light',
@@ -71,12 +74,35 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     if (!light && usual > SLOW) lighten(true);
     else if (light && quick > 10 && back++ < 1) lighten(false);
   };
-  const change = (next, name) => {
+  const change = (next, name, prepared) => {
     before?.destroy();
     before = clothes;
     clothes = next;
     id = name;
+    cut = prepared;
+    tight = null;
   };
+
+  // After a leap from one pose into quite another, as when a tab was hidden for a while, fabric may have run through fabric. Then the same clothes are
+  // put on once more out of sight, and those that are worn take over how they lie
+  async function mend() {
+    const torn = clothes,
+      pose = () => (clothes === torn ? last : null);
+    mending = true;
+    torn.state.lost = false;
+    try {
+      const fresh = await createClothes(device, cut, torn.work);
+      fresh.furnish(room);
+      if (tight !== null) fresh.tighten(tight);
+      let on = true;
+      do on = await fresh.putOn(pose);
+      while (on && fresh.state.lost);
+      if (on && pose()) torn.lieLike(fresh);
+      fresh.destroy();
+    } finally {
+      mending = false;
+    }
+  }
 
   // `now`: how the character stands, needed only if `step` has not told it yet. draw(clothes): makes what the page needs to draw the new clothes, and may
   // take its time; it gets drawn, wet, faces, parts and home. Then the new outfit takes the place of the old one, and this says true; or false,
@@ -95,7 +121,9 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     try {
       const drawing = Promise.resolve(draw?.(next)).finally(() => (done = true));
       drawing.catch(() => {}); // told below
-      let on = await next.putOn(() => (mine === turn ? last : null));
+      let on = true;
+      // somebody who moves wildly may leap ahead of it; after three tries it is worn as it is, and `mend` goes on with it
+      for (let tries = 3; tries && on && (tries === 3 || next.state.lost); tries--) on = await next.putOn(() => (mine === turn ? last : null));
       for (let was = performance.now(); on && !done; on = mine === turn) {
         // it lies on the body, but the page is not ready to draw it: it goes on moving along
         const time = performance.now(),
@@ -116,7 +144,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     }
     next.furnish(room); // both may have changed while it was put on
     Object.assign(next.work, SETTINGS[light ? 'light' : 'full']);
-    change(next, name);
+    change(next, name, prepared);
     return true;
   }
 
@@ -127,15 +155,23 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     // the clothes off, down to the suit
     off() {
       turn++;
-      change(null, null);
+      change(null, null, null);
     },
     step(encoder, now, dt) {
       last = now;
       if (setting === 'auto' && clothes) watch(dt);
       clothes?.step(encoder, now, dt);
+      if (clothes?.state.lost && !mending) mend().catch((e) => console.error(e));
+    },
+    // true while the clothes are put right after a leap
+    get mending() {
+      return mending;
     },
     // percent; above 0 tighter than the recipe says. For what is worn now
-    tighten: (percent) => clothes?.tighten(percent),
+    tighten(percent) {
+      if (clothes) tight = percent;
+      clothes?.tighten(percent);
+    },
     // what stands in the room, as `furnish` of clothes.js wants it; for everything that is worn from now on
     furnish(rows) {
       room = rows;
