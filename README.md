@@ -2,7 +2,7 @@
 
 Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and elastic.
 
-**Status: works on the processor, slowly.** Nine garments can be cut, sewn, put on and simulated on characters of different sizes. A graphics card is needed for real time; that way is written but has not been tested yet.
+**Status: works.** Nine garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, they move in real time even on a laptop from 2018. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
 ## Try it
 
@@ -22,7 +22,18 @@ python -m neuralcloth wear garments/tshirt.json --character alex.glb --motion ex
 
 Several garments are named from the inside to the outside: `wear garments/trousers.json garments/tshirt.json`. The first start fetches the trained network of the solver once and checks its sum.
 
-In Python:
+### In a page, without a server
+
+Cut and sew once, then let the graphics card of the visitor do the rest with WebGPU:
+
+```
+python -m neuralcloth prepare garments/trousers.json garments/tshirt.json --character alex.glb --motion examples/sway.motion.json --out dressed.cloth
+python -m http.server
+```
+
+and open `http://localhost:8000/examples/browser.html`. How to use it in a page of your own, also with cutting in the page: [docs/browser.md](docs/browser.md).
+
+### In Python
 
 ```python
 import nce
@@ -49,32 +60,57 @@ The first `step` also puts the clothes on, which takes longer.
 - [x] Several garments on top of each other
 - [x] Fast movements: a turn, a kick, a jump and a fall on the back
 - [x] Fabric that takes up water, gets heavier, passes it on and dries
+- [x] The same in a web page with WebGPU, in real time ([docs/browser.md](docs/browser.md))
+- [x] Cutting and sewing with nothing but NumPy and SciPy, so that they can run in a page as well
 
 ## What is open
 
-- The way over an NVIDIA card (`--device cuda`) has never been run. Expect mistakes there.
-- Threads stretch more than real ones. In fast movements single threads are drawn out to about twice their length for a moment.
-- Fine detail is very slow on the processor.
+- The way over an NVIDIA card in Python (`--device cuda`) has never been run. Expect mistakes there.
+- In Python, the hoodie on Alex comes apart when they fall on their back. It is then held as it was put on until the fall is over. In the page it stays whole.
+- In fast movements single threads are drawn out to about twice their length for a moment.
+- The page has been tried on one graphics card only, an Intel UHD 620, with Chromium.
 - Clothes touch the body, other clothes and the floor, but no furniture and no hair.
 - The dents in the skin are in `clothes.skin` and on the page, but not in the exported .glb.
 
 ## Measured
 
-On a laptop with two cores (Intel i3-8130U), without a graphics card, coarse detail, 60 steps a second. One picture is 1/30 s of movement, so real time would be 33 ms.
+On a laptop with two cores and the graphics in its processor (Intel i3-8130U, UHD 620), while other work was going on. One picture is 1/30 s of movement, so real time is 33 ms.
 
-The fast example movement, `examples/wild.motion.json`: a turn, a kick, a jump and a fall within 4 s, on Sam, 1.66 m tall.
+**In a page**, simulation only, by `tests/card.mjs`:
 
-| Garment | One picture | Fabric through fabric, worst picture | Longest thread, times as cut |
-| --- | --- | --- | --- |
-| Shorts | 288 ms | 0 | 1.5 |
-| Tank top | 282 ms | 0 | 2.2 |
-| T-shirt | 457 ms | 0 | 2.5 |
-| Skirt | 458 ms | 0 | 1.9 |
-| Dress | 545 ms | 0 | 1.8 |
-| Dungarees | 728 ms | 0 | 2.0 |
-| Shirt | 717 ms | 4 places | 2.0 |
+| Garments | Movement | Points | One picture | Slowest |
+| --- | --- | --- | --- | --- |
+| Shorts, coarse | calm | 501 | 15 ms | 69 ms |
+| Hoodie, coarse | calm | 1295 | 19 ms | 62 ms |
+| T-shirt, normal | calm | 1561 | 20 ms | |
+| Trousers and T-shirt, coarse | calm | 1778 | 21 ms | 34 ms |
+| Trousers and T-shirt, between | calm | 2935 | 27 ms | |
+| Trousers and T-shirt, normal | calm | 3717 | 31 ms | |
+| Tank top, coarse | wild | 503 | 17 ms | 96 ms |
+| Dress, coarse | wild | 1067 | 22 ms | 92 ms |
+| Trousers and T-shirt, coarse | wild | 1778 | 35 ms | 121 ms |
 
-Cutting and sewing one garment takes 2 to 5 s, putting it on about 5 s. So a card is needed for real time: here even shorts are nine times too slow.
+So about 3000 points are the limit here with something left for drawing. The wild movement is a turn, a kick, a jump and a fall within 4 s; its fastest moments take longer than they last.
+
+In none of these pictures did fabric run through fabric. The longest thread was 1.1 to 1.5 times as long as cut in the calm movement and 1.5 to 2.7 times in the wild one, with all nine garments on Alex.
+
+**Against Python**, the same garments and the same calm movement for 2 s: threads are on average 1.005 times as long as cut in the page and 1.006 times in Python, no hem and no waistband is further than 4 mm from where Python has it, and the elastic of the shorts presses in at most 12 mm in the page and 13 mm in Python.
+
+**In Python**, on the processor, coarse, 60 steps a second, the wild movement:
+
+| Garment | Sam: one picture | Longest thread | Alex: one picture | Longest thread |
+| --- | --- | --- | --- | --- |
+| Shorts | 307 ms | 1.5 | 384 ms | 1.6 |
+| Tank top | 303 ms | 2.1 | 354 ms | 1.9 |
+| T-shirt | 442 ms | 1.9 | 482 ms | 2.4 |
+| Trousers | 593 ms | 2.2 | 666 ms | 2.4 |
+| Dress | 605 ms | 1.9 | 705 ms | 2.3 |
+| Dungarees | 723 ms | 2.1 | 815 ms | 2.7 |
+| Shirt | 747 ms | 2.3 | 814 ms | 2.4 |
+| Skirt | 458 ms | 1.9 | 544 ms | 1.5 |
+| Hoodie | 1164 ms | 3.8 | comes apart | |
+
+Fabric ran through fabric in none of them but the last. Cutting and sewing one garment takes 5 to 15 s, putting it on about as long.
 
 A belt cut to 80 cm draws together to 70 cm around a waist of 73 cm and presses in 9 mm, at most 13 mm. An elastic in shorts, 81 cm long, draws together to 64 cm around 72 cm of skin and presses in 8 mm, at most 12 mm.
 
@@ -84,6 +120,9 @@ A belt cut to 80 cm draws together to 70 cm around a waist of 73 cm and presses 
 python tests/test_clothes.py            # all, takes several minutes
 python tests/test_clothes.py zip water  # only some
 python tests/speed.py                   # how fast is this computer?
+
+npm install webgpu                      # the WebGPU of Chrome for Node, about 140 MB
+python tests/test_browser.py            # the simulation for pages against the one in Python
 ```
 
 They look for `sam.glb` and `alex.glb` in a NeuralCharacterEngine folder beside this one, or in the folder that `CHARACTERS` names.
@@ -113,7 +152,7 @@ A .glb written with `wear` contains the character, so the terms of the character
 
 ## Built on
 
-- [NeDO](https://github.com/zhojyu/nedo), the solver that moves the fabric: Apache License 2.0. It is installed from its own repo at one fixed commit and is not changed; what the processor needs differently is in [`neuralcloth/solver.py`](neuralcloth/solver.py). Its trained network is fetched from the same place. Its authors trained it with garments from HOOD and ContourCraft, movements from VTO-Dataset and the SMPL body model. None of that data is here, but some of it has terms of its own; look at them before you sell something made with it.
+- [NeDO](https://github.com/zhojyu/nedo), the solver that moves the fabric: Apache License 2.0. It is installed from its own repo at one fixed commit and is not changed; what the processor needs differently is in [`neuralcloth/solver.py`](neuralcloth/solver.py). The simulation for pages does not contain it: it minimises the same energies in another way. Its trained network is fetched from the same place. Its authors trained it with garments from HOOD and ContourCraft, movements from VTO-Dataset and the SMPL body model. None of that data is here, but some of it has terms of its own; look at them before you sell something made with it.
 - [Warp](https://github.com/NVIDIA/warp) (Apache License 2.0), [PyTorch](https://github.com/pytorch/pytorch), [NumPy](https://github.com/numpy/numpy) and [SciPy](https://github.com/scipy/scipy) (BSD licences).
 
 ## Licence
