@@ -9,6 +9,7 @@ import numpy as np
 WORDS = re.compile(r"^\s*([a-z ]+?)\s*(?:(\d+(?:\.\d+)?)\s*%)?\s*(?:([+-])\s*(\d+(?:\.\d+)?)\s*cm)?\s*$")
 HEIGHTS = ("neck", "shoulder", "armpit", "chest", "waist", "hip", "crotch", "knee", "ankle", "head", "top")
 LIMBS = {"upper arm": ("shoulder", "elbow"), "forearm": ("elbow", "wrist"), "thigh": ("crotch", "knee"), "shin": ("knee", "ankle")}
+SHOULDER = 17.4  # centimetres from the middle to the joint of the shoulder on somebody 1.70 m tall
 FAR = 1.0  # metres; "this rule says nothing here"
 
 
@@ -49,6 +50,7 @@ class Area:
 
     def __init__(self, body, recipe):
         self.body, self.recipe, self.k = body, recipe, body.k / 100  # centimetres of the recipe -> metres
+        self.w = body.shoulder[0] / SHOULDER  # the same for what is measured across the shoulders: they are narrow or broad at any height
         c = recipe.get("covers", {})
         L = body.level
         self.legs = "legs" in c
@@ -63,6 +65,7 @@ class Area:
         self.neckline = {"shape": "round", "front": 7, "back": 2, "side": 8, "collar": 0, **recipe.get("neckline", {})}
         self.straps = {"width": 6, "armhole": 3, **recipe.get("straps", {})} if self.sleeve is None else None
         self.ridge()
+        self.fullest()
 
     # ---- words ----
     def read(self, words):
@@ -105,13 +108,28 @@ class Area:
         near = [x[on & (np.abs(np.abs(x[:, 0]) - a) < 0.014 * b.k)] for a in self.across]
         self.ridge_z = float(np.median([p[p[:, 1].argmax(), 2] for p in near[6:18] if len(p)]))
 
+    def fullest(self):
+        """how full the chest is, 0 to 1, and from which height on fabric is held by it instead of slipping below it"""
+        b, x, k, L = self.body, self.body.common, self.k, self.body.level
+        heights = np.arange(L["chest"], L["armpit"] + 4.1 * k, 0.5 * k)
+        front = np.array([np.quantile(x[b.trunk & (np.abs(x[:, 1] - y) < 1.2 * k), 2], 0.98) for y in heights])
+        recedes = front.max() - front[-1]
+        self.full = steps((recedes / k - 4.5) / 4)
+        self.held = heights[np.flatnonzero(front > front.max() - 0.25 * recedes)[-1]]
+
+    def hold(self, y):
+        """An edge that ends on or below a full chest slides under it and stands off: such an edge is cut higher. Whatever ends well below
+        the chest is meant to"""
+        on = y > self.body.level["chest"] - 8 * self.k
+        return np.where(on, y + np.maximum(self.held - y, 0) * self.full, y)
+
     def shoulder(self, x):
         return np.interp(np.abs(x), self.across, self.high)
 
     # ---- the edges, as distances: more than nothing inside of the garment ----
     def neck(self, P):
         n, k = self.neckline, self.k
-        side = max(n["side"] * k, 1.05 * self.body.throat)
+        side = max(n["side"] * self.w, 1.05 * self.body.throat)
         x, y = np.abs(P.x), P.y
         rest = self.shoulder(side)
         if n["collar"]:  # up the neck, all the way round
@@ -125,25 +143,27 @@ class Area:
             raise Problem(f"“{shape}” is no neckline. Known: round, v, square, straight")
         far = a + b if shape == "v" else np.maximum(a, b) if shape == "square" else np.hypot(a, b)
         if shape == "straight":  # the bodice ends level; straps go over the shoulders
-            far = 1 + (rest - down - y) / down
+            edge = rest - down
+            far = 1 + (edge + (self.hold(edge) - edge) * front - y) / down
         return np.where(P.arm > 0.6, FAR, (far - 1) * np.minimum(side, np.maximum(down, 2 * k)))
 
     def armhole(self, P):
         """without sleeves the fabric ends in a curve round the arm"""
         s, k, L = self.straps, self.k, self.body.level
-        low = L["armpit"] - s["armhole"] * k
-        inner = self.neckline["side"] * k + s["width"] * k
+        low = float(self.hold(L["armpit"] - s["armhole"] * k))
+        inner = (self.neckline["side"] + s["width"]) * self.w
         outer = max(0.9 * self.body.wide, inner + 2 * k)
         x, y = np.abs(P.x), P.y
         high = self.shoulder(inner)
         a, b = np.clip((outer - x) / (outer - inner), 0, None), np.clip((high - y) / (high - low), 0, None)
-        return np.where(y < low, low + FAR - y, np.where(x < inner, FAR, (np.hypot(a, b) - 1) * (outer - inner)))
+        s = np.where(y < low, low + FAR - y, np.where(x < inner, FAR, (np.hypot(a, b) - 1) * (outer - inner)))
+        return np.minimum(s, np.where(x < inner, FAR, (0.5 - P.arm) * 0.15))  # and never on the arm itself
 
     def strap(self, P):
         """straps over the shoulders above a level bodice"""
-        s, n, k = self.straps, self.neckline, self.k
-        middle = (n["side"] + s["width"] / 2) * k
-        return np.where(P.arm > 0.4, -FAR, s["width"] * k / 2 - np.abs(np.abs(P.x) - middle))
+        s, n, w = self.straps, self.neckline, self.w
+        middle = (n["side"] + s["width"] / 2) * w
+        return np.where(P.arm > 0.4, -FAR, s["width"] * w / 2 - np.abs(np.abs(P.x) - middle))
 
     def face(self, P):
         """the opening of a hood"""
@@ -209,7 +229,7 @@ class Area:
             middle = self.ridge_z if x else B.middle
             return [(lambda P: P.x - x, lambda P: between(P) & ((P.z - middle) * sign > 0) & (P.arm < 0.3))]
         if name == "over the shoulders" or name == "braces":
-            x = (self.neckline["side"] + (self.straps["width"] / 2 if self.straps else 4)) * k
+            x = (self.neckline["side"] + (self.straps["width"] / 2 if self.straps else 4)) * self.w
             return [(lambda P, s=s: P.x * s - x, lambda P: between(P) & (P.arm < 0.7)) for s in (1, -1)]
         if name == "sides":
             z = self.ridge_z

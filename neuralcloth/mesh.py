@@ -26,6 +26,40 @@ def border(f):
     return e[many == 1]
 
 
+def gaps(f):
+    """Rings of points around everything that is open. Whether a place is inside of the skin is told by how many times a line from there
+    crosses it, so what counts are the edges with an odd number of triangles. Every point has an even number of those, so they always
+    form rings, also where several slits meet or three triangles share an edge"""
+    e, many = np.unique(np.sort(half_edges(f), 1), axis=0, return_counts=True)
+    to = {}
+    for a, b in e[many % 2 == 1].tolist():
+        to.setdefault(a, []).append(b)
+        to.setdefault(b, []).append(a)
+    rings = []
+    while to:
+        path, at = [next(iter(to))], {}
+        at[path[0]] = 0
+        while True:
+            a = path[-1]
+            b = to[a].pop()
+            to[b].remove(a)
+            for p in (a, b):
+                if not to[p]:
+                    del to[p]
+            if b in at:  # a ring is closed; what led to it goes on
+                k = at[b]
+                rings.append(np.array(path[k:]))
+                for p in path[k + 1 :]:
+                    del at[p]
+                path = path[: k + 1]
+                if b not in to:
+                    break
+            else:
+                at[b] = len(path)
+                path.append(b)
+    return rings
+
+
 def crosses(v, f):
     return np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
 

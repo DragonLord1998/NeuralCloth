@@ -104,7 +104,7 @@ class Body:
         self.f, self.pick, self.own = new[f], first[used], new[i]
         self.file, self.bones, self.weights = c.file_points[self.pick], c.bones[self.pick], c.weights[self.pick]
         self.open = 0
-        for ring in mesh.loops(self.f):  # a hole gets a lid
+        for ring in mesh.gaps(self.f):  # every hole and slit gets a lid
             self.open += 1
             have = {tuple(e) for e in mesh.half_edges(self.f).tolist()}
             a, b = ring, np.roll(ring, -1)

@@ -116,6 +116,35 @@ def test_every_neckline_and_kind():
     say(f"3 more necklines and {many} things to sew on, all cut and sewn without a crossing")
 
 
+def test_every_skin_is_closed():
+    block = np.array(
+        [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
+    )
+    assert mesh.gaps(block) == []
+    for torn in (block[1:], block[[0, 2, 3, 5, 6, 8, 9]], np.r_[block, [(0, 2, 6)]]):  # a hole, holes that touch, a triangle too many
+        n, closed = 8, torn
+        for ring in mesh.gaps(torn):
+            closed = np.r_[closed, np.column_stack((ring, np.roll(ring, -1), np.full(len(ring), n)))]
+            n += 1
+        assert n > 8 and mesh.gaps(closed) == []
+    for who, how in PEOPLE.items():
+        b = Body(person(**how))
+        assert mesh.gaps(b.f) == [], who
+        say(f"{who}: {b.open} holes and slits closed")
+
+
+def test_skirt_hangs_level():
+    for name in ("sam", "alex"):
+        k = Clothes(person(name), HERE / "garments/skirt.json", detail="coarse", hz=60)
+        hem, most = k.sewn.x[:, 1] < k.sewn.x[:, 1].min() + 0.02, 0
+        for _ in range(4):
+            k.settle(0.1)
+            most = max(most, float(k.cloth.state.velocity.norm(dim=1).max()))
+        y, q = k.fabric[hem, 1], k.check()
+        assert most < 1.5 and np.ptp(y) < 0.08 and q["crossings"] == 0 and q["longest"] < 1.3, (name, most, np.ptp(y), q)
+        say(f"{name}: never faster than {most:.1f} m/s, the hem is level to {1e3 * np.ptp(y):.0f} mm, longest thread {q['longest']}")
+
+
 def test_one_recipe_four_people():
     for who, how in PEOPLE.items():
         c = person(**how)

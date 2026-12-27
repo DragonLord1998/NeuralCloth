@@ -18,7 +18,7 @@ A recipe is a small JSON file. It says where a garment begins and ends **on the 
 }
 ```
 
-Centimetres are meant for a body 1.70 m tall. On others they grow or shrink with the height.
+Centimetres are meant for a body 1.70 m tall. On others they grow or shrink with the height, and what is measured across the shoulders (`side`, `width` of the straps) with the width of the shoulders.
 
 ## Places
 
