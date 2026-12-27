@@ -17,6 +17,8 @@ packet = pack(clothes.prepare())  # as bytes, for Pyodide
 
 or `python -m neuralcloth prepare garments/tshirt.json --character alex.glb --out tshirt.cloth`.
 
+For Pyodide, build a wheel (`pip wheel --no-deps .`) of this repo and of the NeuralCharacterEngine, and install them with `micropip.install(url, deps=False)`: torch and warp, which `pip` would fetch as well, are only imported when the simulation runs in Python. The tests cut, sew and prepare with torch blocked; inside Pyodide itself it has not been tried yet.
+
 The packet belongs to one character: it holds the shape of the skin that the fabric lies on. For somebody else the same recipe is cut again.
 
 **Moving** happens in the page:
