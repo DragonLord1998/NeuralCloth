@@ -13,7 +13,7 @@ import { looksOf, readPrepared, slowly } from './packet.js';
 
 export { readPrepared };
 
-const FRAME = 560,
+const FRAME = 592,
   SLOT = 768; // bytes of a set of numbers for the shaders, and between two of them
 const THINGS = 8; // boxes of a room that are looked at in one picture, those next to the hips
 const BOXES = 4096;
@@ -31,25 +31,32 @@ function rows(n, ids, what = (k) => k) {
   return [start, of];
 }
 
-// points that pull on each other get different colours -> the points in the order of their colours, and [first, how many] of each
+// points that pull on each other get different colours -> the points in the order of their colours, and [first, how many] of each.
+// The card works colour by colour, and each costs about the same however many points it has: the fewer the better
 function* colours(n, groups) {
-  const near = Array.from({ length: n }, () => new Set());
+  const sets = Array.from({ length: n }, () => new Set());
   for (const [ids, size] of groups)
     for (let k = 0; k < ids.length; k += size) {
-      for (let a = 0; a < size; a++) for (let b = 0; b < size; b++) if (ids[k + a] !== ids[k + b]) near[ids[k + a]].add(ids[k + b]);
+      for (let a = 0; a < size; a++) for (let b = 0; b < size; b++) if (ids[k + a] !== ids[k + b]) sets[ids[k + a]].add(ids[k + b]);
       if (k % (500 * size) === 0) yield;
     }
-  const colour = new Int32Array(n).fill(-1);
-  const first = Uint32Array.from({ length: n }, (_, i) => i).sort((a, b) => near[b].size - near[a].size);
-  let many = 0,
-    done = 0;
-  for (const i of first) {
-    if (++done % 200 === 0) yield;
-    const taken = new Set([...near[i]].map((j) => colour[j]));
+  const near = sets.map((s) => [...s]);
+  yield;
+  let colour = new Int32Array(n).fill(-1),
+    many = 0;
+  for (const i of Uint32Array.from({ length: n }, (_, i) => i).sort((a, b) => near[b].length - near[a].length)) {
+    const taken = new Set(near[i].map((j) => colour[j]));
     let c = 0;
     while (taken.has(c)) c++;
     colour[i] = c;
     many = Math.max(many, c + 1);
+  }
+  for (;;) {
+    yield;
+    const better = many > 2 && (yield* fewer(near, colour, many - 1));
+    if (!better) break;
+    colour = better;
+    many--;
   }
   const order = [],
     turns = [];
@@ -59,6 +66,42 @@ function* colours(n, groups) {
     turns.push([start, order.length - start]);
   }
   return [Uint32Array.from(order), turns];
+}
+
+// the same with so many colours, or null if that is not found soon. One point after the other that has a neighbour of its own colour takes the colour
+// that is best for it, and does not go back to the old one for a while. Among equals the last one is taken: with the first it goes round in circles
+function* fewer(near, old, many, tries = 2000) {
+  const n = near.length,
+    colour = old.map((c, i) => (c < many ? c : i % many)),
+    has = new Uint8Array(n * many), // how many neighbours of each colour
+    until = new Uint32Array(n * many);
+  near.forEach((list, i) => list.forEach((j) => has[i * many + colour[j]]++));
+  const wrong = new Set();
+  const look = (i) => (has[i * many + colour[i]] ? wrong.add(i) : wrong.delete(i));
+  for (let i = 0; i < n; i++) look(i);
+  for (let k = 1; wrong.size; k++) {
+    if (k > tries) return null;
+    if (k % 50 === 0) yield;
+    let best = Infinity,
+      who = -1,
+      to = 0;
+    for (const i of wrong)
+      for (let c = 0; c < many; c++) {
+        const more = has[i * many + c] - has[i * many + colour[i]];
+        if (c !== colour[i] && more <= best && until[i * many + c] < k) [best, who, to] = [more, i, c];
+      }
+    if (who < 0) continue;
+    const was = colour[who];
+    until[who * many + was] = k + 8 + ((7 * k) % 11);
+    colour[who] = to;
+    for (const j of near[who]) {
+      has[j * many + was]--;
+      has[j * many + to]++;
+      look(j);
+    }
+    look(who);
+  }
+  return colour;
 }
 
 const length = (a, i) => Math.hypot(a[3 * i], a[3 * i + 1], a[3 * i + 2]);
@@ -170,9 +213,11 @@ function* tablesOf(p, tighter) {
     setBounds[4 * i + 3] = firstOther += r.others;
   });
   yield;
-  let longest = 0,
-    widest = 0; // of the edges, and from the middle of a triangle to its corners
-  for (let k = 0; k < e; k++) longest = Math.max(longest, length(p.edge, k));
+  // how long edges usually are, and how far it is from the middle of a triangle to its corners: only a few are longer
+  const edgeLong = new Float32Array(e),
+    faceWide = new Float32Array(m),
+    usually = (list) => 1.1 * list.sort()[Math.floor(0.995 * (list.length - 1))];
+  for (let k = 0; k < e; k++) edgeLong[k] = length(p.edge, k);
   for (let k = 0; k < 3 * m; k += 3) {
     let a = 0,
       b = 0,
@@ -184,7 +229,7 @@ function* tablesOf(p, tighter) {
       b += (2 * v - w) ** 2;
       c += (2 * w - v) ** 2;
     }
-    widest = Math.max(widest, Math.sqrt(Math.max(a, b, c)) / 3);
+    faceWide[k / 3] = Math.sqrt(Math.max(a, b, c)) / 3;
   }
   yield;
   const rest = restOf(p, tighter);
@@ -235,15 +280,16 @@ function* tablesOf(p, tighter) {
     floats = new Float32Array(words.buffer);
   yield;
   for (const [k, a] of Object.entries(still)) (a instanceof Float32Array ? floats : words).set(a, at[k]);
-  return { at, words, turns, longest, widest };
+  return { at, words, turns, long: usually(edgeLong), wide: usually(faceWide) };
 }
 
 export async function createClothes(device, prepared, options = {}) {
   const p = prepared,
     about = p.about,
-    // how much is done for one picture: steps a second, in slow and in fast movements; how often each step finds out where all has to go, and how
-    // often neighbours agree on their speed. rounds: how often a step looks for what is near, 0 as it needs
-    work = { hz: 60, finest: about.moves.finest, sweeps: 8, agrees: 4, rounds: 0, ...options };
+    // how much is done for one picture: steps a second, in slow and in fast movements, and how far the skin may go in one of them, metres; how often each
+    // step finds out where all has to go, and how often neighbours agree on their speed. rounds: how often a step looks for what is near, 0 as it needs.
+    // slow: in how many pictures what changes slowly is worked out, limbs that come close and how the clothes press
+    work = { hz: 60, finest: about.moves.finest, stride: about.moves.stride, sweeps: 8, agrees: 4, rounds: 0, slow: 1, ...options };
   const n = p.x.length / 3,
     m = p.faces.length / 3,
     e = p.edges.length / 2,
@@ -256,7 +302,7 @@ export async function createClothes(device, prepared, options = {}) {
     skinPoints = p.hidden.length;
   let tighter = about.garments.map((g) => g.snug);
 
-  const { at, words, turns, longest, widest } = await slowly(tablesOf(p, tighter));
+  const { at, words, turns, long, wide } = await slowly(tablesOf(p, tighter));
   const VT = 8,
     EE = 6,
     align = (bytes) => Math.ceil(bytes / 256) * 256;
@@ -271,9 +317,11 @@ export async function createClothes(device, prepared, options = {}) {
   const more = {
     air_cell: 0.09,
     seek,
-    // so wide that everything within reach lies in the same box or one beside it, also when it is drawn out by a quarter
-    face_cell: seek + 1.25 * widest,
-    edge_cell: seek + 1.25 * longest,
+    // half the smallest step between numbers as large as the last edge: what the size of a ball can lose, see `linked`
+    lost: 2 ** (Math.ceil(Math.log2(Math.max(m, e) + 2)) - 25),
+    // so wide that everything within reach lies in the same box or one beside it; what is longer has a list of its own
+    face_cell: seek + wide,
+    edge_cell: seek + long,
     over: about.size ** 2 / 0.4,
     pushes: Math.max(about.press.narrow, 0.4 * about.size),
     weighs: 9.81 * p.mass.reduce((a, c) => a + c, 0),
@@ -292,8 +340,8 @@ export async function createClothes(device, prepared, options = {}) {
   const S = buffer(words.byteLength, store, 'clothes: tables'),
     X = buffer(16 * 9 * n, store, 'clothes: fabric'),
     K = buffer(16 * (7 * b + p.limb.length + p.scouts.length + m + e), store | use.VERTEX, 'clothes: skin'),
-    A = buffer(4 * (10 * n + 5 * u + 1 + 2 * BOXES + 4 * AIR ** 3), store, 'clothes: sums'),
-    C = buffer(4 * (n * (2 + VT) + e * (1 + EE) + m + e), store, 'clothes: lists'),
+    A = buffer(4 * (10 * n + 5 * u + 1 + 2 * BOXES + 3 + 4 * AIR ** 3), store, 'clothes: sums'),
+    C = buffer(4 * (n * (2 + VT) + e * (1 + EE)), store, 'clothes: lists'),
     M = buffer(48 * joints, store, 'clothes: bones'),
     O = buffer(12 * skinPoints, store, 'clothes: offset'),
     D = buffer(pressureAt + 4 * skinPoints, store | use.VERTEX, 'clothes: drawn'),
@@ -319,7 +367,7 @@ export async function createClothes(device, prepared, options = {}) {
     );
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
   const names =
-    'skinMove skinLook limbFeel skinPlace scout seek lie still begin drift agreePoints agreeEdges agree go guess finish clear sort findPoints findEdges hold calm touchPoints touchEdges settle ' +
+    'skinMove skinLook limbFeel skinPlace scout seek lie still begin drift agreePoints agreeEdges agree surePoints sureEdges go guess finish clear sort findPoints findEdges hold calm touchPoints touchEdges settle ' +
     'pressClear pressLoad pressOne pressTwo pressThree soak dry jumpFabric jumpSkin carry drawPlace drawLook drawTrims drawDents';
   // two at a time: all at once would keep every core busy, and the page could not draw meanwhile
   const pipes = {},
@@ -352,6 +400,7 @@ export async function createClothes(device, prepared, options = {}) {
     wet = false,
     first = true,
     before = null,
+    since = 0,
     picture = 0;
   const state = { steps: 0, rounds: 0, lost: false }; // lost: put into quite another pose at once; `putOn` makes that good
   const numbers = new ArrayBuffer(SLOT * (STEPS + 1)),
@@ -395,6 +444,23 @@ export async function createClothes(device, prepared, options = {}) {
     return near.sort((p, q) => p[0] - q[0]).slice(0, THINGS);
   }
 
+  // the way of the hips without what leads towards a box closer than 0.35 m
+  function aside(way, [x, y, z], things) {
+    const out = [...way];
+    for (const [far, a, b, c, s, wide, high, deep, k] of things) {
+      if (far > 0.35) continue;
+      const [u, v, w] = [
+        [(x - a) * k - (z - c) * s, wide],
+        [y - b, high],
+        [(x - a) * s + (z - c) * k, deep],
+      ].map(([q, half]) => q - Math.min(Math.max(q, -half), half));
+      const n = [u * k + w * s, v, w * k - u * s].map((q) => q / Math.max(far, 1e-9)),
+        into = Math.min(n[0] * out[0] + n[1] * out[1] + n[2] * out[2], 0);
+      for (let q = 0; q < 3; q++) out[q] -= into * n[q];
+    }
+    return out;
+  }
+
   // hips: where they are now, metres; needed when the bones come as a buffer
   function step(encoder, { bones, offset, hips }, dt) {
     const onCard = !(bones instanceof Float32Array);
@@ -416,11 +482,14 @@ export async function createClothes(device, prepared, options = {}) {
     before = now;
     if (!onCard) hipsWere = hipBone(bones);
     // fast movements need more steps, and in each step everything that is near is looked for twice
-    const looks = Math.ceil((onCard ? 0 : travels(bones, way)) / about.moves.stride);
+    const looks = Math.ceil((onCard ? 0 : travels(bones, way)) / work.stride);
     const steps = Math.min(STEPS, Math.max(1, Math.round(dt * work.hz), Math.min(looks, Math.round(dt * work.finest))));
     const rounds = work.rounds || (onCard || looks > Math.round(dt * work.hz) ? 2 : 1);
     for (const z of zips) z.at += Math.min(Math.max(z.to - z.at, -about.moves.zip_close * dt), about.moves.zip_open * dt);
-    const things = around(now);
+    const things = around(now),
+      hipsGo = aside(way, now, things),
+      presses = start || picture % work.slow === 0;
+    since += dt;
     for (let s = 0; s <= steps; s++) {
       const o = (SLOT / 4) * s,
         h = dt / steps;
@@ -438,6 +507,12 @@ export async function createClothes(device, prepared, options = {}) {
       if (jump) f32.set(jump, o + 64);
       u32[o + 15] = things.length;
       things.forEach(([, ...q], k) => f32.set(q, o + 76 + 8 * k));
+      u32[o + 140] = work.slow;
+      f32[o + 141] = since;
+      f32.set(
+        hipsGo.map((v) => v / steps),
+        o + 144,
+      );
     }
     device.queue.writeBuffer(frames, 0, numbers, 0, SLOT * (steps + 1));
 
@@ -451,7 +526,7 @@ export async function createClothes(device, prepared, options = {}) {
     };
     run('skinMove', b);
     run('skinLook', b);
-    run('limbFeel', start ? p.limb.length : Math.ceil(p.limb.length / 2), 16);
+    run('limbFeel', p.limb.length, 16);
     if (jump) run('jumpSkin', b);
     if (jump && !start) run('jumpFabric', n);
     run('skinPlace', b);
@@ -467,7 +542,7 @@ export async function createClothes(device, prepared, options = {}) {
     };
     if (start) find();
     const look = () => {
-      run('clear', Math.max(2 * BOXES, n), 256);
+      run('clear', Math.max(2 * BOXES + 2, n), 256);
       run('sort', Math.max(m, e));
       run('findPoints', n, 16);
       run('findEdges', e, 16);
@@ -483,6 +558,8 @@ export async function createClothes(device, prepared, options = {}) {
         run('agreeEdges', e);
         run('agree', n);
       }
+      run('surePoints', n);
+      run('sureEdges', e);
       run('go', n);
       find();
       for (let r = 0; r < rounds; r++) {
@@ -498,16 +575,19 @@ export async function createClothes(device, prepared, options = {}) {
       }
       run('finish', n);
     }
-    run('pressClear', 5 * u + 1);
-    run('pressLoad', n, 16);
-    run('pressOne', u);
-    run('pressTwo', u, 16);
-    run('pressThree', u, 16);
+    if (presses) {
+      run('pressClear', 5 * u + 1);
+      run('pressLoad', n, 16);
+      run('pressOne', u);
+      run('pressTwo', u, 16);
+      run('pressThree', u, 16);
+      since = 0;
+    }
     run('drawPlace', fabric);
     run('drawLook', fabric, 64, turns.length);
     run('drawTrims', trims);
     run('drawLook', trims, 64, turns.length + 1);
-    run('drawDents', b);
+    if (presses) run('drawDents', b);
     pass.end();
     first = false;
     drop = null;

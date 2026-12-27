@@ -30,8 +30,9 @@ wardrobe.step(encoder, { bones, offset }, dt);
 - `wear` works in the background: the page goes on drawing and calls `step` as always. The old outfit stays on until the new one lies on the body, in the pose the character has by then, and `draw` is done. Then they change places at once and `wear` says `true`. It says `false` if `wear` or `off` was called again meanwhile; what `draw` made is then not needed. What the old outfit was drawn from stays valid until the next change.
 - `off()` takes the outfit off. The characters wear a suit that is part of their skin, and that is where it ends: `drawn` is `null`, `dents` are all 0 and nothing is `hidden`. Tell `character.dents` and `character.hide` again.
 - `tighten(percent)` makes what is worn tighter, or looser below 0.
-- `use('light')` costs less for each picture, `use('full')` is the usual; also at the start, `openWardrobe(device, { character, setting: 'light' })`. It takes half as many steps; in fast movements single threads are drawn out a little further. What it saves is in the README. A page can decide by itself: if the middle one of the last 60 pictures took longer than 28 ms, change to `light`, and stay there.
-- `clothes` is everything else, for what is worn: `open`, `soak`, `blow`, `touch`, `furnish`, `pressure`, `state`, all described below. It is `null` when nothing is worn over the suit.
+- `furnish(rows)` tells what stands in the room, once, for everything that is worn from then on. The rows are described below.
+- The wardrobe has two settings. `full` is for fast graphics cards, `light` for small ones that have a room, skin and hair to draw as well; what they cost is in the README. By itself it begins with `full` and changes to `light` when the pictures of about two seconds took longer than 28 ms on average, judged by the `dt` given to `step`. If they then stay below 18 ms for ten seconds it tries `full` once more. The clothes stay the same, only the work for each picture changes, so nobody sees it. `use('full')`, `use('light')` and `use('auto')` decide it yourself, also at the start with `openWardrobe(device, { character, setting: 'light' })`; `works` says which it is now.
+- `clothes` is everything else, for what is worn: `open`, `soak`, `blow`, `touch`, `pressure`, `state`, all described below. It is `null` when nothing is worn over the suit.
 - `destroy()` frees the graphics card.
 
 The outfits are written by `python -m neuralcloth outfits alex.glb sam.glb` after the list in [`outfits/outfits.json`](../outfits/outfits.json), which can be longer: a line there and the command, that is all. It refuses combinations that cross as they are sewn. Each character has one file with the shape of its skin, which all outfits share, and one for each outfit. They hold numbers in steps of 1/65536 of their range, 0.03 mm on the body, and leave out what a page can work out itself. Each says from which .glb, by its SHA-256, and from which recipes it was made, and a test compares.
@@ -99,7 +100,7 @@ The energies and all their numbers are those of the solver in Python ([`neuralcl
 
 Two rules keep fabric from running through fabric:
 
-1. First everything moves along with the air around the body, a field on a grid with cells of 9 cm. It changes so little from place to place that no two layers can change sides in it. Where folds lie squeezed together, they agree on their way before.
+1. First everything moves along with the air around the body, a field on a grid with cells of 9 cm. It changes so little from place to place that no two layers can change sides in it. Where folds lie squeezed together, they agree on their way before. Then every pair that is close looks where it would end. If one would come too close or change sides, all of the fabric goes only the part of its own way that is safe for every pair, and the rest of it with the hips, in one piece.
 2. After that no point goes further than 0.42 times its distance to the next fabric before all distances are measured again.
 
 It asks for nothing beyond what every WebGPU device has: 8 storage buffers per shader, and with the garments of this repo no buffer larger than 10 MB.

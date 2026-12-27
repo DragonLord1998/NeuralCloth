@@ -17,8 +17,8 @@ ${list({ ...about.moves, ...about.solver, ...about.water }, '')}
 ${list(Object.fromEntries(Object.entries(about.press).map(([k, v]) => ['p_' + k, v])), '')}
 const POS = 0u; const OLD = N; const AIM = 2u * N; const VEL = 3u * N; const HELD = 4u * N; const ON = 5u * N; const WAY = 6u * N; const SLIDE = 7u * N; const SOAK = 8u * N;
 const RAW = 0u; const OUT = B; const WAS = 2u * B; const NOW = 3u * B; const DENT = 4u * B; const FEEL_A = 5u * B; const FEEL_B = 6u * B; const LIMB_AT = 7u * B; const SCOUT_AT = LIMB_AT + L; const BALL = SCOUT_AT + SCOUTS_;
-const PUSH = 0u; const NEXT_TO = 9u * N; const LOAD = 10u * N; const LIES = LOAD + 5u * U; const HEAD = LIES + 1u; const AIR_AT = HEAD + 2u * BOXES;
-const NEAR_AT = 0u; const MANY_VT = N; const VT = 2u * N; const MANY_EE = VT + VT_MOST * N; const EE = MANY_EE + E; const LINK = EE + EE_MOST * E;
+const PUSH = 0u; const NEXT_TO = 9u * N; const LOAD = 10u * N; const LIES = LOAD + 5u * U; const HEAD = LIES + 1u; const LONG = HEAD + 2u * BOXES; const SAFE = LONG + 2u; const AIR_AT = SAFE + 1u;
+const NEAR_AT = 0u; const MANY_VT = N; const VT = 2u * N; const MANY_EE = VT + VT_MOST * N; const EE = MANY_EE + E;
 const GAP = 2e-5; const CLOSE = 0.001; const HARD = 2.0; const FORCE = 1e5; const STIFF = 64.0; const FAR = 1e6; const TINY = 1e9;
 struct Frame {
   dt: f32, whole: f32, from_: f32, to: f32,
@@ -30,6 +30,8 @@ struct Frame {
   closing: array<vec4f, 4>,
   jump: array<vec4f, 3>,
   boxes: array<vec4f, 16>,  // middle and sine of the turn, half the size and cosine
+  slow: u32, since: f32, more: vec2u,  // in how many pictures what changes slowly is worked out, and seconds since the skin was pressed
+  hips: vec4f,  // how far they go in this step
 }
 struct Turn { start: u32, many: u32, more: vec2u }
 @group(0) @binding(0) var<uniform> f: Frame;
@@ -82,13 +84,16 @@ fn isOpen(p: u32) -> bool {
   }
   K[OUT + i] = vec4f(unit(n), 0);
 }
-// how close a limb comes to the rest of the body, told at a few places
+// how close a limb comes to the rest of the body, told at a few places. Every picture looks at a part of the rest; after the last part the
+// closest of all counts
 @compute @workgroup_size(16) fn limbFeel(@builtin(global_invocation_id) g: vec3u) {
-  let i = select(g.x * 2 + f.turn % 2, g.x, f.first == 1); if (i >= L) { return; }
+  let i = g.x; if (i >= L) { return; }
   let group = 4 * S[LIMB_SET + i]; let p = K[RAW + S[LIMB + i]].xyz; let close = num(SETS + group);
-  var best = close * close;
-  for (var k = S[SETS + group + 2]; k < S[SETS + group + 3]; k++) { let d = K[RAW + S[OTHER + k]].xyz - p; best = min(best, dot(d, d)); }
-  K[LIMB_AT + i] = vec4f(clamp((close - sqrt(best)) / (close - num(SETS + group + 1)), 0, 1), 0, 0, 0);
+  let parts = select(1 + f.slow, 1u, f.first == 1); let part = f.turn % parts; let had = K[LIMB_AT + i];
+  var best = select(had.y, close * close, part == 0);
+  for (var k = S[SETS + group + 2] + part; k < S[SETS + group + 3]; k += parts) { let d = K[RAW + S[OTHER + k]].xyz - p; best = min(best, dot(d, d)); }
+  let told = clamp((close - sqrt(best)) / (close - num(SETS + group + 1)), 0, 1);
+  K[LIMB_AT + i] = vec4f(select(had.x, told, part == parts - 1), best, 0, 0);
 }
 // the skin as the fabric feels it: without what is pressed in, limbs thinner where they come close to the rest, and above the floor
 @compute @workgroup_size(64) fn skinPlace(@builtin(global_invocation_id) g: vec3u) {
@@ -123,14 +128,17 @@ fn closest(p: vec3f, a: vec3f, b: vec3f, c: vec3f) -> Spot {
   let s = 1 / max(va + vb + vc, 1e-20); let v = vb * s; let w = vc * s;
   return Spot(a + ab * v + ac * w, vec3f(1 - v - w, v, w));
 }
+// The skin is closed and its triangles all turn the same way: so the corner after this one, in every triangle around it, is each neighbour once.
+// Where a skin is not closed (a handful of points of Alex) one neighbour may be missed; it is then reached over the others
+fn after(i: u32, c: vec3u) -> u32 { return select(select(c.x, c.z, c.y == i), c.y, c.x == i); }
 // from one point of the skin to its neighbours, as long as they are nearer
 fn slide(from_: u32, p: vec3f, hops: i32) -> u32 {
   var near = from_; var d = skinAt(near, f.to) - p; var best = dot(d, d);
   for (var hop = 0; hop < hops; hop++) {
     var next = near;
     for (var k = S[SKIN_ROW + near]; k < S[SKIN_ROW + near + 1]; k++) {
-      let c = ids(SKIN_FACES + 3 * S[SKIN_OF + k]);
-      for (var q = 0u; q < 3; q++) { d = skinAt(c[q], f.to) - p; if (dot(d, d) < best) { best = dot(d, d); next = c[q]; } }
+      let c = after(near, ids(SKIN_FACES + 3 * S[SKIN_OF + k])); d = skinAt(c, f.to) - p;
+      if (dot(d, d) < best) { best = dot(d, d); next = c; }
     }
     if (next == near) { break; }
     near = next;
@@ -143,6 +151,7 @@ fn slide(from_: u32, p: vec3f, hops: i32) -> u32 {
 @compute @workgroup_size(16) fn seek(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; }
   let p = X[POS + i].xyz; var best = 1e9; var k = 0u;
+  if (f.first == 0 && (i + f.turn) % f.slow != 0) { C[NEAR_AT + i] = slide(C[NEAR_AT + i], p, 4); return; }
   for (var j = 0u; j < SCOUTS_; j++) { let d = K[SCOUT_AT + j].xyz - p; let q = dot(d, d); if (q < best) { best = q; k = j; } }
   let other = slide(S[SCOUTS + k], p, 12);
   if (f.first == 1) { C[NEAR_AT + i] = other; return; }
@@ -205,6 +214,7 @@ fn slide(from_: u32, p: vec3f, hops: i32) -> u32 {
   let near = C[NEAR_AT + i]; let skin = K[WAS + near].xyz; let along = (K[NOW + near].xyz - skin) * (f.to - f.from_);
   let u = select(v * f.dt, along, distance(skin, p) < 0.06);
   X[HELD + i] = vec4f(u, 0);
+  if (i % f.slow != 0) { return; }  // the field is so wide that some of the points are enough to tell it
   let c = corner(p);
   for (var k = 0u; k < 27; k++) {
     let a = AIR_AT + 4 * air(c, k); let w = share(p, c, k);
@@ -220,7 +230,7 @@ fn share(p: vec3f, c: vec3i, k: u32) -> f32 {  // smooth, without kinks at the b
   let r = p / AIR_CELL - vec3f(c); let w = array(0.5 * (1.5 - r) * (1.5 - r), 0.75 - (r - 1) * (r - 1), 0.5 * (r - 0.5) * (r - 0.5));
   return w[k % 3].x * w[k / 3 % 3].y * w[k / 9].z;
 }
-@compute @workgroup_size(256) fn still(@builtin(global_invocation_id) g: vec3u) { if (g.x < 4 * AIR_WIDE * AIR_WIDE * AIR_WIDE) { atomicStore(&A[AIR_AT + g.x], 0); } }
+@compute @workgroup_size(256) fn still(@builtin(global_invocation_id) g: vec3u) { if (g.x == 0) { atomicStore(&A[SAFE], PARTS); } if (g.x < 4 * AIR_WIDE * AIR_WIDE * AIR_WIDE) { atomicStore(&A[AIR_AT + g.x], 0); } }
 @compute @workgroup_size(64) fn drift(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; }
   let p = X[POS + i].xyz; let c = corner(p); var u = vec3f(0);
@@ -235,14 +245,19 @@ fn share(p: vec3f, c: vec3i, k: u32) -> f32 {  // smooth, without kinks at the b
 // where folds lie squeezed together, even small differences in their ways are too much: they agree on what would run them into each other
 fn along(i: u32, u: vec3f) { let o = PUSH + 9 * i; for (var a = 0u; a < 3; a++) { atomicAdd(&A[o + a], i32(u[a] * TINY)); } atomicAdd(&A[o + 3], 1); }
 fn way(i: u32) -> vec3f { return X[HELD + i].xyz; }
-fn tooFar(apart: vec3f, go: vec3f) -> vec3f {
-  let far = length(apart); if (far < 1e-9) { return vec3f(0); } let n = apart / far; return n * max(-dot(go, n) - 0.4 * (far - 2 * GAP), 0);
-}
+// far: how far apart they are before; left: what is left of that, on the same side, when both have gone
+fn tooFar(far: f32, left: f32) -> f32 { return max(0.6 * far + 0.8 * GAP - left, 0); }
+fn gone(i: u32) -> vec3f { return at_(i) + way(i); }
 @compute @workgroup_size(64) fn agreePoints(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; }
   for (var s = 0u; s < C[MANY_VT + i]; s++) {
-    let v = ids(FACES + 3 * C[VT + VT_MOST * i + s]); let p = at_(i); let c = closest(p, at_(v.x), at_(v.y), at_(v.z)); let w = c.share;
-    let u = tooFar(p - c.at, way(i) - way(v.x) * w.x - way(v.y) * w.y - way(v.z) * w.z); if (dot(u, u) == 0) { continue; }
+    let v = ids(FACES + 3 * C[VT + VT_MOST * i + s]); let p = at_(i); let c = closest(p, at_(v.x), at_(v.y), at_(v.z)); var w = c.share;
+    let far = distance(p, c.at); if (far < 1e-9) { continue; } let n = (p - c.at) / far;
+    var left = far + dot(way(i) - way(v.x) * w.x - way(v.y) * w.y - way(v.z) * w.z, n);
+    // what turns on its way comes closest at another spot than before: that one counts
+    let e = closest(gone(i), gone(v.x), gone(v.y), gone(v.z));
+    if (min(e.share.x, min(e.share.y, e.share.z)) > 1e-4) { w = e.share; left = dot(gone(i) - e.at, n); }
+    let u = n * tooFar(far, left); if (dot(u, u) == 0) { continue; }
     let k = 1 / (1 + dot(w, w)); along(i, u * k); for (var a = 0u; a < 3; a++) { if (w[a] > 0) { along(v[a], -u * k * w[a]); } }
   }
 }
@@ -251,8 +266,12 @@ fn tooFar(apart: vec3f, go: vec3f) -> vec3f {
   let a = S[EDGES + 2 * i]; let b = S[EDGES + 2 * i + 1];
   for (var s = 0u; s < C[MANY_EE + i]; s++) {
     let j = C[EE + EE_MOST * i + s]; let v = vec4u(a, b, S[EDGES + 2 * j], S[EDGES + 2 * j + 1]);
-    let r = between(at_(v.x), at_(v.y), at_(v.z), at_(v.w)); let w = vec4f(1 - r.s, r.s, r.t - 1, -r.t);
-    let u = tooFar(r.apart, way(v.x) * w.x + way(v.y) * w.y + way(v.z) * w.z + way(v.w) * w.w); if (dot(u, u) == 0) { continue; }
+    let r = between(at_(v.x), at_(v.y), at_(v.z), at_(v.w)); var w = vec4f(1 - r.s, r.s, r.t - 1, -r.t);
+    let far = length(r.apart); if (far < 1e-9) { continue; } let n = r.apart / far;
+    var left = far + dot(way(v.x) * w.x + way(v.y) * w.y + way(v.z) * w.z + way(v.w) * w.w, n);
+    let e = between(gone(v.x), gone(v.y), gone(v.z), gone(v.w));
+    if (min(min(e.s, 1 - e.s), min(e.t, 1 - e.t)) > 1e-4) { w = vec4f(1 - e.s, e.s, e.t - 1, -e.t); left = dot(e.apart, n); }
+    let u = n * tooFar(far, left); if (dot(u, u) == 0) { continue; }
     let k = 1 / dot(w, w); for (var q = 0u; q < 4; q++) { if (w[q] != 0) { along(v[q], u * k * w[q]); } }
   }
 }
@@ -260,7 +279,35 @@ fn tooFar(apart: vec3f, go: vec3f) -> vec3f {
   let i = g.x; if (i >= N) { return; } let o = PUSH + 9 * i; let many = atomicLoad(&A[o + 3]);
   if (many > 0) { X[HELD + i] += vec4f(vec3f(vec3i(atomicLoad(&A[o]), atomicLoad(&A[o + 1]), atomicLoad(&A[o + 2]))) / TINY / sqrt(f32(many)), 0); }
 }
-@compute @workgroup_size(64) fn go(@builtin(global_invocation_id) g: vec3u) { let i = g.x; if (i < N) { X[POS + i] += vec4f(way(i), 0); } }
+// They may not have agreed in time. So every pair looks where it would end, and if that is too close or on the other side, all of the fabric goes
+// only a part of its own way, the largest that is safe for every pair. The rest is the way of the hips: in that nothing can cross
+const PARTS = 8;
+fn partly(i: u32, k: i32) -> vec3f { return at_(i) + mix(f.hips.xyz, way(i), f32(k) / f32(PARTS)); }
+fn inner(a: f32, b: f32, c: f32) -> bool { return min(a, min(b, c)) > 1e-4; }
+@compute @workgroup_size(64) fn surePoints(@builtin(global_invocation_id) g: vec3u) {
+  let i = g.x; if (i >= N) { return; }
+  for (var s = 0u; s < C[MANY_VT + i]; s++) {
+    let v = ids(FACES + 3 * C[VT + VT_MOST * i + s]); let apart = at_(i) - closest(at_(i), at_(v.x), at_(v.y), at_(v.z)).at; let far = length(apart); var k = PARTS;
+    for (; k > 0; k--) {
+      let p = partly(i, k); let e = closest(p, partly(v.x, k), partly(v.y, k), partly(v.z, k));
+      if (!inner(e.share.x, e.share.y, e.share.z) || dot(p - e.at, apart) > 0.2 * far * far) { break; }
+    }
+    if (k < PARTS) { atomicMin(&A[SAFE], k); }
+  }
+}
+@compute @workgroup_size(64) fn sureEdges(@builtin(global_invocation_id) g: vec3u) {
+  let i = g.x; if (i >= E) { return; }
+  let a = S[EDGES + 2 * i]; let b = S[EDGES + 2 * i + 1];
+  for (var s = 0u; s < C[MANY_EE + i]; s++) {
+    let j = C[EE + EE_MOST * i + s]; let c = S[EDGES + 2 * j]; let d = S[EDGES + 2 * j + 1]; let apart = between(at_(a), at_(b), at_(c), at_(d)).apart; let far = length(apart); var k = PARTS;
+    for (; k > 0; k--) {
+      let e = between(partly(a, k), partly(b, k), partly(c, k), partly(d, k));
+      if (!inner(min(e.s, 1 - e.s), min(e.t, 1 - e.t), 1) || dot(e.apart, apart) > 0.2 * far * far) { break; }
+    }
+    if (k < PARTS) { atomicMin(&A[SAFE], k); }
+  }
+}
+@compute @workgroup_size(64) fn go(@builtin(global_invocation_id) g: vec3u) { let i = g.x; if (i < N) { X[POS + i] = vec4f(partly(i, atomicLoad(&A[SAFE])), 0); } }
 @compute @workgroup_size(64) fn guess(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; }
   // as much of its weight as made it faster in the last step: what hangs or lies stays there, what falls falls
@@ -280,33 +327,39 @@ fn cell(p: vec3f, size: f32) -> vec3i { return vec3i(floor(p / size)); }
 fn box(c: vec3i) -> u32 { return ((u32(c.x) * 73856093u) ^ (u32(c.y) * 19349663u) ^ (u32(c.z) * 83492791u)) % BOXES; }
 fn at_(i: u32) -> vec3f { return X[POS + i].xyz; }
 @compute @workgroup_size(256) fn clear(@builtin(global_invocation_id) g: vec3u) {
-  if (g.x < 2 * BOXES) { atomicStore(&A[HEAD + g.x], -1); }
+  if (g.x < 2 * BOXES + 2) { atomicStore(&A[HEAD + g.x], -1); }
   if (g.x < N) { atomicStore(&A[NEXT_TO + g.x], i32(SEEK * FAR)); }
 }
+// what is larger than usual, or drawn out, is in a list of its own: so the boxes can be small, and still nothing is missed
 @compute @workgroup_size(64) fn sort(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x;
   if (i < F) {
     let c = ids(FACES + 3 * i); let a = at_(c.x); let b = at_(c.y); let d = at_(c.z); let mid = (a + b + d) / 3;
-    K[BALL + i] = vec4f(mid, sqrt(max(dot(a - mid, a - mid), max(dot(b - mid, b - mid), dot(d - mid, d - mid)))));
-    C[LINK + i] = u32(atomicExchange(&A[HEAD + box(cell(mid, FACE_CELL))], i32(i)));
+    let size = sqrt(max(dot(a - mid, a - mid), max(dot(b - mid, b - mid), dot(d - mid, d - mid))));
+    let list = select(HEAD + box(cell(mid, FACE_CELL)), LONG, size + SEEK > FACE_CELL);
+    K[BALL + i] = linked(mid, size, atomicExchange(&A[list], i32(i)));
   }
   if (i < E) {
-    let a = at_(S[EDGES + 2 * i]); let b = at_(S[EDGES + 2 * i + 1]); let mid = (a + b) / 2;
-    K[BALL + F + i] = vec4f(mid, length(a - b) / 2);
-    C[LINK + F + i] = u32(atomicExchange(&A[HEAD + BOXES + box(cell(mid, EDGE_CELL))], i32(i)));
+    let a = at_(S[EDGES + 2 * i]); let b = at_(S[EDGES + 2 * i + 1]); let mid = (a + b) / 2; let size = distance(a, b);
+    let list = select(HEAD + BOXES + box(cell(mid, EDGE_CELL)), LONG + 1, size + SEEK > EDGE_CELL);
+    K[BALL + F + i] = linked(mid, size / 2, atomicExchange(&A[list], i32(i)));
   }
 }
+// The balls around triangles and edges are lists, one for each box. The next one of the list is kept in the same number as the size, before the point:
+// so the card has to fetch only once for each. The size is rounded up by what such a number can lose
+fn linked(mid: vec3f, size: f32, next: i32) -> vec4f { return vec4f(mid, f32(next + 1) + min(size + LOST, 0.9)); }
+fn nextOf(ball: vec4f) -> i32 { return i32(ball.w) - 1; }
 fn beyond(a: vec3f, b: vec3f, far: f32) -> bool { let d = a - b; return dot(d, d) >= far * far; }
 fn closer(i: u32, far: f32) { atomicMin(&A[NEXT_TO + i], i32(far * FAR)); }
 @compute @workgroup_size(16) fn findPoints(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; }
   let p = at_(i); let me = S[SAME + i]; let home = cell(p, FACE_CELL); var many = 0u; var nearest = SEEK;
   var held: array<f32, VT_MOST>;
-  for (var b = 0; b < 27; b++) {
-    let c = home + vec3i(b % 3, b / 3 % 3, b / 9) - 1; var k = atomicLoad(&A[HEAD + box(c)]); var steps = 0;
+  for (var b = 0; b < 28; b++) {
+    let c = home + vec3i(b % 3, b / 3 % 3, b / 9) - 1; var k = atomicLoad(&A[select(HEAD + box(c), LONG, b == 27)]); var steps = 0;
     while (k >= 0 && steps < 400) {
-      steps++; let q = u32(k); k = i32(C[LINK + q]); let ball = K[BALL + q];
-      if (beyond(ball.xyz, p, ball.w + SEEK) || any(cell(ball.xyz, FACE_CELL) != c)) { continue; }  // too far, or another place with the same number
+      steps++; let q = u32(k); let ball = K[BALL + q]; k = nextOf(ball);
+      if (beyond(ball.xyz, p, fract(ball.w) + SEEK) || (b < 27 && any(cell(ball.xyz, FACE_CELL) != c))) { continue; }  // too far, or another place with the same number
       let v = ids(FACES + 3 * q); let u = at_(v.x); let w = at_(v.y); let o = at_(v.z);
       if (S[SAME + v.x] == me || S[SAME + v.y] == me || S[SAME + v.z] == me) { continue; }
       if (any(max(min(u, min(w, o)) - p, p - max(u, max(w, o))) > vec3f(SEEK))) { continue; }
@@ -331,14 +384,17 @@ fn between(a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> Pair {
 }
 @compute @workgroup_size(16) fn findEdges(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= E) { return; }
-  let v = vec2u(S[EDGES + 2 * i], S[EDGES + 2 * i + 1]); let p = at_(v.x); let q = at_(v.y); let own = K[BALL + F + i]; let home = cell(own.xyz, EDGE_CELL);
+  let v = vec2u(S[EDGES + 2 * i], S[EDGES + 2 * i + 1]); let p = at_(v.x); let q = at_(v.y); let home = cell((p + q) / 2, EDGE_CELL);
   let lo = min(p, q) - SEEK; let hi = max(p, q) + SEEK; let a = S[SAME + v.x]; let b = S[SAME + v.y]; var many = 0u; var nearest = SEEK;
   var held: array<f32, EE_MOST>;
-  for (var n = 13; n < 27; n++) {  // its own box and half of those around it: the others look for this one
-    let c = home + vec3i(n % 3, n / 3 % 3, n / 9) - 1; var k = atomicLoad(&A[HEAD + BOXES + box(c)]); var steps = 0;
+  let way = q - p; let far_ = dot(way, way); let long = sqrt(far_) + SEEK > EDGE_CELL;
+  // its own box and half of those around it: the others look for this one. Then the long ones, which look only for each other
+  for (var n = select(13, 27, long); n < 28; n++) {
+    let c = home + vec3i(n % 3, n / 3 % 3, n / 9) - 1; var k = atomicLoad(&A[select(HEAD + BOXES + box(c), LONG + 1, n == 27)]); var steps = 0;
     while (k >= 0 && steps < 600) {
-      steps++; let j = u32(k); k = i32(C[LINK + F + j]); if (n == 13 && j <= i) { continue; }
-      let ball = K[BALL + F + j]; if (beyond(ball.xyz, own.xyz, ball.w + own.w + SEEK) || any(cell(ball.xyz, EDGE_CELL) != c)) { continue; }
+      steps++; let j = u32(k); let ball = K[BALL + F + j]; k = nextOf(ball); if ((n == 13 || long) && j <= i) { continue; }
+      let on = p + way * clamp(dot(ball.xyz - p, way) / max(far_, 1e-20), 0, 1);
+      if (beyond(ball.xyz, on, fract(ball.w) + SEEK) || (n < 27 && any(cell(ball.xyz, EDGE_CELL) != c))) { continue; }
       let w = vec2u(S[EDGES + 2 * j], S[EDGES + 2 * j + 1]); let r = at_(w.x); let o = at_(w.y);
       if (any(min(r, o) > hi) || any(max(r, o) < lo)) { continue; }
       let e = S[SAME + w.x]; let h = S[SAME + w.y]; if (a == e || a == h || b == e || b == h) { continue; }
@@ -533,7 +589,7 @@ fn loose(i: u32) -> f32 { return clamp(num(SOFT + i) / 0.4, 0.1, 1); }
   for (var k = 0u; k < FELT; k++) { out += K[FEEL_B + S[FEELS + FELT * u + k]].y * num(FELT_BROAD + FELT * u + k); }
   let q = me.x / P_FREE; out *= loose(i) / (1 + q * q);
   let tight = clamp((me.z - restLoad()) / P_HUG, 0, 1); let goal = b.x - P_SWELL * tanh(out / P_SWELL) + me.w * tight * loose(i);
-  let k = 1 - exp(-f.whole / P_LAG); let d = K[DENT + i];
+  let k = 1 - exp(-f.since / P_LAG); let d = K[DENT + i];
   K[DENT + i] = vec4f(d.x + (goal - d.x) * k, d.y + (tight - d.y) * k, d.z + (b.z - d.z) * k, 0);
 }
 
@@ -580,7 +636,7 @@ fn show(i: u32, p: vec3f) { D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p
   let near = C[NEAR_AT + own]; let above = num(ABOVE + i); var best = 1e9; var on = vec3f(0); var way = vec3f(0); var look = near;
   for (var hop = 0; hop < 3; hop++) {
     var d = bared(look) - p; var b = dot(d, d); let from_ = look;
-    for (var k = S[SKIN_ROW + from_]; k < S[SKIN_ROW + from_ + 1]; k++) { let c = ids(SKIN_FACES + 3 * S[SKIN_OF + k]); for (var q = 0u; q < 3; q++) { d = bared(c[q]) - p; if (dot(d, d) < b) { b = dot(d, d); look = c[q]; } } }
+    for (var k = S[SKIN_ROW + from_]; k < S[SKIN_ROW + from_ + 1]; k++) { let c = after(from_, ids(SKIN_FACES + 3 * S[SKIN_OF + k])); d = bared(c) - p; if (dot(d, d) < b) { b = dot(d, d); look = c; } }
     if (look == from_) { break; }
   }
   for (var k = S[SKIN_ROW + look]; k < S[SKIN_ROW + look + 1]; k++) {
