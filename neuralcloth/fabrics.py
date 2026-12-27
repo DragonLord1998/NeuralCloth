@@ -26,6 +26,11 @@ def fabric(name):
     return FABRICS[name]
 
 
+def look(name):
+    """how rough and fuzzy it is; of fabrics, and of buttons and buckles"""
+    return TRIMS.get(name) or fabric(name)
+
+
 def blend(names):
     """one material for the solver that lies between those of several garments; how each differs from it is worked into its own points"""
     q = [fabric(n) for n in names]

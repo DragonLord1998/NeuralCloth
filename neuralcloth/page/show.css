@@ -1,0 +1,141 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#eceae5, #1d1f21);
+  --card: light-dark(#fbfaf7ee, #292c2eee);
+  --ink: light-dark(#23282b, #e6e4de);
+  --quiet: light-dark(#5b6367, #a5aaab);
+  --line: light-dark(#cfccc4, #45494b);
+  --thread: light-dark(#a8432c, #e0785c);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+}
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+form {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  width: 260px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 16px 18px;
+  background: var(--card);
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+}
+h1 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 650;
+}
+fieldset {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0 0 4px;
+  color: var(--quiet);
+}
+#garments label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+#garments small {
+  margin-left: auto;
+  color: var(--quiet);
+}
+#garments i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+}
+[hidden] {
+  display: none !important;
+}
+input {
+  accent-color: var(--thread);
+}
+form > label {
+  display: block;
+  margin: 0 0 10px;
+  color: var(--quiet);
+}
+output {
+  float: right;
+  color: var(--ink);
+}
+select,
+input[type='range'],
+progress {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  accent-color: var(--thread);
+}
+select {
+  padding: 6px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+select option {
+  background: var(--paper);
+}
+button {
+  width: 100%;
+  padding: 9px;
+  font: inherit;
+  font-weight: 600;
+  color: light-dark(#fff, #1d1f21);
+  background: var(--thread);
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+#says {
+  margin: 10px 0 0;
+  color: var(--quiet);
+}
+#says.trouble {
+  color: var(--thread);
+}
+@media (max-width: 640px) {
+  form {
+    top: auto;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: 46vh;
+  }
+}

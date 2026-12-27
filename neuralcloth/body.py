@@ -13,7 +13,7 @@ from . import mesh
 TALL = 1.70  # recipes give centimetres on a body this tall; on others they grow or shrink with it
 ARMS_DOWN, LEGS_OUT = np.radians(42), np.radians(9)
 TRUNK = ("hips", "spine", "chest", "collar_l", "collar_r")
-BAND = 0.11  # metres around the skin in which distances are known exactly
+BAND = 0.072  # metres around the skin in which distances are known exactly: as far as clothes are cut away from it
 KNOWN = {}  # distance fields that have been computed, by body
 
 

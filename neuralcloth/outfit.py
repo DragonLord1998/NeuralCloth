@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from . import mesh
-from .areas import Problem
+from .areas import Places, Problem
 from .body import Body, Posed
 from .cut import FINE, MOST, cut
 from .fabrics import fabric
@@ -118,6 +118,7 @@ class Clothes:
             self.parts.append((r.get("fabric", "cotton"), r.get("colour") or fabric(r.get("fabric", "cotton"))["colour"], int(k[0]), int(k[-1]) + 1))
         self.faces = f
         if self.trims.ready():
+            self.trims.without(self.beneath(len(x)))
             self.faces = np.concatenate((f, self.trims.f + len(x)))
             self.parts += [(n, c, a + len(f), b + len(f)) for n, c, a, b in self.trims.parts]
         self.faces = self.faces.astype(np.int32)
@@ -140,10 +141,17 @@ class Clothes:
             x = np.concatenate((x, self.trims.places(x, mesh.normals(x, self.shown))))
         return x.astype(np.float32)
 
+    def beneath(self, n):
+        """points that lie well inside of a garment worn over them: a buckle there would stick out through it"""
+        S, under = self.sewn, np.zeros(len(self.sewn.x))
+        if len(self.pieces) > 1:
+            P = Places(self.body, S.x)
+            for j, p in enumerate(self.pieces):
+                under = np.maximum(under, (S.layer < j) * (p.area(P) > 0.03 * self.body.k))
+        return (under if n == len(under) else self.finer @ under) > 0.4
+
     def covering(self):
         """which points of the character lie well inside of a garment"""
-        from .areas import Places
-
         P = Places(self.body, self.body.v)
         P.q = self.body.common
         on = np.zeros(len(self.body.v), bool)

@@ -116,7 +116,7 @@ class Area:
         rest = self.shoulder(side)
         if n["collar"]:  # up the neck, all the way round
             up = self.body.level["neck"] + (n["collar"] + 1) * k
-            return np.where(P.arm > 0.3, FAR, up - y - 0.5 * (P.z - self.body.middle))  # lower under the chin
+            return np.where(P.arm > 0.6, FAR, up - y - 0.5 * (P.z - self.body.middle))  # lower under the chin
         front = steps((P.z - self.ridge_z) / (3 * k) + 0.5)
         down = np.maximum((n["back"] + (n["front"] - n["back"]) * front) * k, 0.4 * k)
         a, b = x / side, np.maximum(rest - y, 0) / down
@@ -126,7 +126,7 @@ class Area:
         far = a + b if shape == "v" else np.maximum(a, b) if shape == "square" else np.hypot(a, b)
         if shape == "straight":  # the bodice ends level; straps go over the shoulders
             far = 1 + (rest - down - y) / down
-        return np.where(P.arm > 0.3, FAR, (far - 1) * np.minimum(side, np.maximum(down, 2 * k)))
+        return np.where(P.arm > 0.6, FAR, (far - 1) * np.minimum(side, np.maximum(down, 2 * k)))
 
     def armhole(self, P):
         """without sleeves the fabric ends in a curve round the arm"""
@@ -181,6 +181,8 @@ class Area:
         for name in want:
             if name not in ("all", "neck", "chest", "waist", "hip", "hem", "thigh", "knee", "ankle", "sleeves", "cuffs"):
                 raise Problem(f"room at “{name}” is not known")
+            if not -1 <= float(want[name]) <= 5:
+                raise Problem(f"room at “{name}” is told in centimetres, from -1 to 5; wider clothes have a straight cut or a flare")
         L = dict(self.body.level, thigh=self.height("thigh 40%"), hem=self.bottom)
         at = sorted((L[n], float(v)) for n, v in want.items() if n in L)
         r = np.interp(P.y, *zip(*at)) if at else np.full(len(P.q), rest)
@@ -224,7 +226,7 @@ class Area:
             return [(lambda P: np.abs(P.x) - (self.sleeve - 1.6 * k), lambda P, s=s: (P.x * s > 0) & (P.arm > 0.4)) for s in (1, -1)]
         if name == "top":
             if self.upper:
-                return [(lambda P: self.neck(P) - 1.4 * k, lambda P: P.arm < 0.3)]
+                return [(lambda P: self.neck(P) - 1.4 * k, lambda P: P.arm < 0.6)]
             return [(lambda P: P.y - (self.top - 1.6 * k), lambda P: P.arm < 0.4)]
         if self.read(name)[0] in ("upper arm", "forearm", "elbow", "wrist"):
             x = self.along_arm(name)

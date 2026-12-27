@@ -1,0 +1,67 @@
+# Recipes
+
+A recipe is a small JSON file. It says where a garment begins and ends **on the body**, not how many centimetres it has. So the same file fits everybody: the places are looked up on the character that will wear it. `garments/` holds nine of them; copy one and change it.
+
+```json
+{
+  "garment": 1,
+  "name": "Skirt",
+  "fabric": "wool",
+  "colour": "#6b2f3a",
+  "covers": { "from": "waist", "to": "thigh 75%" },
+  "flare": 9,
+  "room": { "waist": 0.3, "hip": 0.8, "hem": 1.5 },
+  "sewn": [
+    { "kind": "belt", "at": "waist - 2 cm", "width": 3, "draw": 7 },
+    { "kind": "zip", "at": "back", "from": "waist - 5 cm", "to": "hip - 1 cm" }
+  ]
+}
+```
+
+Centimetres are meant for a body 1.70 m tall. On others they grow or shrink with the height.
+
+## Places
+
+| Words | Meaning |
+| --- | --- |
+| `neck`, `shoulder`, `armpit`, `chest`, `waist`, `hip`, `crotch`, `knee`, `ankle` | heights, measured on the body: the waist is where the trunk is thinnest, the hip where it is widest |
+| `thigh 40%`, `shin 90%` | so far down from the crotch to the knee, or from the knee to the ankle |
+| `upper arm 60%`, `forearm 90%`, `elbow`, `wrist` | along an arm |
+| `hip + 2 cm`, `waist - 3 cm` | higher or lower; along an arm: further out or in |
+
+## What it covers
+
+| Field | Meaning |
+| --- | --- |
+| `covers.from`, `covers.to` | the upper and the lower end; `"from": "neck"` makes a garment for the upper body |
+| `covers.legs` | instead of `to`: it has two legs, and they end here |
+| `covers.sleeves` | sleeves up to here; without it there are armholes |
+| `covers.hood` | `true`: a hood around the head |
+| `neckline` | `shape`: `round`, `v`, `square` or `straight`; `front`, `back`: how deep, `side`: how far from the middle it meets the shoulder, all in cm. `"collar": 3` instead: it goes 3 cm up the neck |
+| `straps` | for garments without sleeves: `width` of the shoulder part and how far the `armhole` goes below the armpit, in cm |
+| `cut` | `close` (usual) follows the body; `straight` falls straight down from the chest |
+| `flare` | degrees by which a skirt or dress gets wider downwards |
+| `room` | cm between body and fabric beyond the least that is needed, 0 to 5: one number, or by place: `chest`, `waist`, `hip`, `hem`, `thigh`, `knee`, `ankle`, `sleeves`, `cuffs`, and `all` for the rest |
+| `snug` | percent by which it is tighter than cut, 0 to 30, or looser, down to -15 |
+
+## Fabrics
+
+`cotton`, `linen`, `denim`, `canvas`, `flannel`, `jersey`, `rib`, `knit`, `fleece`, `wool`, `felt`, `silk`, `satin`, `velvet`, `leather`, `nylon`, `neoprene`. Their numbers are in [`neuralcloth/fabrics.json`](../neuralcloth/fabrics.json): weight, how hard they stretch and fold, how they rub, and how they look. Real threads hardly stretch at all. These do, because the solver could not follow real ones; the values are chosen so that each fabric falls and folds as it should.
+
+## Sewn on
+
+Every entry of `sewn` has a `kind` and a place `at`.
+
+| Kind | What it does |
+| --- | --- |
+| `zip` | can be opened, from the top down |
+| `buttons`, `hooks` | can be opened, one after the other; `every`: cm between two |
+| `slit` | stays open |
+| `elastic`, `drawstring` | draws the fabric in; `width` in cm, `draw`: by how many percent |
+| `belt` | the same, stiffer, with a buckle in front; also `metal` for its colour |
+| `strap` | a leather strap |
+| `seam`, `stitch` | makes the fabric stiffer along the line |
+
+`at` is one of `front`, `back`, `front + 6 cm` (to the character's left), `sides`, `over the shoulders`, `top`, `hem`, `cuffs`, or any place from the table above, for a line around the body or both limbs. Lines that run up and down may have `from` and `to`. `colour` and, for things that open, `open` (0 to 1) can be added.
+
+Every outer edge is hemmed without being told.

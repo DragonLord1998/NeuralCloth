@@ -125,6 +125,16 @@ class Trims:
             setattr(self, k, np.concatenate(getattr(self, k)))
         return True
 
+    def without(self, hidden):
+        """leaves out what sits on these points of the fabric"""
+        stay, parts, n = ~hidden[self.a[self.f]].all(1), [], 0
+        for name, colour, a, b in self.parts:
+            many = int(stay[a:b].sum())
+            if many:
+                parts.append((name, colour, n, n + many))
+            n += many
+        self.f, self.parts = self.f[stay], parts
+
     def places(self, x, normal):
         """where all corners are now"""
         mix = lambda q: q[self.a] * (1 - self.w[:, None]) + q[self.b] * self.w[:, None]

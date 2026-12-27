@@ -50,13 +50,16 @@ def solid(body, area, below=()):
     g = body.field()
     F = g.a.copy()
     near = np.abs(F) < BAND * 0.98
-    p = g.places()[near]
-    P = Places(body, p)
-    F[near] -= area.room(P)
     if not hasattr(body, "layer"):
         v, f = g.surface(0.0)
-        body.layer = (v, Places(body, v))
-    skin, S = body.layer
+        few = Grid(g.lo, 3 * g.h, np.zeros([n // 3 + 2 for n in F.shape]))
+        close = np.abs(g(few.places().reshape(-1, 3))) < BAND * 0.99
+        body.layer = v, Places(body, v), few, close, Places(body, few.places().reshape(-1, 3)[close])
+    skin, S, few, close, P = body.layer
+    room = area.room(P)  # it changes slowly from place to place: every third one is enough
+    few.a[:] = room.mean()
+    few.a.reshape(-1)[close] = room
+    F[near] -= few(g.places()[near])
     k, c = area.k, area.recipe
     flare = np.tan(np.radians(float(c.get("flare", 0))))
     L = body.level
@@ -73,12 +76,12 @@ def solid(body, area, below=()):
     # no sharp folds where the parts meet, but nowhere closer to the skin than the fabric has to be
     F = np.minimum(gaussian_filter(F, 0.012 * k / g.h), g.a)
     for piece in below:  # over the other garment, wherever that one is
-        inside = np.full(F.shape, -1.0)
-        inside[near] = piece.area(P)
+        inside, about = np.full(F.shape, -1.0), near & (np.abs(piece.solid.a) < 0.05)
+        inside[about] = piece.area(Places(body, g.places()[about]))
         if piece.area.one_tube:
             low = g.places()[..., 1] < L["crotch"] + 0.05
             inside[low] = g.places()[..., 1][low] - piece.area.bottom
-        F = np.minimum(F, np.maximum(piece.solid.a + 0.0 - LAYER, -(inside + 0.03)))
+        F = np.minimum(F, np.maximum(piece.solid.a - LAYER, -(inside + 0.03)))
     return Grid(g.lo, g.h, F)
 
 
@@ -97,7 +100,11 @@ def cut(body, recipe, size=FINE, below=()):
     """recipe: what to make, see docs/recipes.md. size: how long the edges of its triangles are, metres. below: pieces worn under it"""
     area = Area(body, recipe)
     F = solid(body, area, below)
-    v, f = F.surface(GAP)
+    rough = F
+    if 0.5 * size > 1.2 * F.h:  # no finer than needed for this fabric; its points are put on the exact surface afterwards
+        rough = Grid(F.lo, 0.5 * size, np.zeros([int(n * F.h / (0.5 * size)) for n in F.a.shape]))
+        rough.a = F(rough.places().reshape(-1, 3)).reshape(rough.a.shape)
+    v, f = rough.surface(GAP)
     if not len(f):
         raise Problem("nothing is left of this garment")
     P = places(body, area, v)

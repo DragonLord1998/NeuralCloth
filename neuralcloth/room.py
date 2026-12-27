@@ -1,4 +1,4 @@
-"""Room for fabric between an arm and the trunk, between the legs, and between the body and the floor.
+"""Room for fabric between an arm and the trunk, between the legs, between a raised thigh and the belly, and between the body and the floor.
 
 A hand that rests on a thigh, or an arm that hangs beside the ribs, would hold the fabric in between like a vice and tear at it. For the
 fabric, and only for the fabric, a limb gets thinner where it comes close to the rest: its points move towards the bone."""
@@ -9,7 +9,7 @@ from scipy.spatial import cKDTree
 
 ARMS = ("upper_arm", "forearm", "hand", "thumb", "index", "middle", "ring", "little")
 CLOSE, TOUCH = 0.042, 0.014  # metres between an arm and the rest: here it begins, here it is at its most
-LEGS = (0.026, 0.006)  # the same between the two legs
+LEGS = (0.026, 0.006)  # the same between a leg and the rest
 MOST = 0.85  # so much of the way to the bone
 QUICK, SLOW = 9.0, 3.0  # how fast a limb gives way and comes back, parts of it in a second
 FLOOR = 0.010  # metres: for the fabric nothing of the body is lower than this
@@ -22,12 +22,11 @@ class Room:
         main = body.bones[np.arange(len(x)), body.weights.argmax(1)]
         role = np.array([body.role[j] for j in main])
         is_ = lambda names, s: np.array([r.startswith(names) and r.endswith(s) for r in role])
-        arm, left, right = (
-            (is_(ARMS, "_l") | is_(ARMS, "_r")),
-            is_(("thigh", "shin", "foot", "toes"), "_l"),
-            is_(("thigh", "shin", "foot", "toes"), "_r"),
-        )
-        self.sets = [(np.flatnonzero(a), np.flatnonzero(b), k) for a, b, k in ((arm, ~arm, (CLOSE, TOUCH)), (left, right, LEGS), (right, left, LEGS))]
+        leg = ("thigh", "shin", "foot", "toes")
+        arm, left, right = is_(ARMS, "_l") | is_(ARMS, "_r"), is_(leg, "_l"), is_(leg, "_r")
+        # a raised thigh meets the belly, and fabric hangs between them
+        pairs = ((arm, ~arm, (CLOSE, TOUCH)), (left, ~left & ~arm, LEGS), (right, ~right & ~arm, LEGS))
+        self.sets = [(np.flatnonzero(a), np.flatnonzero(b), k) for a, b, k in pairs]
         child = {}
         for j, p in enumerate(c.parent):
             child.setdefault(int(p), j)
@@ -39,7 +38,7 @@ class Room:
         self.core, self.main = t(core), t(main, torch.long)
         self.much, self.free = np.zeros(len(x)), np.ones(len(x))
         for limb, rest, (close, _) in self.sets:  # the arm pit and the place where the thighs meet belong to both sides
-            self.free[limb] = np.clip((cKDTree(body.v[rest]).query(body.v[limb])[0] - 0.010) / close, 0, 1)
+            self.free[limb] = np.minimum(self.free[limb], np.clip((cKDTree(body.v[rest]).query(body.v[limb])[0] - 0.010) / close, 0, 1))
 
     def __call__(self, x, M, dt):
         """x: the skin; M: the matrices of the bones"""

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NeuralCloth</title>
+    <link rel="stylesheet" href="show.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas id="view" aria-label="The dressed character. Drag to turn, scroll to come closer"></canvas>
+    <form id="make">
+      <h1>NeuralCloth</h1>
+      <fieldset>
+        <legend>Clothes, from the inside out</legend>
+        <div id="garments"></div>
+      </fieldset>
+      <label
+        >Movement
+        <select id="motion"></select
+      ></label>
+      <label>Tighter <output id="tighterSays">as cut</output><input id="tighter" type="range" min="-10" max="20" value="0" /></label>
+      <label>Zips and buttons <output id="openSays">as sewn</output><input id="open" type="range" min="0" max="100" value="0" /></label>
+      <button>Dress</button>
+      <p id="says" role="status">Choose clothes, then press Dress.</p>
+      <progress id="part" max="1" value="0" hidden></progress>
+    </form>
+    <script type="module" src="show.js"></script>
+  </body>
+</html>

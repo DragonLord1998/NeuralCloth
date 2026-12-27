@@ -31,6 +31,8 @@ GROUND = 0.003  # metres: fabric lies at least this high above the floor
 JUMP = 0.5  # metres: when the hips go further than this in one step, the character was put somewhere else
 STRIDE = 0.02  # metres: on the processor the skin under the clothes goes no further than this in one step, if FINEST allows it
 FINEST = 240  # steps a second
+LONGER, SETTLED = 3, 0.05  # up to so many times the usual iterations, while each one still lowers the energy by this part
+CLING = 25.0  # how fast tight fabric takes on the speed of the skin, parts of it in a second
 AIR = 1.2  # kilograms a cubic metre, for wind
 
 
@@ -200,7 +202,8 @@ class Cloth:
                 self.spread(h * dt / n)
                 self.fins(h * dt / n)
                 self.blow(h * dt / n)
-                self.solver.step_many(self.state, C[k : k + h])
+                self.cling(speed, h * dt / n)
+                self.solve(C[k : k + h])
                 self.brake()
                 self.above()
             self.free(target, speed)
@@ -213,6 +216,25 @@ class Cloth:
             self.press.step(self.x, skin, m, self.since)
             self.since = 0.0
         self.bared = skin - m * self.press.sink[:, None] if self.press else skin
+
+    def solve(self, controls):
+        """on the card a fixed number of iterations, which is what makes it fast; on the processor as many as it takes"""
+        S, state = self.solver, self.state
+        if self.card:
+            return S.step_many(state, controls)
+        for c in controls:
+            S.prepare(state, c)
+            last = np.inf
+            for i in range(LONGER * self.iterations):
+                late = i >= self.iterations - 2
+                r = S.iterate(state, c, compute_energy=late)
+                S.accept(state, r)
+                if late:
+                    now = float(r.energy)
+                    if i >= self.iterations - 1 and last - now < SETTLED * abs(now):
+                        break
+                    last = now
+            S.finish(state)
 
     # ---- zips and buttons ----
     def order(self):
@@ -302,6 +324,16 @@ class Cloth:
         d = torch.nn.functional.normalize(a - b, dim=-1) * on * (FIN * dt)
         for (r, c, _), k in zip(self.sides, (1, -1)):
             v.index_add_(0, c, d[r] * k)
+
+    def cling(self, speed, dt):
+        """Belts, elastic and snug fabric hold on to the skin. Friction alone is not enough for that here: the simulated fabrics are softer
+        than real ones, and press and rub less"""
+        if not self.press or self.press.near is None:
+            return
+        tight = self.press.hug[self.press.near] * self.press.lies
+        if tight.any():
+            v = self.state.velocity
+            v += (speed[self.press.near] - v) * (tight * (1 - np.exp(-CLING * dt)))[:, None]
 
     def blow(self, dt):
         """wind pushes on every triangle that stands in its way"""

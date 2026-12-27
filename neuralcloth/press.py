@@ -135,6 +135,7 @@ class Press:
         r = x - p[i]
         h = (r * m[i]).sum(1)
         on = (h < NEAR) & (h > -0.02 - self.sink[i]) & ((r * r).sum(1) < 0.03**2)
+        self.lies = on
         load = (-(self.pull(x) * m[i]).sum(1)).clamp_min(0) * on
         above = h + self.off()[i]  # how high over its surface the solver holds the fabric
         up = (above - self.over).clamp_min(0) * (on & (above < self.radius))

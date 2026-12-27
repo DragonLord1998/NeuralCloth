@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neuralcloth"
+version = "0.1.0"
+description = "Clothes that are cut, sewn and worn by any character: fabric, zips, buttons, belts, straps and elastic"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "torch>=2.5",
+    "warp-lang>=1.10",
+    "nedo @ git+https://github.com/zhojyu/nedo@c9134bfb432291fb196ecbac6e19c8f402718c62",
+    "neural-character-engine @ git+https://github.com/DragonLord1998/NeuralCharacterEngine",
+]
+
+[project.scripts]
+neuralcloth = "neuralcloth.__main__:run"
+
+[tool.setuptools]
+packages = ["neuralcloth"]
+
+[tool.setuptools.package-data]
+neuralcloth = ["fabrics.json", "page/*"]
+
+[tool.ruff]
+line-length = 150

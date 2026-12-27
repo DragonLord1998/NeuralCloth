@@ -1,0 +1,293 @@
+"""Everything that can be measured about a garment: how it is cut, how it hangs, how it presses, and that it stays whole and stays on.
+
+python tests/test_clothes.py          all of it, on the processor
+python tests/test_clothes.py belt     only tests with this in their name"""
+
+import json
+import sys
+import tempfile
+import time
+from pathlib import Path
+import numpy as np
+
+HERE = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(HERE), str(HERE / "tests"), str(HERE.parent / "NeuralCharacterEngine")]
+
+import nce  # noqa: E402
+from bodies import PEOPLE, person  # noqa: E402
+from neuralcloth import Clothes, Problem, mesh  # noqa: E402
+from neuralcloth.body import Body  # noqa: E402
+from neuralcloth.cut import cut  # noqa: E402
+from neuralcloth.film import Film  # noqa: E402
+from neuralcloth.sew import sew  # noqa: E402
+from neuralcloth.touch import crossings_of  # noqa: E402
+
+COARSE = 0.032
+OPENINGS = dict(tshirt=4, tank_top=4, shirt=4, trousers=3, shorts=3, skirt=2, dress=4, hoodie=4, overalls=5)
+SAID = []
+
+
+def say(text):
+    SAID.append(text)
+
+
+def recipe(name):
+    return json.loads((HERE / "garments" / f"{name}.json").read_text())
+
+
+def motion(name):
+    return nce.Motion.load(HERE / "examples" / f"{name}.motion.json")
+
+
+def whole(p):
+    """one piece, no edge with more than two triangles, no triangle twice, all looking outwards"""
+    f = p.f
+    many = np.unique(np.sort(mesh.half_edges(f), 1), axis=0, return_counts=True)[1]
+    way = np.unique(mesh.half_edges(f), axis=0)
+    return mesh.pieces(len(p.v), f).max() == 0 and many.max() == 2 and len(way) == 3 * len(f)
+
+
+def play(k, m, first, last, fps=30, each=None):
+    """plays a part of a movement; the worst of every number that check() gives"""
+    c, worst = k.character, {}
+    turns, hips = m.on(c, first)
+    k.put_on(turns, c.places(turns, hips))
+    for i in range(1, round((last - first) * fps) + 1):
+        turns, hips = m.on(c, first + i / fps)
+        places = c.places(turns, hips)
+        k.step(turns, places, 1 / fps)
+        for name, v in k.check().items():
+            worst[name] = max(worst.get(name, 0), v)
+        if each:
+            each(turns, places)
+    return worst, turns, places
+
+
+def slipped(k, turns, places, points):
+    """how far these points of the fabric lie from where they would be, had they stuck to the body"""
+    at = k.cloth.lies(k.posed.matrices(turns, places)).cpu().numpy()
+    return np.linalg.norm(k.fabric - at, axis=1)[points]
+
+
+def test_every_recipe():
+    body = Body(person())
+    assert set(OPENINGS) == {p.stem for p in (HERE / "garments").glob("*.json")}, "every garment is tested"
+    for name, many in OPENINGS.items():
+        p = cut(body, recipe(name), COARSE)
+        s = sew(p)
+        assert whole(p), f"{name} is whole"
+        assert len(mesh.loops(p.f)) == many, f"{name} has {many} openings"
+        assert crossings_of(s.x, s.f, s.same) == 0, f"{name} does not run through itself"
+        off = body.field()(p.v)
+        assert off.min() > 0.006, f"{name} begins outside of the skin"
+        long = np.linalg.norm(p.v[(e := mesh.edges(p.f))[:, 0]] - p.v[e[:, 1]], axis=1)
+        assert 0.8 * COARSE < np.median(long) < 1.2 * COARSE and long.max() < 2 * COARSE
+        say(f"{name}: {len(p.v)} points, {many} openings, {1e3 * off.min():.0f} mm off the skin")
+
+
+def test_every_neckline_and_kind():
+    body, top, legs = Body(person()), recipe("tank_top"), recipe("trousers")
+    many = 0
+    for shape in ("v", "square", "straight"):
+        p = cut(body, {**top, "neckline": {**top["neckline"], "shape": shape}}, COARSE)
+        assert whole(p) and len(mesh.loops(p.f)) == 4, shape
+    # what is sewn on, on what, how many lines that makes, whether they go all the way round, how many openings are left
+    for base, item, lines, ring, openings in (
+        (top, dict(kind="hooks", at="back"), 1, False, 3),
+        (top, dict(kind="buttons", at="front + 6 cm", **{"from": "chest"}), 1, False, 4),
+        (top, dict(kind="slit", at="sides", **{"from": "waist"}), 2, False, 4),
+        (top, dict(kind="drawstring", at="hem"), 1, True, 4),
+        (top, dict(kind="stitch", at="top"), 1, True, 4),
+        (top, dict(kind="strap", at="waist"), 1, True, 4),
+        (legs, dict(kind="elastic", at="hem", draw=25), 2, True, 3),
+        (legs, dict(kind="seam", at="knee"), 2, True, 3),
+        (legs, dict(kind="zip", at="front", **{"from": "top", "to": "hip"}), 1, False, 3),
+    ):
+        s = sew(cut(body, {**base, "sewn": [item]}, COARSE))
+        assert [q["whole"] for q in s.lines] == [ring] * lines and len(mesh.loops(s.f)) == openings, item
+        assert crossings_of(s.x, s.f, s.same) == 0, item
+        many += 1
+    say(f"3 more necklines and {many} things to sew on, all cut and sewn without a crossing")
+
+
+def test_one_recipe_three_people():
+    for who, how in PEOPLE.items():
+        c = person(**how)
+        b = Body(c)
+        L = b.level
+        shirt, shorts = (cut(b, recipe(n), COARSE) for n in ("tshirt", "shorts"))
+        assert whole(shirt) and whole(shorts) and len(mesh.loops(shirt.f)) == 4 and len(mesh.loops(shorts.f)) == 3, who
+        # the shirt ends 2 cm below the hip on somebody 1.70 m tall, its sleeves at 60 % of the upper arm; the shorts at 45 % of the thigh
+        P, k = shirt.places, c.height / 1.70
+        trunk, arm = P.arm < 0.3, P.arm > 0.5
+        assert abs(P.y[trunk].min() - (L["hip"] + 0.02 * k)) < 0.012, who
+        ends = b.shoulder[0] + 0.6 * (b.elbow[0] - b.shoulder[0])
+        assert abs(np.abs(P.x[arm]).max() - ends) < 0.015, who
+        down = L["crotch"] + 0.45 * (L["knee"] - L["crotch"])
+        assert abs(shorts.places.y.min() - down) < 0.02, who
+        assert abs(shorts.places.y.max() - (L["waist"] - 0.02 * k)) < 0.012, who
+        assert min(b.field()(shirt.v).min(), b.field()(shorts.v).min()) > 0.006, who
+        say(f"{who}: {c.height:.2f} m, waist {100 * b.around['waist']:.0f} cm; shirt and shorts end where the recipe says")
+
+
+def test_hangs_on_three_people():
+    for who, how in PEOPLE.items():
+        k = Clothes(person(**how), HERE / "garments/tshirt.json", detail="coarse", hz=60)
+        k.settle(0.7)
+        q = k.check()
+        assert q["crossings"] == 0 and q["in_skin"] == 0 and q["longest"] < 1.3 and q["saved"] == 0, (who, q)
+        x = k.points
+        assert np.isfinite(x).all() and len(x) == len(k.cut) and k.faces.max() < len(x)
+        say(f"{who}: 0 crossings, longest thread {q['longest']}, pressed in {1e3 * k.cloth.press.sink.max():.1f} mm by a loose shirt")
+
+
+def test_belt_and_elastic_press():
+    for name, low, high in (("shorts", 0.002, 0.015), ("trousers", 0.002, 0.015)):
+        k = Clothes(person(), HERE / f"garments/{name}.json", detail="coarse", hz=60)
+        line = next(q for q in k.sewn.lines if q["kind"] in ("elastic", "belt"))
+        path = np.asarray(line["path"])
+        x = k.sewn.x[path]
+        cut_long = np.linalg.norm(np.diff(x, axis=0), axis=1).sum()
+        k.settle(0.8)
+        e = k.cloth.edges.cpu().numpy()
+        rest = {tuple(sorted(q)): r for q, r in zip(e.tolist(), k.cloth.model.rest_edge_length.cpu().numpy())}
+        short = sum(rest[tuple(sorted(q))] for q in zip(path[:-1].tolist(), path[1:].tolist()))
+        # how long a tape would be around the skin right under it
+        b = k.body
+        near = x - b.field().slope(x) * b.field()(x)[:, None]
+        around = np.linalg.norm(np.diff(near, axis=0), axis=1).sum()
+        assert short < 0.97 * around, f"{name}: the {line['kind']} is shorter than the body there"
+        sink = k.cloth.press.sink.cpu().numpy()
+        under = np.unique(b.tree.query(near)[1])
+        away = np.abs(b.v[:, 1] - near[:, 1].mean()) > 0.12
+        assert low < sink[under].max() < high and sink[under].mean() > 3 * abs(sink[away].mean()), f"{name} presses only where it is tight"
+        q = k.check()
+        assert q["crossings"] == 0 and q["in_skin"] == 0 and q["longest"] < 1.5, q
+        say(
+            f"{name}: {line['kind']} cut {100 * cut_long:.0f} cm, drawn to {100 * short:.0f} cm around {100 * around:.0f} cm of skin; "
+            f"presses in {1e3 * sink[under].mean():.1f} mm, at most {1e3 * sink[under].max():.1f} mm"
+        )
+
+
+def test_two_layers():
+    k = Clothes(person(), [HERE / "garments/trousers.json", HERE / "garments/tshirt.json"], detail="coarse", hz=60)
+    assert k.crossed_at_start == 0
+    assert [p[0] for p in k.parts][:2] == ["denim", "jersey"] and {"leather", "metal"} <= {p[0] for p in k.parts}
+    ends = [p[2] for p in k.parts] + [len(k.faces)]
+    assert ends == sorted(ends) and all(a[3] == b[2] for a, b in zip(k.parts, k.parts[1:])), "the parts follow one another"
+    k.settle(0.5)
+    q = k.check()
+    assert q["crossings"] == 0 and q["in_skin"] == 0 and q["saved"] == 0, q
+    say(f"trousers under a T-shirt: {len(k.sewn.x)} points, 0 crossings at the start and after half a second")
+
+
+def test_slow_movement():
+    k = Clothes(person(), HERE / "garments/tshirt.json", detail="coarse", hz=60)
+    worst, turns, places = play(k, motion("sway"), 2.8, 4.6)  # the arms go up
+    assert worst["crossings"] == 0 and worst["saved"] == 0 and worst["longest"] < 2, worst
+    far = slipped(k, turns, places, slice(None))
+    assert np.median(far) < 0.06
+    say(f"arms go up: {worst}, the shirt lies {1e3 * np.median(far):.0f} mm from where it began")
+
+
+def test_fast_movement():
+    k = Clothes(person(), HERE / "garments/shorts.json", detail="coarse", hz=60)
+    band = next(q for q in k.sewn.lines if q["kind"] == "elastic")["path"]
+    worst, turns, places = play(k, motion("wild"), 1.3, 3.4)  # a kick, a jump, and a fall on the back
+    assert worst["crossings"] <= 3 and worst["saved"] == 0 and worst["longest"] < 3.5, worst
+    assert k.check()["crossings"] == 0
+    far = slipped(k, turns, places, band)
+    assert np.median(far) < 0.05, "they stay on"
+    assert k.fabric[:, 1].min() >= 0.0029, "nothing falls through the floor"
+    say(f"kick, jump and fall: {worst}, the waistband lies {1e3 * np.median(far):.0f} mm from where it was put on")
+
+
+def test_zip_opens_and_closes():
+    k = Clothes(person(), HERE / "garments/skirt.json", detail="coarse", hz=60)
+    assert [z["kind"] for z in k.zips] == ["zip"]
+    pair = k.sewn.pair
+    gap = lambda: np.linalg.norm(k.fabric[pair[:, 0]] - k.fabric[pair[:, 1]], axis=1).max()
+    k.settle(0.3)
+    shut = gap()
+    k.open(0, 1)
+    k.settle(1.0)
+    wide = gap()
+    k.open(0, 0)
+    k.settle(2.0)
+    again, q = gap(), k.check()
+    assert shut < 0.002 and wide > 0.008 and again < 0.003, (shut, wide, again)
+    assert q["crossings"] == 0, q
+    say(f"zip: its sides are {1e3 * shut:.1f} mm apart, {1e3 * wide:.0f} mm when open, {1e3 * again:.1f} mm when closed again")
+
+
+def test_tighter():
+    k = Clothes(person(), HERE / "garments/tank_top.json", detail="coarse", hz=60)
+    k.settle(0.5)
+    wide = lambda: np.linalg.norm((x := k.fabric[near])[:, [0, 2]] - x[:, [0, 2]].mean(0), axis=1).mean()
+    near = np.flatnonzero(np.abs(k.sewn.x[:, 1] - k.body.level["waist"]) < 0.03)
+    before, a = wide(), k.cloth.press.sink.max().item()
+    k.tighten(15)
+    k.settle(1.0)
+    after, b = wide(), k.cloth.press.sink.max().item()
+    q = k.check()
+    assert after < before - 0.001 and b > a and q["crossings"] == 0, (before, after, a, b, q)
+    say(f"15 % tighter: {1e3 * (before - after):.1f} mm closer at the waist, presses in {1e3 * b:.1f} instead of {1e3 * a:.1f} mm")
+
+
+def test_files():
+    c = person()
+    k = Clothes(c, HERE / "garments/shorts.json", detail="coarse", hz=60)
+    film = Film(k).play(motion("sway"), 0.4)
+    with tempfile.TemporaryDirectory() as d:
+        film.save(Path(d) / "a.npz")
+        film.save(Path(d) / "a.glb", every=2)
+        q = np.load(Path(d) / "a.npz")
+        assert q["points"].shape == (13, len(k.cut), 3) and q["skin"].shape[0] == 13 and q["part_faces"][-1, 1] == len(q["faces"])
+        g = nce.gltf.Glb(Path(d) / "a.glb")
+        cloth = g.json["meshes"][1]["primitives"][0]
+        last = g.array(cloth["attributes"]["POSITION"]) + g.array(cloth["targets"][-1]["POSITION"])
+        assert np.abs(last - film.points[12]).max() < 1e-5
+        n = nce.load(Path(d) / "a.glb")  # the character in it can be loaded again
+        assert set(c.roles) == set(n.roles) and abs(n.height - c.height) < 1e-3
+    say("films are written as .npz and .glb and read back")
+
+
+def test_mistakes_are_explained():
+    body = Body(person())
+    for change, word in (
+        (dict(fabric="cardboard"), "cardboard"),
+        (dict(covers={"from": "neck", "to": "knees"}), "knees"),
+        (dict(covers={"from": "hip", "to": "waist"}), "above"),
+        (dict(room={"elbow": 2}), "elbow"),
+        (dict(sewn=[{"kind": "glue", "at": "front"}]), "glue"),
+    ):
+        r = {**recipe("tshirt"), **change}
+        try:
+            if "fabric" in change:
+                Clothes(body.c, r)
+            else:
+                sew(cut(body, r, COARSE))
+        except Problem as e:
+            assert word in str(e), f"{e} names {word}"
+        else:
+            raise AssertionError(f"{change} should not work")
+    say("mistakes in a recipe are named")
+
+
+if __name__ == "__main__":
+    bad, all_of_it = 0, time.time()
+    for name, run in list(globals().items()):
+        if name.startswith("test_") and all(w in name for w in sys.argv[1:]):
+            SAID.clear()
+            t = time.time()
+            try:
+                run()
+                print(f"ok    {name[5:].replace('_', ' ')} ({time.time() - t:.0f} s)")
+            except AssertionError as e:
+                bad += 1
+                print(f"WRONG {name[5:].replace('_', ' ')}: line {sys.exc_info()[2].tb_next.tb_lineno}: {str(e)[:300]}")
+            for text in SAID:
+                print("        " + text)
+            sys.stdout.flush()
+    print(f"{time.time() - all_of_it:.0f} s, {bad} wrong")
+    sys.exit(bad > 0)
