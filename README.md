@@ -62,7 +62,7 @@ The first `step` also puts the clothes on, which takes longer.
 
 On a laptop with two cores (Intel i3-8130U), without a graphics card, coarse detail, 60 steps a second. One picture is 1/30 s of movement, so real time would be 33 ms.
 
-The fast example movement, `examples/wild.motion.json`: a turn, a kick, a jump and a fall within 4 s, on a character 1.66 m tall.
+The fast example movement, `examples/wild.motion.json`: a turn, a kick, a jump and a fall within 4 s, on Sam, 1.66 m tall.
 
 | Garment | One picture | Fabric through fabric, worst picture | Longest thread, times as cut |
 | --- | --- | --- | --- |
@@ -104,7 +104,12 @@ Seven repos that fit together. Each one is meant to work alone, and all of them 
 
 ## Characters
 
-No character is kept in this repo. The examples come from [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine), where it says who made them and what may be done with them. The recipes in `garments/` were written for this repo.
+No character is kept in this repo. The examples and tests use two adults from [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine):
+
+- **Alex** is by [DragonLord1998](https://github.com/DragonLord1998), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it for anything, but name the author. The head is a changed version of the head of [GNM](https://github.com/google/GNM) by Google (Apache License 2.0). Alex wears a suit that is part of the character; the garments go over it.
+- **Sam** is an average adult, free for any use (CC0), made from the body data of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is CC0 too.
+
+A .glb written with `wear` contains the character, so the terms of the character go with it. The recipes in `garments/` were written for this repo.
 
 ## Built on
 
