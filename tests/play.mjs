@@ -1,4 +1,5 @@
 // Moves prepared clothes through a movement and hands the places of the fabric back; used by browser.html and card.mjs
+import { LOOK } from '../examples/look.js';
 import { createClothes, readPrepared } from '../js/clothes.js';
 
 const joined = (list) => {
@@ -44,6 +45,9 @@ export async function play(gpu, get, put) {
     places.push(await clothes.fabric());
   }
   slow.sort((a, b) => a - b);
+  // the page that everybody opens first must be able to draw as well
+  const look = device.createShaderModule({ code: LOOK });
+  for (const m of (await look.getCompilationInfo()).messages) if (m.type === 'error') troubles.push(`examples/look.js: ${m.message}`);
   Object.assign(said, { picture: slow[slow.length >> 1], slowest: slow[slow.length - 1], ...clothes.state, troubles });
   await put('fabric.bin', joined(places));
   await put('shown.bin', await clothes.shown());
