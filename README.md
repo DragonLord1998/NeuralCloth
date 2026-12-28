@@ -24,7 +24,7 @@ Several garments are named from the inside to the outside: `wear garments/trouse
 
 ### In a page, without a server
 
-For Alex and Sam four outfits lie here ready-sewn: T-shirt and trousers, a dress, shirt and skirt, hoodie and shorts. A page loads them while it runs:
+For Alex and Sam outfits lie here ready-sewn: T-shirt and trousers, a dress, shirt and skirt, and for Sam also hoodie and shorts. A page loads them while it runs:
 
 ```js
 import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';
@@ -88,13 +88,13 @@ Everything here is also at `https://dragonlord1998.github.io/NeuralCloth/`, as i
 - In Python with only 60 steps a second (`--steps 60`), the hoodie on Alex comes apart when they fall on their back. With the usual 120 it stays whole, and in the page as well.
 - In fast movements single threads are drawn out to two or three times their length for a moment.
 - When both arms are thrown up, a spot of the skin comes through a sleeve on Alex for up to a tenth of a second, and the edge of a short sleeve looks torn for a moment. On Sam none was found.
-- A hood is worn up, and it does not know about hair: long hair comes through it. On Sam it slides back until the top of the head is bare.
+- A hood is worn up, and it does not know about hair: long hair comes through it. So the hoodie is not among the outfits of Alex. On Sam the hood slides back until the top of the head is bare.
 - In a wild fall on a page, up to a sixth of the threads are drawn out for a while, and some fabric can run through fabric. In 11 of 15 falls tried with `light`, from a hard push, half of them onto furniture, a garment slipped so far that the wardrobe put it on anew; in all 15 every garment sat where it belongs in the end. One sees that as a jump of the fabric from one picture to the next. While somebody gets up from the floor or out of a deep squat, trousers can stay tangled for a second or two until there is room to put them right.
 - In fast movements in Python up to 21 points of the fabric at once lay under the skin, the deepest 28 mm. What is drawn is lifted out of it, `clothes.check()` tells it. Under a belt single points dip in by a millimetre or two.
 - The page has been tried on one graphics card only, an Intel UHD 620, with Chromium. Cutting inside the page with Pyodide has not been tried.
 - On Alex, dungarees over a T-shirt, dungarees between shirt and hoodie, and a T-shirt and shirt together in trousers cross at 3 to 12 places as sewn. The other 15 of 18 combinations tried on Sam and Alex do not.
 - On a page clothes also lie on the boxes of a room; in Python they touch the body, other clothes and the floor only. Hair they touch nowhere.
-- Where a character sits on its own dress or skirt, a few threads are held from both sides and drawn out: to two or three times their length, with the `light` setting to three to five times. Single points dip up to 27 mm into the seat with `light`, up to 12 mm with `full`; the character itself sits 2 to 3 cm deep in it.
+- Where a character sits on its own dress or skirt, a few threads are held from both sides and drawn out: to two or three times their length, with the `light` setting to three to five times. Single points of a dress dip into the seat: with `full` by up to 12 mm, with `light` by 20 to 27 mm in 3 of 14 runs, else less. The character itself sits 2 to 3 cm deep in it.
 - On Alex, the hems of the hoodie and of the shorts are drawn out to almost twice their length for about a tenth of a second when a hand turns round right beside them.
 - The dents in the skin are in `clothes.skin` and on the page, but not in the exported .glb.
 
@@ -106,18 +106,19 @@ On a laptop with two cores and the graphics in its processor (Intel i3-8130U, UH
 
 | Outfit | Points | `full`: standing | walking | sitting down | `light`: standing | walking | sitting down |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Alex, T-shirt and trousers | 1701 | 16 ms | 22 ms | 18 ms | **6 ms** | **10 ms** | **7 ms** |
-| Alex, Dress | 1061 | 15 ms | 18 ms | 18 ms | **6 ms** | **6 ms** | **8 ms** |
-| Alex, Shirt and skirt | 1713 | 18 ms | 17 ms | 20 ms | **7 ms** | **7 ms** | **8 ms** |
-| Alex, Hoodie and shorts | 1691 | 18 ms | 19 ms | 18 ms | **7 ms** | **8 ms** | **7 ms** |
-| Sam, T-shirt and trousers | 1796 | 16 ms | 20 ms | 16 ms | **6 ms** | **10 ms** | **7 ms** |
-| Sam, Dress | 1055 | 15 ms | 17 ms | 18 ms | **5 ms** | **5 ms** | **6 ms** |
-| Sam, Shirt and skirt | 1778 | 16 ms | 17 ms | 18 ms | **6 ms** | **7 ms** | **7 ms** |
-| Sam, Hoodie and shorts | 1790 | 18 ms | 18 ms | 20 ms | **7 ms** | **7 ms** | **8 ms** |
+| Alex, T-shirt and trousers | 1701 | 16 ms | 39 ms | 27 ms | **7 ms** | **21 ms** | **16 ms** |
+| Alex, Dress | 1061 | 12 ms | 19 ms | 20 ms | **5 ms** | **12 ms** | **14 ms** |
+| Alex, Shirt and skirt | 1713 | 16 ms | 27 ms | 32 ms | **8 ms** | **14 ms** | **18 ms** |
+| Sam, T-shirt and trousers | 1796 | 15 ms | 43 ms | 29 ms | **7 ms** | **23 ms** | **18 ms** |
+| Sam, Dress | 1055 | 11 ms | 18 ms | 18 ms | **5 ms** | **12 ms** | **12 ms** |
+| Sam, Shirt and skirt | 1778 | 16 ms | 27 ms | 31 ms | **8 ms** | **18 ms** | **22 ms** |
+| Sam, Hoodie and shorts | 1790 | 16 ms | 30 ms | 32 ms | **9 ms** | **16 ms** | **18 ms** |
 
-This is the picture in the middle of all, the quietest of three runs of 60 to 90 pictures. Fast moments take longer, because each picture is then divided into more steps: while walking, as [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) walks them, one picture in ten took more than 14 to 18 ms with `light` and 25 to 35 ms with `full`, in trousers more than 28 to 36 ms and 53 ms, as shins go up to 15 cm from one picture to the next. No fabric ran through fabric in any of it, counted in every third picture. While walking, one thread in a thousand is drawn out to 1.3 to 2.2 times its length with `light`, most in the skirt on Alex, and to 1.2 to 1.5 times with `full`.
+This is the picture in the middle of 74, `light` and `full` in turns in the same run, the processor at 3.4 GHz. Fast moments take longer, because each picture is then divided into more steps. While walking, as [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) walks them, one picture in ten took more than 23 to 42 ms with `light` and 32 to 57 ms with `full`, in trousers more than 63 to 70 ms and 92 to 99 ms, as shins go up to 15 cm from one picture to the next. No fabric ran through fabric in any of it, counted in every third picture. While walking, one thread in a thousand is drawn out to 1.4 to 2.7 times its length with `light`, most in the hoodie on Sam, and to 1.3 to 1.8 times with `full`.
 
-A coarser cut for `light` would not help much: the dress has 40 % fewer points than the other outfits and saves only 1 to 2 ms. And a change of the cut would be seen.
+`light` took 5 to 7 ms standing and 5 to 15 ms in movement before the clothes were made to stay on in jumps and falls.
+
+A coarser cut for `light` would not help much: the dress has 40 % fewer points than the other outfits and saves only 2 to 4 ms while standing. And a change of the cut would be seen.
 
 **Other garments in a page**, by `tests/card.mjs`, measured before the search for what is near was made faster:
 

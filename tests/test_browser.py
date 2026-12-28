@@ -226,7 +226,7 @@ def dressed(who, motion=HERE / "examples/sway.motion.json", wear=None, pictures=
     soft: how far soft tissue moves the points of the character, for every moment of the movement"""
     glb = HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"
     bones = motion if isinstance(motion, np.ndarray) else moving(nce.load(glb), nce.Motion.load(motion))
-    wear = wear or [q["id"] for q in json.loads((HERE / "outfits/outfits.json").read_text(encoding="utf-8"))]
+    wear = wear or [q["id"] for q in json.loads((HERE / "browser.json").read_text(encoding="utf-8"))["outfits"][who]["wear"]]
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         bones.tofile(d / "bones.bin")
@@ -385,9 +385,9 @@ def test_no_suit_in_front():
 
 def test_leap():
     """from one pose into quite another between two pictures, as after a tab was hidden: fabric may run through fabric, and the wardrobe puts it right"""
-    for wear in ("shirt_skirt", "hoodie_shorts"):
-        said, places = dressed("alex", HERE / "examples/wild.motion.json", [wear], 5, setting="light", leap=[72, 84])
-        a, q = small(HERE / f"outfits/alex/{wear}.cloth")[1], said["leap"]
+    for who, wear in (("alex", "shirt_skirt"), ("sam", "hoodie_shorts")):
+        said, places = dressed(who, HERE / "examples/wild.motion.json", [wear], 5, setting="light", leap=[72, 84])
+        a, q = small(HERE / f"outfits/{who}/{wear}.cloth")[1], said["leap"]
         torn, mended = (crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in places["leap"])
         assert q["mending"] and q["over"] and q["same"] and mended == 0, (wear, q, torn, mended)
         say(f"{wear}: {torn} crossings right after the leap, none {q['pictures']} pictures later")

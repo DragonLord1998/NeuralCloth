@@ -23,8 +23,7 @@
       "wear": [
         {"id": "tshirt_trousers", "name": "T-shirt and trousers", "file": "outfits/alex/tshirt_trousers.cloth", "sum": "fa150e0ee01b"},
         {"id": "dress", "name": "Dress", "file": "outfits/alex/dress.cloth", "sum": "26aea40f2ae8"},
-        {"id": "shirt_skirt", "name": "Shirt and skirt", "file": "outfits/alex/shirt_skirt.cloth", "sum": "ceb90cbc5390"},
-        {"id": "hoodie_shorts", "name": "Hoodie and shorts", "file": "outfits/alex/hoodie_shorts.cloth", "sum": "d3f90e352883"}
+        {"id": "shirt_skirt", "name": "Shirt and skirt", "file": "outfits/alex/shirt_skirt.cloth", "sum": "ceb90cbc5390"}
       ]
     },
     "sam": {

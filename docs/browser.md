@@ -35,7 +35,7 @@ wardrobe.step(encoder, { bones, offset }, dt);
 - `clothes` is everything else, for what is worn: `open`, `soak`, `blow`, `touch`, `pressure`, `state`, all described below. It is `null` when nothing is worn over the suit.
 - `destroy()` frees the graphics card.
 
-The outfits are written by `python -m neuralcloth outfits alex.glb sam.glb` after the list in [`outfits/outfits.json`](../outfits/outfits.json), which can be longer: a line there and the command, that is all. It refuses combinations that cross as they are sewn. Each character has one file with the shape of its skin, which all outfits share, and one for each outfit. They hold numbers in steps of 1/65536 of their range, 0.03 mm on the body, and leave out what a page can work out itself. Each says from which .glb, by its SHA-256, and from which recipes it was made, and a test compares.
+The outfits are written by `python -m neuralcloth outfits alex.glb sam.glb` after the list in [`outfits/outfits.json`](../outfits/outfits.json), which can be longer: a line there and the command, that is all. `"for": ["sam"]` in a line says for whom it is, without it for everybody; `wardrobe.outfits` names only what is there for this character. It refuses combinations that cross as they are sewn. Each character has one file with the shape of its skin, which all outfits share, and one for each outfit. They hold numbers in steps of 1/65536 of their range, 0.03 mm on the body, and leave out what a page can work out itself. Each says from which .glb, by its SHA-256, and from which recipes it was made, and a test compares.
 
 ## Two halves
 

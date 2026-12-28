@@ -443,8 +443,8 @@ def test_ready_outfits():
     for name, q in listed.items():
         about, body = w.read(root / q["body"])
         assert q["glb"] == about["glb"] == w.sum_of(glb[name].read_bytes()), f"{name} has changed since its clothes were sewn"
-        assert [(o["id"], o["name"]) for o in q["wear"]] == [(o["id"], o["name"]) for o in w.known()], name
-        for o, made in zip(q["wear"], w.known()):
+        assert [(o["id"], o["name"]) for o in q["wear"]] == [(o["id"], o["name"]) for o in w.known(name)], name
+        for o, made in zip(q["wear"], w.known(name)):
             of, a = w.read(root / o["file"])
             assert of["skin"] == about["skin"] and of["recipes"] == w.recipes(made), f"{name}, {o['name']}: something has changed since it was sewn"
             assert a["under"].max() < len(body["skin"]) and len(a["hidden"]) == len(body["own"])

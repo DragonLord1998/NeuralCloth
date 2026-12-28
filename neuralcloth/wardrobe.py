@@ -147,8 +147,9 @@ def sew(character, outfit):
     return (body, dict(glb=glb, skin=skin)), (rest, about)
 
 
-def known():
-    return json.loads((HERE / "outfits/outfits.json").read_text(encoding="utf-8"))
+def known(who=None):
+    """the list of outfits, or only those for one character: a line without "for" is for everybody"""
+    return [q for q in json.loads((HERE / "outfits/outfits.json").read_text(encoding="utf-8")) if who is None or who in q.get("for", [who])]
 
 
 def make(characters, only=None):
@@ -160,7 +161,7 @@ def make(characters, only=None):
         folder = HERE / "outfits" / c.stem
         folder.mkdir(parents=True, exist_ok=True)
         rows = {q["id"]: q for q in listed.get(c.stem, {}).get("wear", [])}
-        for outfit in known():
+        for outfit in known(c.stem):
             if only and outfit["id"] not in only:
                 continue
             try:
@@ -178,7 +179,7 @@ def make(characters, only=None):
                 sums.append(sum_of(file.read_bytes())[:12])
             listed[c.stem] = dict(glb=body[1]["glb"], hands=rest[1]["hands"], body=f"outfits/{c.stem}/body.cloth", sum=sums[0], wear=[])
             rows[outfit["id"]] = dict(id=outfit["id"], name=outfit["name"], file=f"outfits/{c.stem}/{outfit['id']}.cloth", sum=sums[1])
-            listed[c.stem]["wear"] = [rows[o["id"]] for o in known() if o["id"] in rows]
+            listed[c.stem]["wear"] = [rows[o["id"]] for o in known(c.stem) if o["id"] in rows]
     where.write_text(text.rstrip().removesuffix("}").rstrip().split(',\n  "outfits":')[0] + ",\n" + listing(listed) + "\n}\n", encoding="utf-8")
     if refused:
         raise Problem("; ".join(refused))

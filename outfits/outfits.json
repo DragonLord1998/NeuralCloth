@@ -2,5 +2,5 @@
   { "id": "tshirt_trousers", "name": "T-shirt and trousers", "garments": ["trousers", "tshirt"] },
   { "id": "dress", "name": "Dress", "garments": ["dress"] },
   { "id": "shirt_skirt", "name": "Shirt and skirt", "garments": ["skirt", "shirt"] },
-  { "id": "hoodie_shorts", "name": "Hoodie and shorts", "garments": ["shorts", "hoodie"] }
+  { "id": "hoodie_shorts", "name": "Hoodie and shorts", "for": ["sam"], "garments": ["shorts", "hoodie"] }
 ]
