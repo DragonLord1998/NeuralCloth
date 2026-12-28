@@ -33,6 +33,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [ ] Pockets, turned cuffs and a collar with a body of its own for shirt dress and jumpsuit
 - [ ] NeDO on fast graphics cards, today's solver on slower devices, chosen by a short measurement at the start
 - [ ] Arms that no longer catch in the fabric while sitting
+- [ ] Page and test agree on which arm sticks through the fabric in a walk and which is only pushed into the chest. The test `arm_in_the_chest` is red until then
 - [ ] Fewer drawn-out threads on the seat in a squat with the light setting: up to 3.5 of 100 at once now
 
 What is known not to work well yet stands in the [README](README.md).

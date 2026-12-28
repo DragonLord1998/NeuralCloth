@@ -459,7 +459,8 @@ def test_arm_in_the_chest():
     not take that for an arm that sticks in them: they went back again and again without need. Here it is worked out from the skin where each bone crosses the
     fabric. What the card counts has to be an arm outside of the trunk or a leg; both are faults of their own, and only such a garment may be put right"""
     c = nce.load(HERE.parent / "NeuralCharacterEngine/examples/alex.glb")
-    bones = np.tile(moving(c, nce.Motion.load(HERE.parent / "NeuralMotion/motions/walk.motion.json")), (4, 1))
+    walk = moving(c, nce.Motion.load(HERE.parent / "NeuralMotion/motions/walk.motion.json"))
+    bones = np.tile(walk.reshape(len(walk), -1), (4, 1))  # four walks one after the other
     said, places = dressed("alex", bones, setting="light", once=1, rate=30)
     skin = Skin(c, "alex")
     trunk = skin.trunk(c)
@@ -480,7 +481,8 @@ def test_arm_in_the_chest():
                         within = far < 0.01  # the card says 12 mm, and it looks from fewer places
                         within |= (far < 0.03) & (((spots - v[trunk[k]]) * way[trunk[k]]).sum(1) < 0)
                         crossed["chest" if limb == "arm" and within.any() else limb][i] += 1
-        # it is counted ten times a second and read a picture or two later, so a number is up to five pictures old
+        # it is counted ten times a second and read a picture or two later, so a number is up to five pictures old; once in 24 measured runs it was six.
+        # Only while clothes go back nothing is counted, and just after it a number can be up to 15 pictures old
         stuck = crossed["arm"] + crossed["leg"] > 0
         wrong = [i for i in q["through"] if not stuck[max(0, i - 5) : i + 1].any()]
         missed = [i for i in range(len(x) - 9) if (crossed["arm"][i : i + 10] > 0).all() and not set(q["through"]) & set(range(i, i + 10))]
