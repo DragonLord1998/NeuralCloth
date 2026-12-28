@@ -15,10 +15,10 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] T-shirt with trousers, shirt with skirt, and for Sam hoodie with shorts are in the list again, for all shapes
 - [x] Shirt dress, wrap dress and jumpsuit for Alex and Sam, with prints, belts, buttons, a zip and seams that go from place to place; recipes also know ruffles, crystals, ribbon, a hidden zip and more necklines
 - [x] A tightness slider that glides, up to 30 percent tighter and 15 looser, with limits of its own for each outfit. Necklines, armholes, belts and elastic stay as they were cut, so that straps stay in place and nothing opens
+- [x] Hems that hang still after the clothes have gone back: they no longer swing up once more, by up to 9 cm, two seconds after a fall or after getting out of bed
 
 ## In progress
 
-- [ ] Hems that do not swing up once more, by up to 7 cm, two seconds after a fall or after getting out of bed. The test for a page with 8 pictures a second is red because of it, with the shirt dress on Alex
 - [ ] Waistbands that hold where they sit: trousers slide down by up to 5 cm now until they rest on the hips
 - [ ] Sundress, bodycon dress and evening gown: sewn and tried, but not in the list until it is decided how high their armholes and how low the slit of the gown should end
 - [ ] The new dresses on a full body: in a deep squat the suit comes through at the seat of five of them, the hem of the evening gown gets caught between the shins while walking, and its corner beside the slit folds over now and then
@@ -28,6 +28,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 ## Next
 
 - [ ] Skirts and knee-length dresses that stay down while somebody sits. Now they slide up, more so when tight, and the plain suit then shows between the thighs
+- [ ] No long strips beside a hand or under the thighs while Alex sits in a skirt or in the dress. How to make them happen again stands in the README
 - [ ] A deep V that stays closed when a dress gets very tight. Because of it the dress goes to 20 percent only on Alex, and to 30 on Sam
 - [ ] Pockets, turned cuffs and a collar with a body of its own for shirt dress and jumpsuit
 - [ ] NeDO on fast graphics cards, today's solver on slower devices, chosen by a short measurement at the start

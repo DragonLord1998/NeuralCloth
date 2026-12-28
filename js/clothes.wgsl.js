@@ -34,6 +34,7 @@ struct Frame {
   hips: array<vec4f, 3>,  // how they go in this step, turning too: three rows, less the place itself
   hands: array<vec4f, 4>,  // each a rounded rod: its ends, and how thick it is
   slack: vec4f,  // while somebody lies on the floor: fabric that is jammed and drawn out more than this may slip, see \`letSlip\`; 1e9: none may. Then: 1 while they stand or walk, see \`room\`
+  goes: vec4f,  // how fast the hips go, metres a second, without their turning
 }
 struct Turn { start: u32, many: u32, more: vec2u }
 @group(0) @binding(0) var<uniform> f: Frame;
@@ -442,6 +443,8 @@ fn sureEdges(i: u32) {
 @compute @workgroup_size(64) fn finish(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; }
   var p = X[POS + i].xyz; var v = (p - X[OLD + i].xyz) / f.dt;
+  // the way home is no swing: whoever was on it goes on as fast as the hips do, or the hem flies on when it arrives
+  if (onItsWay(i) > 1e-4) { v = f.goes.xyz; }
   let fast = length(v); if (fast > FASTEST) { v *= FASTEST / fast; }
   if (p.y < 0) { p = within(i, vec3f(p.x, 0, p.z)); v.y = max(v.y, 0); }
   let falls = clamp((X[VEL + i].y - v.y) / (GRAVITY * f.dt), 0, 1);

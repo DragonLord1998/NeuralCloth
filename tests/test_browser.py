@@ -781,9 +781,8 @@ def on_their_feet(c, bones):
 # front of the dress. Both are open faults. The way back must not add to them, and no other outfit may have them
 OTHER_SIDE, IN_FRONT = 3, 3
 KNOWN = {("alex", "shirt_skirt"): (8, 3), ("alex", "dress"): (3, 10)}
-# How high a hem may stay from two seconds after they stand, cm. An open fault: after the fall at 8 pictures a second one corner of Alex' dress swings up once more
-# and is above 5 cm for three quarters of a second
-HEM, HEM_KNOWN = 5, {("alex", "dress", "fall and getting up at 8 pictures a second"): 7}
+# How high a hem may stay from two seconds after they stand, cm
+HEM = 5
 
 
 def hems(p, arms):
@@ -842,7 +841,7 @@ def still_on(name, motions, rate=30, room=None, soon=None):
             if (
                 (soon and late > soon)
                 or bad
-                or up > HEM_KNOWN.get((who, o, name), HEM)
+                or up > HEM
                 or q["crossed"]
                 or q["through"][-1:] == [len(x) - 1]
                 or other > KNOWN.get((who, o), (OTHER_SIDE, IN_FRONT))[0]

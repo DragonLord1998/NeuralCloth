@@ -13,7 +13,7 @@ import { looksOf, readPrepared, slowly } from './packet.js';
 
 export { readPrepared };
 
-const FRAME = 704,
+const FRAME = 720,
   SLOT = 768; // bytes of a set of numbers for the shaders, and between two of them
 const THINGS = 8; // boxes of a room that are looked at in one picture, those next to the hips
 const BOXES = 4096;
@@ -1008,6 +1008,10 @@ export async function createClothes(device, prepared, options = {}) {
       f32[o + 143] = goesBack;
       f32[o + 172] = fallen ? 3 : 1e9; // so far drawn out, jammed fabric may slip: only under somebody who lies there
       f32[o + 173] = upright ? 1 : 0;
+      f32.set(
+        now.map((v, k) => (v - middle[k]) / dt),
+        o + 176,
+      );
       f32.set(pieceOf(together, middle, Math.min(s, steps - 1), steps), o + 144);
     }
     // the hands on their way
