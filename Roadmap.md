@@ -20,6 +20,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Small folds at the waist of tight clothes, for a picture of somebody who stands still (`folded`, in Python)
 - [x] A [cloth designer](https://dragonlord1998.github.io/NeuralCloth/designer/) in the browser: clothes, fabric, colour, pattern, fit, poses, wind and water, with layouts of its own for iPhone and iPad
 - [x] Ready-sewn outfits out of any of the 17 fabrics: weight, stretch, folds and friction change with it
+- [x] The address of this repo opens the cloth designer
 
 ## In progress
 

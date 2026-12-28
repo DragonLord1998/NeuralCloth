@@ -2,6 +2,10 @@
 
 Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and elastic.
 
+**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: nine outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
+
+[![The cloth designer: Alex in a sundress on a tailor's podium, beside it the outfits to choose from](docs/demo.webp)](https://dragonlord1998.github.io/NeuralCloth/)
+
 **Status: works.** Fifteen garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
 **Where it stands (28 December 2026):** works, online: a cloth designer in the browser, and nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
@@ -126,7 +130,7 @@ points, faces, garment = clothes.folded(spare=10, size=0.015)  # 10 percent of f
 
 For the bodycon dress on Alex and Sam that is about 50,000 points and takes some seconds on a processor. The idea is from "Wrinkle Meshes" by Müller and Chentanez (2010). How much fabric is too much, and where, is said by hand (`bottom`, `top`): it does not follow from the simulation yet, and it is not made for pictures of a movement or for the web page.
 
-## What works
+## Completed
 
 - [x] Recipes that name places on the body instead of centimetres, so that one file fits everybody: T-shirt, tank top, shirt, trousers, shorts, skirt, dress, hoodie, dungarees, and the six of the picture below. How to write one: [docs/recipes.md](docs/recipes.md)
 - [x] Cutting and sewing on the body: necklines, sleeves, legs, hoods, straps, hems, seams
@@ -140,6 +144,24 @@ For the bodycon dress on Alex and Sam that is about 50,000 points and takes some
 - [x] On a page, clothes that stay on in a jump, in a fall and when getting up again. After a jump or a fall they go back to where they sat well, in a third of a second, as soon as somebody stands
 - [x] On a page, clothes that lie on chairs, sofas and beds: the boxes of a home, as NeuralHome gives them
 - [x] Cutting and sewing with nothing but NumPy and SciPy, so that they can run in a page as well
+
+## Planned
+
+In progress:
+
+- [ ] [NeDO](https://github.com/zhojyu/nedo) with DAT as the solver of the cloth designer on fast graphics cards, by way of [NeDO-Web-Sim](https://github.com/scottstts/NeDO-Web-Sim); today's solver stays for slower devices
+- [ ] Waistbands that hold where they sit
+- [ ] Tight clothes and soft tissue worked out together
+
+Next:
+
+- [ ] Draw and sew garments of your own in the browser
+- [ ] Nineteen more presets: jeans, jackets, tops, skirts and others
+- [ ] Skirts and dresses that stay down while somebody sits
+- [ ] Small folds in the web page
+- [ ] The cloth designer tried on a real iPhone and iPad, and in Firefox
+
+The full list, brought up to date with every change: [Roadmap.md](Roadmap.md).
 
 ## From a web page, while it runs
 
@@ -270,15 +292,15 @@ PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/des
 
 Seven repos that fit together. Each one is meant to work alone, and all of them will share one character format and one motion format.
 
-| Repo | What it does |
-| --- | --- |
-| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) | Loads a character and moves it: balance, pushes, falls, getting up, blending, gaze, touch |
-| [NeuralBody](https://github.com/DragonLord1998/NeuralBody) | Soft tissue, muscles, tendons, ribs and lungs, and how much blood and sweat reach the skin |
-| [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders) | How a character looks: skin, eyes, lips, nails, hair, sweat and wetness |
-| [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion) | Turns text into animations that are cleaned, looped and ready to blend |
-| **NeuralCloth** (you are here) | Cuts, sews and simulates clothes: fabrics, zips, buttons, belts, straps, elastic |
-| [NeuralHome](https://github.com/DragonLord1998/NeuralHome) | A furnished flat where a character can use everything |
-| [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio) | Puts all parts together in one app |
+| Repo | What it does | Demo |
+| --- | --- | --- |
+| [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) | Loads a character and moves it: balance, pushes, falls, getting up, blending, gaze, touch | [open](https://dragonlord1998.github.io/NeuralCharacterEngine/) |
+| [NeuralBody](https://github.com/DragonLord1998/NeuralBody) | Soft tissue, muscles, tendons, ribs and lungs, and how much blood and sweat reach the skin | [open](https://dragonlord1998.github.io/NeuralBody/) |
+| [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders) | How a character looks: skin, eyes, lips, nails, hair, sweat and wetness | [open](https://dragonlord1998.github.io/NeuralShaders/) |
+| [NeuralMotion](https://github.com/DragonLord1998/NeuralMotion) | Turns text into animations that are cleaned, looped and ready to blend | [open](https://dragonlord1998.github.io/NeuralMotion/) |
+| **NeuralCloth** (you are here) | Cuts, sews and simulates clothes: fabrics, zips, buttons, belts, straps, elastic | [open](https://dragonlord1998.github.io/NeuralCloth/) |
+| [NeuralHome](https://github.com/DragonLord1998/NeuralHome) | A furnished flat where a character can use everything | [open](https://dragonlord1998.github.io/NeuralHome/) |
+| [NeuralStudio](https://github.com/DragonLord1998/NeuralStudio) | Puts all parts together in one app | [open](https://dragonlord1998.github.io/NeuralStudio/) |
 
 ## Characters
 
