@@ -4,6 +4,8 @@ Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and el
 
 **Status: works.** Nine garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
+**Where it stands (28 December 2026):** works, online: the dress can be worn in the studio. More outfits are being sewn. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+
 ## Try it
 
 You need Python 3.12 or newer, git, and a character of the series, for example `examples/alex.glb` from [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine).
