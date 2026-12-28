@@ -166,6 +166,7 @@ class Remesher:
         b = border(self.f)
         self.tags = np.unique(np.concatenate((tags, np.column_stack((b, np.full(len(b), EDGE))))).astype(np.int64), axis=0)
         self.fixed = self.corners()
+        self.weld()
         self.rails = {}
         for line in np.unique(self.tags[:, 2]):
             e = self.tags[self.tags[:, 2] == line, :2]
@@ -204,6 +205,26 @@ class Remesher:
                 taken.append(a)
         fixed[taken] = True
         return fixed
+
+    def weld(self):
+        """where a line ends within a hair of a corner or of another line's end, the two become one point: neither of them moves later, and an edge without
+        length would stay"""
+        left = edges(self.f)
+        while True:
+            e = left[self.fixed[left].all(1) & (self.far(left) < 0.1 * self.size)]
+            if not len(e):
+                return
+            a, b = sorted(e[self.far(e).argmin()].tolist(), key=lambda p: -(self.tags[:, :2] == p).sum())  # b goes, a stays
+            near = [np.setdiff1d(self.f[(self.f == p).any(1)], (a, b)) for p in (a, b)]
+            if len(np.intersect1d(*near)) != ((self.f == a).any(1) & (self.f == b).any(1)).sum():  # they share more than the points across: it would fold
+                left = left[(left != sorted((a, b))).any(1)]
+                continue
+            to = np.arange(len(self.v)) - (np.arange(len(self.v)) > b)
+            to[b] = to[a]
+            f = to[self.f]
+            self.v, self.f = np.delete(self.v, b, 0), f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+            self.tags = renumber(self.tags, to)
+            self.fixed, left = self.corners(), edges(self.f)
 
     # ---- what belongs to an edge ----
     def table(self):

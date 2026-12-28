@@ -62,7 +62,8 @@ class Area:
             raise Problem(f"{recipe.get('name', 'This garment')}: it ends above where it begins")
         self.sleeve = self.along_arm(c["sleeves"]) if c.get("sleeves") else None
         self.hood = bool(c.get("hood"))
-        self.neckline = {"shape": "round", "front": 7, "back": 2, "side": 8, "collar": 0, **recipe.get("neckline", {})}
+        self.neckline = {"shape": "round", "front": 7, "back": 2, "side": 8, "collar": 0, "dip": 0, **recipe.get("neckline", {})}
+        self.widens = self.height(c["widens"]) if c.get("widens") else None  # from where on a skirt gets wider, instead of the waist
         self.straps = {"width": 6, "armhole": 3, **recipe.get("straps", {})} if self.sleeve is None else None
         self.ridge()
         self.fullest()
@@ -132,24 +133,33 @@ class Area:
         side = max(n["side"] * self.w, 1.05 * self.body.throat)
         x, y = np.abs(P.x), P.y
         rest = self.shoulder(side)
+        lean = 0.5 * np.minimum(P.z - self.body.middle, 10 * k)  # lower under the chin, but no further down over a full chest
         if n["collar"]:  # up the neck, all the way round
             up = self.body.level["neck"] + (n["collar"] + 1) * k
-            return np.where(P.arm > 0.6, FAR, up - y - 0.5 * (P.z - self.body.middle))  # lower under the chin
+            return np.where(P.arm > 0.6, FAR, up - y - lean)
+        if n["shape"] == "neck":  # a ring round the foot of the neck, higher towards the shoulders, wherever those are
+            up = self.body.level["neck"] + (n.get("up", 2) - 0.8) * k
+            return np.where(P.arm > 0.6, FAR, up - y - lean + 5 / k / 100 * np.minimum(x, 9 * k) ** 2)
         front = steps((P.z - self.ridge_z) / (3 * k) + 0.5)
         down = np.maximum((n["back"] + (n["front"] - n["back"]) * front) * k, 0.4 * k)
         a, b = x / side, np.maximum(rest - y, 0) / down
         shape = n["shape"]
         if shape not in ("round", "v", "square", "straight"):
-            raise Problem(f"“{shape}” is no neckline. Known: round, v, square, straight")
-        far = a + b if shape == "v" else np.maximum(a, b) if shape == "square" else np.hypot(a, b)
+            raise Problem(f"“{shape}” is no neckline. Known: round, v, square, straight, neck")
+        bend = float(n.get("bend", 2))  # of a round one: 2 is a circle, more is closer to a square, less closer to a V
+        if not 1 <= bend <= 8:
+            raise Problem("the bend of a neckline is a number from 1, a V, to 8, nearly a square")
+        far = a + b if shape == "v" else np.maximum(a, b) if shape == "square" else np.hypot(a, b) if bend == 2 else (a**bend + b**bend) ** (1 / bend)
         if shape == "straight":  # the bodice ends level; straps go over the shoulders
             edge = rest - down
-            far = 1 + (edge + (self.hold(edge) - edge) * front - y) / down
+            dip = n["dip"] * k * front * np.exp(-((x / (3 * k)) ** 2))  # lower in the middle of the front
+            far = 1 + (edge + (self.hold(edge) - edge) * front - dip - y) / down
         return np.where(P.arm > 0.6, FAR, (far - 1) * np.minimum(side, np.maximum(down, 2 * k)))
 
     def armhole(self, P):
         """without sleeves the fabric ends in a curve round the arm"""
         s, k, L = self.straps, self.k, self.body.level
+        reach = s.get("reach")
         low = float(self.hold(L["armpit"] - s["armhole"] * k))
         inner = (self.neckline["side"] + s["width"]) * self.w
         outer = max(0.9 * self.body.wide, inner + 2 * k)
@@ -157,7 +167,10 @@ class Area:
         high = self.shoulder(inner)
         a, b = np.clip((outer - x) / (outer - inner), 0, None), np.clip((high - y) / (high - low), 0, None)
         s = np.where(y < low, low + FAR - y, np.where(x < inner, FAR, (np.hypot(a, b) - 1) * (outer - inner)))
-        return np.minimum(s, np.where(x < inner, FAR, (0.5 - P.arm) * 0.15))  # and never on the arm itself
+        s = np.minimum(s, np.where(x < inner, FAR, (0.5 - P.arm) * 0.15))  # and never on the arm itself
+        if reach is None:
+            return s
+        return np.maximum(s, np.minimum(P.z - self.ridge_z - reach * k, (0.3 - P.arm) * 0.3))  # a full chest in front of the arm stays covered
 
     def strap(self, P):
         """straps over the shoulders above a level bodice"""
@@ -215,6 +228,32 @@ class Area:
         return (r + (np.minimum(r, 0.4) - r) * lies) * k
 
     # ---- lines on it ----
+    def lines(self, item):
+        """the lines of one entry of `sewn`, see `line`. `on`: only on the front or on the back; `along`: a way from place to place instead of `at`"""
+        on = item.get("on")
+        if on not in (None, "front", "back"):
+            raise Problem(f"“{on}”: a line can be on the front or on the back")
+        if "along" in item:
+            return self.way(item["along"], on or "front", item.get("both", False))
+        out = self.line(item.get("at", "front"), item.get("from"), item.get("to"))
+        if on is None:
+            return out
+        sign = 1 if on == "front" else -1
+        return [(c, lambda P, where=where: where(P) & ((P.z - self.ridge_z) * sign > 0)) for c, where in out]
+
+    def way(self, spots, on, both):
+        """from place to place, from the top down: [[cm to the character's left, height], ...]. both: also on the other side"""
+        try:
+            x = np.array([float(s[0]) for s in spots]) * self.w
+            y = np.array([self.bottom - 0.05 if str(s[1]) == "hem" else self.height(s[1]) for s in spots])
+        except (TypeError, IndexError, ValueError) as e:
+            raise Problem(f"along: every place is [cm from the middle, height], such as [10, \"waist\"]. {e}") from None
+        if len(y) < 2 or (np.diff(y) >= 0).any():
+            raise Problem("along: name at least two places, from the top down")
+        sign = 1 if on == "front" else -1
+        there = lambda P: (P.y < y[0]) & (P.y > y[-1]) & ((P.z - self.ridge_z) * sign > 0) & (P.arm < 0.3)
+        return [(lambda P, s=s: P.x * s - np.interp(-P.y, -y, x), lambda P, s=s: there(P) & (P.x * s > 0 if both else True)) for s in ((1, -1) if both else (1,))]
+
     def line(self, words, a=None, b=None):
         """a line on the garment -> [(c, where)]: it runs where c(P) is 0, but only at places for which where(P) is true.
         a, b: from and to which height"""

@@ -2,9 +2,9 @@
 
 Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and elastic.
 
-**Status: works.** Nine garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
+**Status: works.** Fifteen garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
-**Where it stands (28 December 2026):** works, online: three outfits for Alex and four for Sam, which find back to their place after falls, jumps and sitting. More dresses are being sewn. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (28 December 2026):** works, online: six outfits for Alex and seven for Sam, which find back to their place after falls, jumps and sitting. Of three more dresses there are the recipes. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Try it
 
@@ -26,7 +26,7 @@ Several garments are named from the inside to the outside: `wear garments/trouse
 
 ### In a page, without a server
 
-For Alex and Sam outfits lie here ready-sewn: T-shirt and trousers, a dress, shirt and skirt, and for Sam also hoodie and shorts. A page loads them while it runs:
+For Alex and Sam outfits lie here ready-sewn: a dress, shirt dress, wrap dress, jumpsuit, T-shirt and trousers, shirt and skirt, and for Sam also hoodie and shorts. A page loads them while it runs:
 
 ```js
 import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';
@@ -46,6 +46,25 @@ python -m http.server
 ```
 
 and open `http://localhost:8000/examples/browser.html`. How to use it in a page of your own, also with cutting in the page: [docs/browser.md](docs/browser.md).
+
+### The dresses
+
+![Six dresses on Alex and Sam, from the front and from behind](docs/dresses.webp)
+
+Shirt dress, wrap dress and jumpsuit lie in `outfits/` ready-sewn and are in the list that a page reads. Of sundress, bodycon dress and evening gown there are only the recipes so far: how high their armholes and how low the slit of the gown should end is still being decided.
+
+| Dress | Fabric | Cut and what is sewn on |
+| --- | --- | --- |
+| Sundress | printed cotton | narrow straps, elastic waist, wide skirt to below the knee, ruffles at neck and hem |
+| Bodycon dress | neoprene | wide round neckline, to the middle of the thigh, seams that follow the body, hidden zip behind |
+| Evening gown | velvet | narrow straps, crystals along the neckline, ribbon at the waist, slit at one leg, almost to the floor |
+| Shirt dress | striped cotton | buttons all the way down, sleeves to the elbow, leather belt, to above the knee |
+| Wrap dress | printed silk | deep V, short sleeves, tied at the waist, slanted seam in front, to the knee |
+| Jumpsuit | linen | zip in front, short sleeves, leather belt with a golden buckle, long legs |
+
+**Do they stay on?** The three in the list go through the same tests as every other outfit there, on Alex and on Sam, with the `light` setting: a jump, sitting down on a sofa, a push that throws the character down with getting up again, and the same push beside a low table. They were also worn as tight and as loose as `tighten` can make them, through jump, sofa, fall and squat. In all 48 of these runs the dress sat where it belongs in the end, no fabric ran through fabric, and no more than 1 thread in 1000 was still drawn out. That is why they may go up to 30 percent tighter. Looser they go by 9, 10 and 6 percent: they are cut loose already, and there `tighten` ends.
+
+In the middle of the fall skin lies in front of the fabric for a moment: a third of the way through at up to 159 points of Alex in a loose dress and up to 55 in a tight one, on Sam at up to 27. Two thirds through it is no more than 14, and standing again no more than 1. In a deep squat it is up to 31. How that looks, and whether the older dress does the same, is still to be compared.
 
 ### In Python
 
@@ -67,7 +86,7 @@ The first `step` also puts the clothes on, which takes longer.
 
 ## What works
 
-- [x] Recipes that name places on the body instead of centimetres, so that one file fits everybody: T-shirt, tank top, shirt, trousers, shorts, skirt, dress, hoodie, dungarees. How to write one: [docs/recipes.md](docs/recipes.md)
+- [x] Recipes that name places on the body instead of centimetres, so that one file fits everybody: T-shirt, tank top, shirt, trousers, shorts, skirt, dress, hoodie, dungarees, and the six of the picture below. How to write one: [docs/recipes.md](docs/recipes.md)
 - [x] Cutting and sewing on the body: necklines, sleeves, legs, hoods, straps, hems, seams
 - [x] 17 fabrics, from silk to leather, that weigh, stretch, fold and rub differently
 - [x] Zips, buttons and hooks that open and close; belts, leather straps, elastic and drawstrings that press into the skin
@@ -106,6 +125,8 @@ Everything here is also at `https://dragonlord1998.github.io/NeuralCloth/`, as i
 - Where a character sits on its own dress or skirt, threads are held from both sides and drawn out: to two or three times their length, with the `light` setting to three to seven times, single ones to nine. With `light`, in 6 s of squats, up to 3.5 of 100 threads were longer than 1.6 times at once; how many depends on the moment in which the clothes were put on. The test allows 3 of 100 in the middle one of five moments. Single points of a dress dip into the seat: with `full` by up to 12 mm, with `light` by 20 to 27 mm in 3 of 14 runs, else less. The character itself sits 2 to 3 cm deep in it.
 - On Alex, the hems of the hoodie and of the shorts are drawn out to almost twice their length for about a tenth of a second when a hand turns round right beside them.
 - The dents in the skin are in `clothes.skin` and on the page, but not in the exported .glb.
+- In a deep squat the suit shows through the seat of five of the new dresses on Alex, all but the sundress, for about a second. The bodycon dress also slides up there and while sitting, as a short close dress does.
+- The hem of the evening gown can get caught between the shins while walking, and its corner beside the slit folds over now and then.
 
 ## Measured
 

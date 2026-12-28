@@ -29,7 +29,7 @@ wardrobe.step(encoder, { bones, offset }, dt);
 
 - `wear` works in the background: the page goes on drawing and calls `step` as always. The old outfit stays on until the new one lies on the body, in the pose the character has by then, and `draw` is done. Then they change places at once and `wear` says `true`. It says `false` if `wear` or `off` was called again meanwhile; what `draw` made is then not needed. What the old outfit was drawn from stays valid until the next change.
 - `off()` takes the outfit off. The characters wear a suit that is part of their skin, and that is where it ends: `drawn` is `null`, and `dents` are all 0. Tell `character.dents` again.
-- `tighten(percent)` makes what is worn tighter, or looser below 0.
+- `tighten(percent)` makes what is worn tighter, or looser below 0. How far it may go stands in the outfit's line of `wardrobe.outfits`, as `loosest` and `tightest`: -15 and 30, unless `outfits.json` says something else. The page has to keep to it, the wardrobe does not stop there by itself.
 - `furnish(rows)` tells what stands in the room, once, for everything that is worn from then on. The rows are described below.
 - The wardrobe has two settings. `full` is for fast graphics cards, `light` for small ones that have a room, skin and hair to draw as well; what they cost is in the README. By itself it begins with `full` and changes to `light` when the pictures of about two seconds took longer than 28 ms on average, judged by the `dt` given to `step`. If they then stay below 18 ms for ten seconds it tries `full` once more. The clothes stay the same, only the work for each picture changes, so nobody sees it. `use('full')`, `use('light')` and `use('auto')` decide it yourself, also at the start with `openWardrobe(device, { character, setting: 'light' })`; `works` says which it is now.
 - `clothes` is everything else, for what is worn: `open`, `soak`, `blow`, `touch`, `pressure`, `state`, all described below. It is `null` when nothing is worn over the suit.
@@ -82,7 +82,7 @@ clothes.step(encoder, { bones, offset }, dt);
 | `clothes.dents` | points of the character x 3, metres: how far the clothes press the skin in. Under fabric that lies close it is 7 mm more, so that no skin looks through between two points of the fabric. To be added to `offset` when the skin is drawn, not when `step` is called |
 | `clothes.pressure` | how hard they press there, newtons per square metre |
 
-Each is `{ buffer, offset, size }` and can be bound as a vertex buffer or copied. `clothes.faces`, `clothes.parts` (`[fabric, colour, from, to]`) and `clothes.home` do not change. `clothes.hidden` is there for pages that call `character.hide`, and says that nothing is hidden: where a sleeve slips back, the arm has to be there.
+Each is `{ buffer, offset, size }` and can be bound as a vertex buffer or copied. `clothes.faces`, `clothes.parts` (`[fabric, colour, from, to]`, and for a printed fabric as fifth `{ pattern, colour2, size }`) and `clothes.home` do not change. `clothes.hidden` is there for pages that call `character.hide`, and says that nothing is hidden: where a sleeve slips back, the arm has to be there.
 
 | To do with it | |
 | --- | --- |

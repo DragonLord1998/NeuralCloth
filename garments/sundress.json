@@ -1,0 +1,20 @@
+{
+  "garment": 1,
+  "name": "Sundress",
+  "fabric": "cotton",
+  "colour": "#f6e7c8",
+  "print": {"pattern": "flowers", "colour": "#d9573c", "size": 14},
+  "covers": {"from": "neck", "to": "knee - 8.4 cm", "widens": "crotch + 2.7 cm"},
+  "flare": 20.8,
+  "neckline": {"shape": "straight", "front": 7, "back": 10.8, "side": 8.6, "dip": 1},
+  "straps": {"width": 3.6, "armhole": 1.6, "reach": 6},
+  "room": 0.95,
+  "snug": -4,
+  "edges": {"neck": {"ruffle": 1.1}, "hem": {"ruffle": 2.2}},
+  "sewn": [
+    {"kind": "elastic", "at": "waist + 1.2 cm", "draw": 12},
+    {"kind": "elastic", "at": "waist + 4.5 cm", "on": "back", "width": 1, "draw": 10},
+    {"kind": "elastic", "at": "waist + 8.5 cm", "on": "back", "width": 1, "draw": 10},
+    {"kind": "buttons", "at": "front", "to": "waist + 5 cm", "every": 6, "size": 0.75, "colour": "#fff6e4", "fixed": true}
+  ]
+}

@@ -196,7 +196,7 @@ def prepare(clothes):
     about = dict(
         prepared=1,
         garments=[dict(name=r.get("name", "garment"), fabric=q, snug=float(r.get("snug", 0)) / 100) for r, q in zip(k.recipes, k.feels)],
-        parts=[list(p) for p in k.parts],
+        parts=[list(p) + ([q] if q else []) for p, q in zip(k.parts, k.prints)],  # a page that knows no prints sees the plain colour
         zips=[dict(z, long=float(q["long"]), open=float(q["open"])) for z, q in zip(k.zips, S.zips)],
         fabric_faces=len(k.shown),
         size=float(S.size),

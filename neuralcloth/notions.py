@@ -14,11 +14,14 @@ KINDS = {
     "buttons": dict(opens=True, stiff=2.0, every=8.0, colour="#efe7d6"),
     "hooks": dict(opens=True, stiff=2.0, every=2.0, colour="#b9bcc2"),
     "slit": dict(cut=True),
+    "ribbon": dict(stiff=2.0, half=0.006, thick=0.0008, times=1.2, colour="#8c1d3a"),
+    "crystals": dict(every=1.1, colour="#e9eef8"),
     "elastic": dict(stiff=1.5, half=0.010, pulls=48.0, left=0.85, thick=0.0010),
     "drawstring": dict(stiff=1.5, half=0.008, pulls=42.0, left=0.85, thick=0.0010, colour="#f3ead8"),
     "belt": dict(stiff=6.0, half=0.017, pulls=45.0, left=0.94, thick=0.0010, colour="#4e2f1c", metal="#c9ccd2"),
     "strap": dict(stiff=5.0, half=0.013, pulls=45.0, left=0.99, thick=0.0010, colour="#2b2622", metal="#c9ccd2"),
 }
+EDGES = ("neck", "arms", "hem")  # open edges can have a finish of their own, "edges" in a recipe
 HEM = dict(half=0.009, thick=0.0015, times=1.5)  # every open edge is turned in and sewn
 EASING = 1.0  # elastic drawn out far pulls hardly harder than drawn out a little
 
@@ -35,11 +38,26 @@ def notion(item):
         q["left"] = 1 - float(item["draw"]) / 100
         if not 0.4 <= q["left"] <= 1.05:
             raise Problem(f"{kind}: draw is how many percent it is drawn in, 0 to 60")
-    q.update({k: item[k] for k in ("colour", "every", "metal") if k in item})
+    q.update({k: item[k] for k in ("colour", "every", "metal", "hidden", "size") if k in item})
+    q["fixed"] = bool(item.get("fixed"))  # buttons that are only sewn on
+    q["opens"] = q["opens"] and not q["fixed"]
     if kind == "elastic":
         q["pulls"] *= min(1.5, 0.15 / max(1 - q["left"], 0.01))  # what gathers a lot is a soft, long elastic
     q["open"] = float(item.get("open", 0.0))
     return q
+
+
+def finish(where, what):
+    """how an open edge is finished: "edges": {"hem": {"ruffle": 2}} is a ruffle of 2 cm, {"crystals": 1} has one every centimetre"""
+    if where not in EDGES or not isinstance(what, dict) or not what or set(what) - {"ruffle", "crystals", "colour"}:
+        raise Problem(f"edges: known are {', '.join(EDGES)}, each with ruffle or crystals, in cm")
+    plain = {"opens": False, "cut": False, "stiff": 1.0, "half": 0.0, "pulls": 0.0, "left": 1.0, "thick": 0.0, "times": 1.0, "open": 0.0, "edge": where}
+    out = []
+    if "ruffle" in what:
+        out.append(dict(plain, kind="ruffle", wide=float(what["ruffle"]) / 100, colour=what.get("colour")))
+    if "crystals" in what:
+        out.append(dict(plain, kind="crystals", every=float(what["crystals"]), colour=what.get("colour", KINDS["crystals"]["colour"])))
+    return out
 
 
 def spots(length, every):
@@ -118,12 +136,35 @@ class Trims:
         f = np.concatenate((np.stack((i, j, j + 1), -1).reshape(-1, 3), np.stack((i, j + 1, i + 1), -1).reshape(-1, 3)))
         self.put(name, colour, a, b, w, np.tile(cross, (n, 1)), f)
 
+    def ruffle(self, name, colour, track, wide, many=8):
+        """a gathered strip that hangs over an edge; the line runs so that the fabric is on its left. Only drawn, it rides on the edge"""
+        waves = max(4, int(round(track.long / (1.7 * wide))))
+        n = waves * many + (0 if track.whole else 1)
+        s = np.linspace(0, track.long, n, endpoint=not track.whole)
+        wave = np.sin(np.arange(n) * 2 * np.pi / many)
+        rows = np.array([(0.002, 0.0), (-0.45 * wide, 0.5), (-wide, 1.0)])  # across the edge, and how much of the wave there is
+        off = np.stack([np.column_stack((np.zeros(n), np.full(n, q), 0.0012 + 0.13 * wide * part * wave)) for q, part in rows], 1).reshape(-1, 3)
+        a, b, w = (np.repeat(q, 3) for q in track.at(s))
+        i = np.arange(n if track.whole else n - 1)[:, None] * 3 + np.arange(2)
+        j = (i + 3) % (3 * n)
+        f = np.concatenate((np.stack((i, i + 1, j + 1), -1).reshape(-1, 3), np.stack((i, j + 1, j), -1).reshape(-1, 3)))
+        self.put(name, colour, a, b, w, off, f)
+
     def ready(self):
         if not self.n:
             return False
         for k in ("a", "b", "w", "off", "f"):
             setattr(self, k, np.concatenate(getattr(self, k)))
         return True
+
+    def first(self, looks):
+        """what is made of the garment itself, such as a ruffle, comes first: then it is one part with the garment"""
+        self.parts.sort(key=lambda p: p[:2] not in looks)
+        self.f, parts, n = np.concatenate([self.f[a:b] for _, _, a, b in self.parts]), [], 0
+        for name, colour, a, b in self.parts:
+            parts.append((name, colour, n, n + b - a))
+            n += b - a
+        self.parts = parts
 
     def without(self, hidden):
         """leaves out what sits on these points of the fabric"""
@@ -150,7 +191,7 @@ def dress_up(trims, q, x, path, twin, whole, spots_at):
     a = Track(x, path, whole)
     b = Track(x, twin, whole)
     kind = q["kind"]
-    if kind == "zip":
+    if kind == "zip" and not q.get("hidden"):
         step = 0.0052
         s = np.arange(step / 2, a.long, step)
         for track, side in ((a, 1), (b, -1)):
@@ -159,7 +200,7 @@ def dress_up(trims, q, x, path, twin, whole, spots_at):
             tape = box(0.5 * step, 0.0035, 0.0006)
             trims.add("cotton", "#2b3038", track, s, tape, (0, side * 0.0065, 0.0004))
     elif kind == "buttons":
-        trims.add("horn", q["colour"], a, spots_at * a.long, disc(0.0058, 0.0026), (0, 0.004, 0.001))
+        trims.add("horn", q["colour"], a, spots_at * a.long, disc(0.0058 * q.get("size", 1), 0.0026), (0, 0 if q["fixed"] else 0.004, 0.001))
     elif kind == "hooks":
         trims.add("metal", q["colour"], a, spots_at * a.long, box(0.0012, 0.005, 0.0012), (0, 0, 0.0008))
     elif kind in ("belt", "strap"):
@@ -180,3 +221,12 @@ def dress_up(trims, q, x, path, twin, whole, spots_at):
                 trims.add("metal", q["metal"], a, s, disc(0.0035, 0.002), (0, 0, 0.0045))
     elif kind == "drawstring":
         trims.band("cotton", q["colour"], a, 0.0022, 0.003)
+    elif kind == "ribbon":
+        trims.band("satin", q["colour"], a, q["half"], 0.0016)
+    elif kind in ("seam", "stitch") and "colour" in q:  # thread or piping that is meant to be seen
+        trims.band("cotton", q["colour"], a, min(q["half"], 0.0012), 0.0016)
+    elif kind == "crystals":
+        s = spots(a.long, q["every"] / 100)
+        trims.add("metal", q["colour"], a, s, disc(0.0026, 0.0024, 6), (0, 0.012 if "edge" in q else 0, 0.0008))
+    elif kind == "ruffle":
+        trims.ruffle(q["fabric"], q["colour"], a, q["wide"])

@@ -51,8 +51,9 @@ def whole(long, name, most=2.0, few=6):
 
 
 def as_cut(p):
-    """how long every thread was cut, metres"""
-    return np.linalg.norm(p["edge"] - p["edge_less"][:, None] * p["edge_round"], axis=1)
+    """how long every thread was cut, metres. A recipe that says `snug` cuts what runs around the body so much shorter, or longer below 0"""
+    less = p["edge_less"] + (p["snug"][p["layer"][p["edges"][:, 0].astype(int)].astype(int)] if "snug" in p else 0)
+    return np.linalg.norm(p["edge"] - less[:, None] * p["edge_round"], axis=1)
 
 
 def threads(p, x):
@@ -236,7 +237,8 @@ def listed(who):
 def sewn(who, outfit=None):
     """a file that was made for this character: an outfit, or its body"""
     mine = listed(who)
-    return small(HERE / (mine["body"] if outfit is None else next(o["file"] for o in mine["wear"] if o["id"] == outfit)))
+    about, a = small(HERE / (mine["body"] if outfit is None else next(o["file"] for o in mine["wear"] if o["id"] == outfit)))
+    return about, a if outfit is None else dict(a, snug=np.array([g["snug"] for g in about["garments"]], np.float32))
 
 
 def dressed(who, motion=HERE / "examples/sway.motion.json", wear=None, pictures=45, soft=None, **task):
@@ -291,6 +293,8 @@ def test_wardrobe():
     for who in ("sam", "alex"):
         shapes = [q["shape"] for q in (list_[who], *list_[who].get("also", ()))]  # each is dressed once, with its own files
         said, places = dressed(who, shapes=shapes)
+        limits = {q["id"]: (q.get("loosest", -15), q.get("tightest", 30)) for q in listed(who)["wear"]}
+        assert {q["id"]: (q["loosest"], q["tightest"]) for q in said["listed"]} == limits, (who, said["listed"])
         assert said["fits"] == [[s, True] for s in shapes] and "another version" in said["moved"], (who, said["fits"], said["moved"])
         assert "another version" in said["wrong"] and "no clothes for nobody" in said["stranger"] and "no outfit" in said["unknown"], said
         assert said["suit"] == [None, None, 0, True, False] and said["off"] == [False, None, None], (said["suit"], said["off"])

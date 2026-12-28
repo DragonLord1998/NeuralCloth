@@ -1,0 +1,18 @@
+{
+  "garment": 1,
+  "name": "Wrap dress",
+  "fabric": "silk",
+  "colour": "#24473f",
+  "print": {"pattern": "leaves", "colour": "#d8c08a", "size": 13},
+  "covers": {"from": "neck", "to": "knee + 0.8 cm", "sleeves": "upper arm 86%", "widens": "crotch + 2.7 cm"},
+  "flare": 18.8,
+  "neckline": {"shape": "round", "bend": 1.15, "front": 10.4, "back": 2.3, "side": 8.7},
+  "room": 0.95,
+  "snug": -5,
+  "sewn": [
+    {"kind": "drawstring", "at": "waist", "draw": 16, "colour": "#3f6a5e"},
+    {"kind": "seam", "at": "sides"},
+    {"kind": "seam", "along": [[0.5, "chest + 6 cm"], [-5.1, "chest - 5.5 cm"], [-9.9, "waist + 2.4 cm"]], "colour": "#3f6a5e"},
+    {"kind": "seam", "along": [[-9.9, "waist - 1.4 cm"], [-8.9, "hip"], [-7.1, "crotch + 2.7 cm"], [-11.4, "hem"]], "colour": "#3f6a5e"}
+  ]
+}

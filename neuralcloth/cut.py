@@ -23,8 +23,9 @@ class Piece:
         self.places, self.solid, self.size = places, solid, size
 
 
-def hanging(grid, skin, top, bottom, flare=0.0):
-    """fabric falls straight from the widest place above it: how far every place of the grid is from such a tube"""
+def hanging(grid, skin, top, bottom, flare=0.0, widens=None):
+    """fabric falls straight from the widest place above it: how far every place of the grid is from such a tube. widens: the height from which on
+    it gets wider, usually the top"""
     a = np.linspace(0, 2 * np.pi, WAYS, endpoint=False)
     way = np.stack((np.cos(a), np.sin(a)))
     ny, h = grid.a.shape[1], grid.h
@@ -42,7 +43,8 @@ def hanging(grid, skin, top, bottom, flare=0.0):
             continue
         down = (first - y) * h
         near = 0.02 * (1 - steps(down / 0.05))  # it begins on the body, without a step
-        out[:, y] = ((at - so_far).max(1) - flare * down + near).reshape(len(x), len(z))
+        wider = down if widens is None else max(0.0, widens - (grid.lo[1] + y * h))
+        out[:, y] = ((at - so_far).max(1) - flare * wider + near).reshape(len(x), len(z))
     return out
 
 
@@ -69,7 +71,7 @@ def solid(body, area, below=()):
         start = min(area.top, L["waist"] if c.get("cut", "close") == "close" else L["armpit"] + 2 * k)
         on = trunk & (S.head < 0.3)
         extra = area.room(Places(None, q=np.array([[0.0, start, 0.0]]), limbs=np.zeros((1, 3))))[0]
-        F = np.minimum(F, hanging(g, skin[on], start, area.bottom - 0.08, flare) - extra)
+        F = np.minimum(F, hanging(g, skin[on], start, area.bottom - 0.08, flare, area.widens) - extra)
     if area.hood:  # wide round the head, and running into the shoulders below the neck
         tube = hanging(g, skin[S.head > 0.5], L["top"] + 0.03, L["neck"] - 14 * k) - 1.5 * k
         F = np.minimum(F, tube + 0.7 * np.maximum(L["neck"] + 1 * k - g.places()[..., 1], 0))
@@ -117,12 +119,12 @@ def cut(body, recipe, size=FINE, below=()):
     v, f, q, limbs = mesh.compact(v, f[big[part] > 0.05 * big.max()], q, limbs)
     tags, lines = np.zeros((0, 3), int), []
     for item in recipe.get("sewn", []):
-        for c, where in area.line(item.get("at", "front"), item.get("from"), item.get("to")):
+        for c, where in area.lines(item):
             P = Places(None, q=q, limbs=limbs)
             before = len(tags)
             v, f, _, tags, q, limbs = mesh.split_along(v, f, c(P), tags, len(lines), where(P), (q, limbs))
             if len(tags) == before:
-                raise Problem(f"{recipe.get('name', 'This garment')}: the {item['kind']} at “{item.get('at', 'front')}” lies outside of the fabric")
+                raise Problem(f"{recipe.get('name', 'This garment')}: the {item['kind']} at “{item.get('at', item.get('along', 'front'))}” lies outside of the fabric")
             lines.append(item)
     R = mesh.Remesher(v, f, tags, size, lambda p: F.onto(p, GAP))
     v, f, tags = R.run()

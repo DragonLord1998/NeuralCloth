@@ -190,7 +190,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
 
   return {
     character,
-    outfits: own.wear.map(({ id, name, group, colour }) => ({ id, name, group, colour })),
+    outfits: own.wear.map(({ id, name, group, colour, loosest = -15, tightest = 30 }) => ({ id, name, group, colour, loosest, tightest })),
     wear,
     // the clothes off, down to the suit
     off() {

@@ -5,6 +5,7 @@ clothes.step(turns, places, dt)
 clothes.points, clothes.faces, clothes.parts"""
 
 import json
+import re
 from functools import cached_property
 from pathlib import Path
 import numpy as np
@@ -17,6 +18,7 @@ from .notions import Trims, dress_up
 from .sew import join, sew
 
 DETAIL = {"fine": 0.013, "normal": FINE, "coarse": 0.032}  # metres between the points of the fabric
+PRINTS = ("stripes", "flowers", "leaves")
 GLIDE = 0.8  # seconds from the fitting pose into the first pose
 
 
@@ -48,11 +50,22 @@ def between(a, b, t):
     return a @ (np.eye(3) + np.sin(s) * K + (1 - np.cos(s)) * K @ K)
 
 
+def printed(recipe):
+    """the print of a fabric, as a page gets it: {"pattern": "stripes", "colour": "#7d9cc4", "size": 3} in the recipe"""
+    p = recipe.get("print")
+    if p is None:
+        return None
+    if not isinstance(p, dict) or p.get("pattern") not in PRINTS or not re.fullmatch("#[0-9a-f]{6}", str(p.get("colour"))) or not 0.5 <= float(p.get("size", 0)) <= 60:
+        raise Problem(f"print: name a pattern ({', '.join(PRINTS)}), its colour (#rrggbb) and its size, the centimetres until it repeats, 0.5 to 60")
+    return dict(pattern=p["pattern"], colour2=p["colour"], size=float(p["size"]))
+
+
 class Clothes:
     """
     points   n x 3, metres, in the room: where fabric, belts, buttons and teeth are now
     faces    m x 3
     parts    [(fabric, colour, from, to), ...]: which of the faces are made of what
+    prints   for each of the parts None, or its print: {'pattern', 'colour2', 'size'}; this package hands it on and does not draw it
     cut      n x 3: the same points as they were cut and sewn, for patterns on the fabric
     skin     for every point of the character: how far the clothes press it in, in the numbers of its file (add it like the offset of the body)
     hidden   for every point of the character: it lies under fabric and need not be drawn
@@ -144,15 +157,19 @@ class Clothes:
         self.faces = f
         if self.trims.ready():
             self.trims.without(self.beneath(len(x)))
+            self.trims.first([p[:2] for p in self.parts])
             self.faces = np.concatenate((f, self.trims.f + len(x)))
             self.parts += [(n, c, a + len(f), b + len(f)) for n, c, a, b in self.trims.parts]
         self.faces = self.faces.astype(np.int32)
-        few = []  # a buckle has five bars, but it is one part
-        for name, colour, a, b in self.parts:
-            if few and few[-1][:2] == (name, colour):
+        prints = {q[:2]: printed(r) for q, r in zip(self.parts, self.recipes)}
+        few, self.prints = [], []  # a buckle has five bars, but it is one part
+        for i, (name, colour, a, b) in enumerate(self.parts):
+            p = prints.get((name, colour)) if i >= len(self.recipes) else printed(self.recipes[i])
+            if few and few[-1][:2] == (name, colour) and self.prints[-1] == p:
                 few[-1] = (name, colour, few[-1][2], b)
             else:
                 few.append((name, colour, a, b))
+                self.prints.append(p)
         self.parts = few
         size = self.size / (2 if self.smooth else 1)  # between its points a triangle cuts the corner of a round limb
         own = (

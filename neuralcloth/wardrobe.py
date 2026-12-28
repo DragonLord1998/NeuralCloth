@@ -163,9 +163,10 @@ def known(who=None):
 
 
 def shown(outfit):
-    """what a page can show in a list: the heading it stands under, if it has one, and the colour of its outermost garment"""
+    """what a page can show in a list: the heading it stands under, if it has one, the colour of its outermost garment, and between how many percent it may be
+    made looser and tighter, if it has limits of its own"""
     outer = json.loads((HERE / f"garments/{outfit['garments'][-1]}.json").read_text(encoding="utf-8"))
-    return {k: outfit[k] for k in ("id", "name", "group") if k in outfit} | ({"colour": outer["colour"]} if "colour" in outer else {})
+    return {k: outfit[k] for k in ("id", "name", "group", "loosest", "tightest") if k in outfit} | ({"colour": outer["colour"]} if "colour" in outer else {})
 
 
 def make(characters, only=None, beside=False):

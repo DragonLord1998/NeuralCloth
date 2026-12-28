@@ -1,0 +1,17 @@
+{
+  "garment": 1,
+  "name": "Bodycon dress",
+  "fabric": "neoprene",
+  "colour": "#16171c",
+  "covers": {"from": "neck", "to": "thigh 53%"},
+  "neckline": {"shape": "round", "bend": 3.2, "front": 6.4, "back": 9.2, "side": 9.8},
+  "straps": {"width": 7.3, "armhole": 0.4, "reach": 6},
+  "room": 0.95,
+  "sewn": [
+    {"kind": "seam", "along": [[10.8, "chest + 7.5 cm"], [9.7, "chest"], [7.7, "waist"], [9.7, "hip"], [10.1, "crotch + 2.7 cm"], [10.1, "hem"]], "on": "front", "both": true, "colour": "#2b2d34"},
+    {"kind": "seam", "along": [[10.8, "chest + 7.5 cm"], [9.7, "chest"], [7.7, "waist"], [9.7, "hip"], [10.1, "crotch + 2.7 cm"], [10.1, "hem"]], "on": "back", "both": true, "colour": "#2b2d34"},
+    {"kind": "elastic", "at": "sides", "from": "waist + 5 cm", "width": 1, "draw": 16},
+    {"kind": "elastic", "at": "chest - 7.2 cm", "draw": 10},
+    {"kind": "zip", "at": "back", "to": "waist - 6 cm", "hidden": true}
+  ]
+}

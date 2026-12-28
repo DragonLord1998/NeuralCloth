@@ -1,0 +1,18 @@
+{
+  "garment": 1,
+  "name": "Shirt dress",
+  "fabric": "cotton",
+  "colour": "#f5f3ee",
+  "print": {"pattern": "stripes", "colour": "#7d9cc4", "size": 3},
+  "covers": {"from": "neck", "to": "knee + 3 cm", "sleeves": "elbow + 1 cm", "widens": "crotch + 2.7 cm"},
+  "flare": 16.7,
+  "neckline": {"shape": "neck", "up": 2.6},
+  "room": 0.95,
+  "snug": -6,
+  "sewn": [
+    {"kind": "belt", "at": "waist", "width": 3.1, "draw": 14, "colour": "#8a5630"},
+    {"kind": "buttons", "at": "front", "every": 7.5, "size": 0.8, "colour": "#e9e2d2"},
+    {"kind": "seam", "at": "shoulder - 4 cm", "on": "back", "colour": "#ffffff"},
+    {"kind": "seam", "at": "cuffs", "colour": "#ffffff"}
+  ]
+}

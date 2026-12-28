@@ -1,6 +1,6 @@
 # Roadmap of NeuralCloth
 
-**Status on 28 December 2026:** works, online: three outfits for Alex and four for Sam, which find back to their place after falls, jumps and sitting. More dresses are being sewn.
+**Status on 28 December 2026:** works, online: six outfits for Alex and seven for Sam, which find back to their place after falls, jumps and sitting. Of three more dresses there are the recipes.
 
 This list is brought up to date whenever something of it goes online. "Done" means: tested and online.
 
@@ -13,18 +13,21 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Outfits for several shapes of a character: a page takes the ones that were sewn for the body it draws
 - [x] After a fall, a jump or sitting, clothes go back in a third of a second to where they sat well, and an arm that sticks through a garment is noticed
 - [x] T-shirt with trousers, shirt with skirt, and for Sam hoodie with shorts are in the list again, for all shapes
+- [x] Shirt dress, wrap dress and jumpsuit for Alex and Sam, with prints, belts, buttons, a zip and seams that go from place to place; recipes also know ruffles, crystals, ribbon, a hidden zip and more necklines
 
 ## In progress
 
 - [ ] A tightness slider that glides, from 15 percent looser to 30 percent tighter, with its own limits for each outfit
 - [ ] Hems that do not swing up once more, by up to 6 cm, two seconds after a fall
 - [ ] Waistbands that hold where they sit: trousers slide down by up to 5 cm now until they rest on the hips
-- [ ] Six new dresses: sundress, bodycon dress, evening gown, shirt dress, wrap dress and jumpsuit (first versions sewn)
+- [ ] Sundress, bodycon dress and evening gown: sewn and tried, but not in the list until it is decided how high their armholes and how low the slit of the gown should end
+- [ ] The new dresses on a full body: in a deep squat the suit comes through at the seat of five of them, the hem of the evening gown gets caught between the shins while walking, and its corner beside the slit folds over now and then
 - [ ] [NeDO](https://github.com/zhojyu/nedo) with DAT, rebuilt for WebGPU: single steps match the original, and the dresses run in a page. A limit at the skin and more speed are still missing
 - [ ] Fabric says how hard it presses, so that soft tissue can answer
 
 ## Next
 
+- [ ] Pockets, turned cuffs and a collar with a body of its own for shirt dress and jumpsuit
 - [ ] NeDO on fast graphics cards, today's solver on slower devices, chosen by a short measurement at the start
 - [ ] Arms that no longer catch in the fabric while sitting
 - [ ] Fewer drawn-out threads on the seat in a squat with the light setting: up to 3.5 of 100 at once now

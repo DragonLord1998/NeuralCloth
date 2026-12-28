@@ -1,0 +1,16 @@
+{
+  "garment": 1,
+  "name": "Jumpsuit",
+  "fabric": "linen",
+  "colour": "#66714e",
+  "covers": {"from": "neck", "legs": "ankle + 3 cm", "sleeves": "upper arm 79%"},
+  "neckline": {"shape": "neck", "up": 2.6},
+  "room": 0.95,
+  "snug": -9,
+  "sewn": [
+    {"kind": "belt", "at": "waist", "width": 3.4, "draw": 12, "colour": "#7a4a28", "metal": "#e0ba68"},
+    {"kind": "zip", "at": "front", "to": "waist + 3.6 cm", "colour": "#b59a5a"},
+    {"kind": "seam", "at": "sides", "from": "waist - 3 cm", "colour": "#a9ad86"},
+    {"kind": "seam", "at": "cuffs", "colour": "#a9ad86"}
+  ]
+}

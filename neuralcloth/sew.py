@@ -4,7 +4,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from . import mesh
 from .areas import Problem
-from .notions import HEM, notion, spots
+from .notions import HEM, finish, notion, spots
 
 
 class Sewn:
@@ -28,6 +28,38 @@ def ordered(v, tags, k):
             path = path[::-1]  # from the top down
         out.append((path, whole))
     return sorted(out, key=lambda p: -len(p[0]))
+
+
+def edged(piece):
+    """the open edges that have a finish of their own. A line runs so that the fabric is on its left"""
+    wanted, v, f, out = piece.recipe.get("edges") or {}, piece.v, piece.f, []
+    if not wanted:
+        return out
+    P, rings = piece.places, mesh.loops(f)
+    sides, high = set(map(tuple, mesh.half_edges(f).tolist())), [v[r, 1].mean() for r in rings]
+    skirt = min(high)
+    for r, y in zip(rings, high):
+        low = y < skirt + 0.05 and y < P.y.min() + 0.15 * np.ptp(P.y)
+        kind = "hem" if low else "arms" if abs(v[r, 0].mean()) > 0.05 else "neck"
+        r = r if (int(r[0]), int(r[1])) in sides else r[::-1]
+        for q in finish(kind, wanted[kind]) if kind in wanted else ():
+            path, whole = np.r_[r, r[0]], True
+            if q["kind"] == "crystals":  # they are seen from the front only
+                on = P.z[r] > piece.area.ridge_z
+                if piece.area.neckline["shape"] == "straight":  # and not on the straps
+                    on &= np.abs(P.x[r]) < 0.96 * piece.area.neckline["side"] * piece.area.w
+                if not on.all():
+                    first = np.flatnonzero(on & ~np.roll(on, 1))[0]
+                    path, whole = np.roll(r, -first)[: np.argmin(np.r_[np.roll(on, -first), False])], False
+            if len(path) < 3:
+                continue
+            q |= dict(fabric=piece.recipe.get("fabric", "cotton"), colour=q["colour"] or piece.recipe.get("colour"))
+            long = np.linalg.norm(np.diff(v[path], axis=0), axis=1).sum()
+            out.append(dict(q, path=path, whole=whole, long=long, spots=np.zeros(0)))
+    unknown = set(wanted) - {"neck", "arms", "hem"}
+    if unknown:
+        finish(unknown.pop(), {})
+    return out
 
 
 def governed(t, at):
@@ -57,8 +89,9 @@ def sew(piece):
                 for a, b, c in zip(path.tolist(), lets, t):
                     rows[a] = (len(S.zips), b, c)
                 line["zip"] = len(S.zips)
-                S.zips.append(dict(kind=q["kind"], garment=name, at=str(item.get("at", "front")), long=s[-1], open=q["open"]))
+                S.zips.append(dict(kind=q["kind"], garment=name, at=str(item.get("at", item.get("on", "front"))), long=s[-1], open=q["open"]))
             lines.append(line)
+    lines += edged(piece)
     g, origin = mesh.open_up(f, n, np.concatenate(cuts)) if cuts else (f.copy(), np.arange(n))
     new = np.arange(n, len(origin))
     closed = np.array([a in rows for a in origin[new].tolist()], bool)

@@ -1,6 +1,6 @@
 # Recipes
 
-A recipe is a small JSON file. It says where a garment begins and ends **on the body**, not how many centimetres it has. So the same file fits everybody: the places are looked up on the character that will wear it. `garments/` holds nine of them; copy one and change it.
+A recipe is a small JSON file. It says where a garment begins and ends **on the body**, not how many centimetres it has. So the same file fits everybody: the places are looked up on the character that will wear it. `garments/` holds fifteen of them; copy one and change it.
 
 ```json
 {
@@ -37,12 +37,15 @@ Centimetres are meant for a body 1.70 m tall. On others they grow or shrink with
 | `covers.legs` | instead of `to`: it has two legs, and they end here |
 | `covers.sleeves` | sleeves up to here; without it there are armholes |
 | `covers.hood` | `true`: a hood around the head |
-| `neckline` | `shape`: `round`, `v`, `square` or `straight`; `front`, `back`: how deep, `side`: how far from the middle it meets the shoulder, all in cm. `"collar": 3` instead: it goes 3 cm up the neck |
-| `straps` | for garments without sleeves: `width` of the shoulder part and how far the `armhole` goes below the armpit, in cm |
+| `covers.widens` | the height from which on `flare` counts, instead of the waist: close over the hips and wide below |
+| `neckline` | `shape`: `round`, `v`, `square` or `straight`; `front`, `back`: how deep, `side`: how far from the middle it meets the shoulder, all in cm. `"collar": 3` instead: it goes 3 cm up the neck. Shape `neck` is a ring close around the foot of the neck that ends `up` cm above it, also on somebody whose shoulders are high. `bend` (round): 2 is a circle, 8 nearly a square, 1 a V. `dip` (straight): so many cm lower in the middle of the front |
+| `straps` | for garments without sleeves: `width` of the shoulder part and how far the `armhole` goes below the armpit, in cm. `reach`: so many cm in front of the shoulder it ends, so that it does not cut into a full chest |
 | `cut` | `close` (usual) follows the body; `straight` falls straight down from the chest |
 | `flare` | degrees by which a skirt or dress gets wider downwards |
 | `room` | cm between body and fabric beyond the least that is needed, 0 to 5: one number, or by place: `chest`, `waist`, `hip`, `hem`, `thigh`, `knee`, `ankle`, `sleeves`, `cuffs`, and `all` for the rest |
 | `snug` | percent by which it is tighter than cut, 0 to 30, or looser, down to -15 |
+| `edges` | a finish for the open edges `neck`, `arms`, `hem`: `{"ruffle": 2}` is a ruffle of 2 cm, `{"crystals": 1}` has one every centimetre of the front; `colour`, if it is not that of the fabric. Both are only drawn, the fabric moves as if they were not there |
+| `print` | `{"pattern": "stripes", "colour": "#7d9cc4", "size": 3}`: `stripes`, `flowers` or `leaves` in a second colour, repeated every `size` cm. Handed on as the fifth entry of a part in `clothes.parts`; whoever draws the fabric has to know prints, or it is plain |
 
 ## Fabrics
 
@@ -54,14 +57,16 @@ Every entry of `sewn` has a `kind` and a place `at`.
 
 | Kind | What it does |
 | --- | --- |
-| `zip` | can be opened, from the top down |
-| `buttons`, `hooks` | can be opened, one after the other; `every`: cm between two |
+| `zip` | can be opened, from the top down; `"hidden": true`: its teeth are not seen |
+| `buttons`, `hooks` | can be opened, one after the other; `every`: cm between two; `size` of buttons, 1 is usual; `"fixed": true`: only sewn on, they open nothing |
 | `slit` | stays open |
 | `elastic`, `drawstring` | draws the fabric in; `width` in cm, `draw`: by how many percent |
 | `belt` | the same, stiffer, with a buckle in front; also `metal` for its colour |
 | `strap` | a leather strap |
-| `seam`, `stitch` | makes the fabric stiffer along the line |
+| `seam`, `stitch` | makes the fabric stiffer along the line; with a `colour` one sees its thread |
+| `ribbon` | a flat band of `width` cm |
+| `crystals` | small shining stones, one every `every` cm |
 
-`at` is one of `front`, `back`, `front + 6 cm` (to the character's left), `sides`, `over the shoulders` (from the back over both shoulders to the front), `top`, `hem`, `cuffs`, or any place from the table above, for a line around the body or both limbs. Lines that run up and down may have `from` and `to`. `colour` and, for things that open, `open` (0 to 1) can be added.
+`at` is one of `front`, `back`, `front + 6 cm` (to the character's left), `sides`, `over the shoulders` (from the back over both shoulders to the front), `top`, `hem`, `cuffs`, or any place from the table above, for a line around the body or both limbs. Lines that run up and down may have `from` and `to`. `"on": "front"` or `"back"` keeps only that half of a line. Instead of `at`, `"along": [[10, "chest"], [7, "waist"], [12, "hem"]]` goes from place to place, from the top down: cm to the character's left and a height; it runs in front or, with `"on": "back"`, behind, and with `"both": true` on both sides of the middle. `colour` and, for things that open, `open` (0 to 1) can be added.
 
 Every outer edge is hemmed without being told.
