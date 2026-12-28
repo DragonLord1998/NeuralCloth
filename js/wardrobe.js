@@ -25,22 +25,36 @@ export const SETTINGS = {
 const SLOW = 0.028,
   QUICK = 0.018;
 
+// A server that is busy (429, 5xx), or no answer at all: seconds to wait before each new try. Anything else, such as 404, will not get better
+const AGAIN = [0.5, 1.5, 4];
+
+// read: what to do with the answer. It belongs to the try, because a file can also break off halfway
+async function load(url, read, how) {
+  for (let k = 0; ; k++) {
+    let why;
+    try {
+      const answer = await fetch(url, how);
+      if (answer.ok) return await read(answer);
+      why = answer.status;
+    } catch (error) {
+      why = error.message;
+    }
+    if (k === AGAIN.length || (typeof why === 'number' && why !== 429 && why < 500)) throw new Error(`${url} cannot be loaded (${why})`);
+    await new Promise((go) => setTimeout(go, 1000 * AGAIN[k]));
+  }
+}
+
 const hex = (bytes) => [...new Uint8Array(bytes)].map((v) => v.toString(16).padStart(2, '0')).join('');
 
 // character: its name in browser.json. glb: the bytes of the character that the page draws, or their SHA-256: then it is an error if the clothes were
 // made for another version of it. from: where the files lie, if not beside this module
 export async function openWardrobe(device, { character, glb = null, setting = 'auto', from = HERE }) {
-  const load = async (file, how) => {
-    const answer = await fetch(new URL(file, from), how);
-    if (!answer.ok) throw new Error(`${file} cannot be loaded (${answer.status})`);
-    return answer;
-  };
-  const list = (await (await load('browser.json', { cache: 'no-cache' })).json()).outfits,
+  const list = (await load(new URL('browser.json', from), (answer) => answer.json(), { cache: 'no-cache' })).outfits,
     own = list[character];
   if (!own) throw new Error(`there are no clothes for ${character}, only for ${Object.keys(list).join(' and ')}`);
   if (glb && typeof glb !== 'string') glb = globalThis.crypto?.subtle ? hex(await crypto.subtle.digest('SHA-256', glb)) : null;
   if (glb && glb !== own.glb) throw new Error(`the clothes were made for another version of ${character}`);
-  const small = async ({ file, sum }) => readSmall(await (await load(`${file}?${sum}`)).arrayBuffer());
+  const small = async ({ file, sum }) => readSmall(await load(new URL(`${file}?${sum}`, from), (answer) => answer.arrayBuffer()));
   const body = await small({ file: own.body, sum: own.sum }),
     points = body.own.length;
   const nothing = device.createBuffer({

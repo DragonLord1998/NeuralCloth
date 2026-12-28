@@ -241,6 +241,23 @@ def dressed(who, motion=HERE / "examples/sway.motion.json", wear=None, pictures=
         return said, {o: np.fromfile(d / f"{o}.bin", np.float32).reshape(2 if o == "leap" else pictures, -1, 4)[:, :, :3] for o in names}
 
 
+def test_loading_again():
+    """a busy server or none at all is asked three times more, a file that is not there only once"""
+    out = subprocess.run(
+        [os.environ.get("NODE", "node"), str(HERE / "tests/loading.mjs")], capture_output=True, text=True, timeout=60, check=True
+    ).stdout
+    got = {q["name"]: q for q in map(json.loads, out.splitlines())}
+    for name, read, waited in [
+        ("busy_then_good", True, [500, 1500]),
+        ("silent_then_good", True, [500, 1500, 4000]),
+        ("always_busy", False, [500, 1500, 4000]),
+        ("gone", False, []),
+    ]:
+        q = got[name]
+        assert q["read"] == read and q["waited"] == waited and q["asked"] == len(waited) + 1, q
+    assert "404" in got["gone"]["said"] and "503" in got["always_busy"]["said"], got
+
+
 def test_wardrobe():
     """the ready outfits, for both characters: nothing crosses, and the page goes on drawing while clothes are changed"""
     for who in ("sam", "alex"):
