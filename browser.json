@@ -35,6 +35,9 @@
           "sum": "0e013c0b9541",
           "wear": [
             {"id": "dress", "name": "Dress", "group": "Dresses", "loosest": -2, "tightest": 20, "colour": "#1f6f78", "file": "outfits/alex-4e1e2b4c/dress.cloth", "sum": "7aac6f93cbee"},
+            {"id": "sundress", "name": "Sundress", "group": "Dresses", "loosest": 0, "tightest": 10, "colour": "#f6e7c8", "file": "outfits/alex-4e1e2b4c/sundress.cloth", "sum": "77dced256bb7"},
+            {"id": "bodycon_dress", "name": "Bodycon dress", "group": "Dresses", "loosest": 0, "tightest": 10, "colour": "#16171c", "file": "outfits/alex-4e1e2b4c/bodycon_dress.cloth", "sum": "bfcece0ea382"},
+            {"id": "evening_gown", "name": "Evening gown", "group": "Dresses", "loosest": 0, "tightest": 10, "colour": "#5c1029", "file": "outfits/alex-4e1e2b4c/evening_gown.cloth", "sum": "20e0237eead7"},
             {"id": "shirt_dress", "name": "Shirt dress", "group": "Dresses", "loosest": -9, "tightest": 30, "colour": "#f5f3ee", "file": "outfits/alex-4e1e2b4c/shirt_dress.cloth", "sum": "461afa35d2c5"},
             {"id": "wrap_dress", "name": "Wrap dress", "group": "Dresses", "loosest": -10, "tightest": 30, "colour": "#24473f", "file": "outfits/alex-4e1e2b4c/wrap_dress.cloth", "sum": "c210de081ef3"},
             {"id": "jumpsuit", "name": "Jumpsuit", "group": "Dresses", "loosest": -6, "tightest": 30, "colour": "#66714e", "file": "outfits/alex-4e1e2b4c/jumpsuit.cloth", "sum": "c9080bb0c9ab"},
@@ -52,6 +55,9 @@
       "sum": "29d1f081bcf8",
       "wear": [
         {"id": "dress", "name": "Dress", "group": "Dresses", "loosest": -2, "tightest": 30, "colour": "#1f6f78", "file": "outfits/sam/dress.cloth", "sum": "77ddde4b9d4a"},
+        {"id": "sundress", "name": "Sundress", "group": "Dresses", "loosest": 0, "tightest": 10, "colour": "#f6e7c8", "file": "outfits/sam/sundress.cloth", "sum": "aefe5e61babb"},
+        {"id": "bodycon_dress", "name": "Bodycon dress", "group": "Dresses", "loosest": 0, "tightest": 10, "colour": "#16171c", "file": "outfits/sam/bodycon_dress.cloth", "sum": "4f81f2f677cf"},
+        {"id": "evening_gown", "name": "Evening gown", "group": "Dresses", "loosest": 0, "tightest": 10, "colour": "#5c1029", "file": "outfits/sam/evening_gown.cloth", "sum": "fa023ee9facb"},
         {"id": "shirt_dress", "name": "Shirt dress", "group": "Dresses", "loosest": -9, "tightest": 30, "colour": "#f5f3ee", "file": "outfits/sam/shirt_dress.cloth", "sum": "5789f7adeff0"},
         {"id": "wrap_dress", "name": "Wrap dress", "group": "Dresses", "loosest": -10, "tightest": 30, "colour": "#24473f", "file": "outfits/sam/wrap_dress.cloth", "sum": "5d9306e8a5c3"},
         {"id": "jumpsuit", "name": "Jumpsuit", "group": "Dresses", "loosest": -6, "tightest": 30, "colour": "#66714e", "file": "outfits/sam/jumpsuit.cloth", "sum": "7282a8a85242"},

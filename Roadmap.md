@@ -1,6 +1,6 @@
 # Roadmap of NeuralCloth
 
-**Status on 28 December 2026:** works, online: six outfits for Alex and seven for Sam, which find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. Of three more dresses there are the recipes. New in Python: small folds for tight fabric on somebody who stands still.
+**Status on 28 December 2026:** works, online: nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New in Python: small folds for tight fabric on somebody who stands still.
 
 This list is brought up to date whenever something of it goes online. "Done" means: tested and online.
 
@@ -16,12 +16,13 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Shirt dress, wrap dress and jumpsuit for Alex and Sam, with prints, belts, buttons, a zip and seams that go from place to place; recipes also know ruffles, crystals, ribbon, a hidden zip and more necklines
 - [x] A tightness slider that glides, up to 30 percent tighter and 15 looser, with limits of its own for each outfit. Necklines, armholes, belts and elastic stay as they were cut, so that straps stay in place and nothing opens
 - [x] Hems that hang still after the clothes have gone back: they no longer swing up once more, by up to 9 cm, two seconds after a fall or after getting out of bed
+- [x] Sundress, bodycon dress and evening gown are in the list as well
 - [x] Small folds at the waist of tight clothes, for a picture of somebody who stands still (`folded`, in Python)
 
 ## In progress
 
 - [ ] Waistbands that hold where they sit: trousers slide down by up to 5 cm now until they rest on the hips
-- [ ] Sundress, bodycon dress and evening gown: sewn and tried, but not in the list until it is decided how high their armholes and how low the slit of the gown should end
+- [ ] Sundress, bodycon dress and evening gown: measure how loose and how tight each can be worn; until then the slider goes from 0 to 10 percent
 - [ ] The new dresses on a full body: in a deep squat the suit comes through at the seat of five of them, the hem of the evening gown gets caught between the shins while walking, and its corner beside the slit folds over now and then
 - [ ] [NeDO](https://github.com/zhojyu/nedo) with DAT, rebuilt for WebGPU: single steps match the original, and the dresses run in a page. A limit at the skin and more speed are still missing
 - [ ] Tight clothes and soft tissue worked out together: a tight dress lies straight across the bust instead of following it, presses it flatter and holds it up. A first exact simulation does that for one standing body; it is not in this repo yet

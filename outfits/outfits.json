@@ -1,8 +1,8 @@
 [
   { "id": "dress", "name": "Dress", "group": "Dresses", "loosest": -2, "tightest": { "alex": 20, "sam": 30 }, "garments": ["dress"] },
-  { "id": "sundress", "name": "Sundress", "group": "Dresses", "for": [], "garments": ["sundress"] },
-  { "id": "bodycon_dress", "name": "Bodycon dress", "group": "Dresses", "for": [], "garments": ["bodycon_dress"] },
-  { "id": "evening_gown", "name": "Evening gown", "group": "Dresses", "for": [], "garments": ["evening_gown"] },
+  { "id": "sundress", "name": "Sundress", "group": "Dresses", "loosest": 0, "tightest": 10, "garments": ["sundress"] },
+  { "id": "bodycon_dress", "name": "Bodycon dress", "group": "Dresses", "loosest": 0, "tightest": 10, "garments": ["bodycon_dress"] },
+  { "id": "evening_gown", "name": "Evening gown", "group": "Dresses", "loosest": 0, "tightest": 10, "garments": ["evening_gown"] },
   { "id": "shirt_dress", "name": "Shirt dress", "group": "Dresses", "loosest": -9, "tightest": 30, "garments": ["shirt_dress"] },
   { "id": "wrap_dress", "name": "Wrap dress", "group": "Dresses", "loosest": -10, "tightest": 30, "garments": ["wrap_dress"] },
   { "id": "jumpsuit", "name": "Jumpsuit", "group": "Dresses", "loosest": -6, "tightest": 30, "garments": ["jumpsuit"] },

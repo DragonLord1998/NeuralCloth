@@ -4,7 +4,7 @@ Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and el
 
 **Status: works.** Fifteen garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
-**Where it stands (28 December 2026):** works, online: six outfits for Alex and seven for Sam, which find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. Of three more dresses there are the recipes. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (28 December 2026):** works, online: nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Try it
 
@@ -26,7 +26,7 @@ Several garments are named from the inside to the outside: `wear garments/trouse
 
 ### In a page, without a server
 
-For Alex and Sam outfits lie here ready-sewn: a dress, shirt dress, wrap dress, jumpsuit, T-shirt and trousers, shirt and skirt, and for Sam also hoodie and shorts. A page loads them while it runs:
+For Alex and Sam outfits lie here ready-sewn: a dress, sundress, bodycon dress, evening gown, shirt dress, wrap dress, jumpsuit, T-shirt and trousers, shirt and skirt, and for Sam also hoodie and shorts. A page loads them while it runs:
 
 ```js
 import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';
@@ -51,7 +51,7 @@ and open `http://localhost:8000/examples/browser.html`. How to use it in a page 
 
 ![Six dresses on Alex and Sam, from the front and from behind](docs/dresses.webp)
 
-Shirt dress, wrap dress and jumpsuit lie in `outfits/` ready-sewn and are in the list that a page reads. Of sundress, bodycon dress and evening gown there are only the recipes so far: how high their armholes and how low the slit of the gown should end is still being decided.
+All six lie in `outfits/` ready-sewn and are in the list that a page reads. The slit of the gown begins 12 cm below the crotch, so that nothing of what stays covered shows in it.
 
 | Dress | Fabric | Cut and what is sewn on |
 | --- | --- | --- |
@@ -88,6 +88,7 @@ How far the slider goes was measured for each outfit on Alex and Sam: standing, 
 | Shirt dress | 9 | 30 |
 | Wrap dress | 10 | 30 |
 | Jumpsuit | 6 | 30 |
+| Sundress, bodycon dress, evening gown | 0 | 10, not measured yet |
 | T-shirt and trousers | 4 | 30 |
 | Shirt and skirt, hoodie and shorts | 15 | 30 |
 

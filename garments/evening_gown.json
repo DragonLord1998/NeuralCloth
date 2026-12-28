@@ -15,6 +15,6 @@
     {"kind": "seam", "along": [[10.1, "chest + 5 cm"], [9.4, "chest - 2 cm"], [7.3, "waist + 0.8 cm"]], "on": "front", "both": true},
     {"kind": "seam", "along": [[10.1, "chest + 5 cm"], [9.4, "chest - 2 cm"], [7.3, "waist + 0.8 cm"]], "on": "back", "both": true},
     {"kind": "zip", "at": "back", "to": "hip", "hidden": true},
-    {"kind": "slit", "along": [[10.8, "crotch + 7.3 cm"], [11.1, "crotch + 2.7 cm"], [19.7, "hem"]], "on": "front"}
+    {"kind": "slit", "along": [[13.2, "crotch - 12 cm"], [19.7, "hem"]], "on": "front"}
   ]
 }
