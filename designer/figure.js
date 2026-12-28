@@ -20,12 +20,14 @@ const bump = (p, at, wide) => Math.exp(-(((((p - at + 1.5) % 1) - 0.5) / wide) *
 const POSES = {
   Stand: { lower: 1.25, swing: 0.04, twist: 0.3, elbow: 0.26, inward: 0.2 },
   Relaxed: { lower: [1.26, 1.22], swing: [0.02, 0.1], twist: 0.35, elbow: [0.24, 0.44], inward: [0.22, 0.26], leg: [0.02, 0.1], out: [0.03, 0.1], knee: [0.02, 0.2], roll: 0.045, lean: -0.05, yaw: 0.05 },
-  'Hands on hips': { lower: 0.72, swing: -0.28, twist: 1.15, elbow: 1.72, out: 0.06, hand: 0.35 },
+  'Hands on hips': { lower: 0.77, swing: -0.45, twist: 1.14, elbow: 1.73, inward: -0.19, out: 0.06, hand: 0.59 },
   'Arms out': { lower: 0.03, elbow: 0.04 },
   'Arms up': { lower: -1.02, swing: 0.1, elbow: 0.24, collar: 0.24 },
   'One step': { lower: 1.22, swing: [-0.26, 0.3], twist: 0.2, elbow: [0.2, 0.42], inward: 0.16, leg: [0.42, -0.24], knee: [0.1, 0.16], foot: [-0.1, 0.34], yaw: -0.05 },
   'Bend down': { lower: 1.12, swing: 0.72, twist: 0.1, elbow: 0.22, bend: 0.95, leg: -0.02, knee: 0.12, foot: 0 },
 };
+// Hands that end up behind the body would go straight through it: on the way there and back the arms go this much further out, and are straighter
+const AROUND = { 'Hands on hips': { lower: -0.28, elbow: -0.35, swing: -0.1 } };
 export const POSE_NAMES = Object.keys(POSES);
 export const MOVE_NAMES = ['Walk', 'Twirl'];
 const EMPTY = { lower: 1.23, swing: 0, twist: 0, elbow: 0, inward: 0, hand: 0, collar: 0, leg: 0, out: 0, knee: 0, foot: 0, roll: 0, lean: 0, yaw: 0, bend: 0, nod: 0, side: 0, rise: 0 };
@@ -100,6 +102,7 @@ export class Figure {
   // one of POSE_NAMES or 'Walk'; 'Twirl' happens once, whatever else they do
   does(name) {
     if (name === 'Twirl') return void (this.spin ||= { since: 0, from: this.facing });
+    this.around = AROUND[name] ? { ...AROUND[name], there: true } : AROUND[this.name];
     this.name = name;
     this.from = this.pose;
     this.u = 0;
@@ -117,6 +120,10 @@ export class Figure {
     this.u = Math.min(1, this.u + dt / 1.1);
     const u = this.u * this.u * (3 - 2 * this.u);
     this.pose = u < 1 ? mixed(this.from, goal, u) : goal;
+    if (u < 1 && this.around) {
+      const far = Math.sin(Math.PI * (this.around.there ? u : 1 - u) ** 2);
+      for (const k of ['lower', 'elbow', 'swing']) this.pose[k] = this.pose[k].map((v) => v + far * this.around[k]);
+    }
     let open = 0;
     if (this.spin) {
       const long = 2.6,

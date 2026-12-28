@@ -207,14 +207,25 @@ try {
     say(await takes('nedo'), 'NeDO: and takes them again');
     await p.evaluate(() => void designer.on.wear('tshirt_trousers'));
     await settled(0, 90000);
-    await p.waitForTimeout(2500);
+    say(await takes('nedo'), 'NeDO: takes clothes with sleeves too');
+    await p.evaluate(() => designer.on.does('Walk'));
+    await pictures(20);
+    a = await now();
+    say(sits(a) && (await works()) === 'nedo', `NeDO: and keeps them in the walk: ${(100 * a.state.off).toFixed(1)} % off, ${a.state.crossed} crossed`);
+    // two losses in a short time, as when an arm goes into the body
+    for (let k = 0; k < 2; k++) {
+      await takes('nedo');
+      await p.evaluate(() => void (designer.wear.wardrobe.clothes.state.lost = true));
+      await pictures(3);
+    }
+    await p.waitForTimeout(1500);
     await p.locator('#more').click();
-    const sleeves = await p.evaluate(() => [designer.wear.wardrobe.clothes.sleeves, designer.wear.wardrobe.works, document.querySelector('#solver-now').textContent]);
-    say(sleeves[0] && sleeves[1] !== 'nedo' && /sleeves/.test(sleeves[2]), 'NeDO: leaves clothes with sleeves to the quick solver, and the menu says so');
+    const left = await p.evaluate(() => [designer.wear.wardrobe.left, designer.wear.wardrobe.works, document.querySelector('#solver-now').textContent]);
+    say(left[0] && left[1] !== 'nedo' && /twice/.test(left[2]), 'NeDO: lets go of clothes it lost twice, and the menu says so');
     await p.locator('#more').click();
-    await p.evaluate(() => void designer.on.wear('dress'));
+    await p.evaluate(() => (designer.on.does('Relaxed'), void designer.on.wear('dress')));
     await settled(0, 90000);
-    say(await takes('nedo'), 'NeDO: and goes on with a dress without them');
+    say(await takes('nedo'), 'NeDO: and goes on with the next ones');
     await p.locator('#more').click();
     await p.locator('[data-solver=auto]').click();
     await pictures(3);

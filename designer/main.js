@@ -218,15 +218,15 @@ function solver(name) {
   solverNow();
 }
 function solverNow() {
-  const { setting, works, refused, worn, clothes } = wear.wardrobe,
+  const { setting, works, refused, worn, left } = wear.wardrobe,
     rides = works === 'nedo';
   for (const b of document.querySelectorAll('[data-solver]')) b.ariaPressed = String(b.dataset.solver === setting);
   const text = !worn
     ? 'Alex wears only the suit.'
     : setting === 'auto'
       ? 'The solver of this page moves the cloth. It runs on every device.'
-      : clothes?.sleeves && !refused
-        ? 'The quick solver moves the cloth. NeDO + DAT does not do sleeves yet, only dresses without them.'
+      : left
+        ? 'The quick solver moves the cloth. NeDO + DAT lost hold of these clothes twice, so it waits for the next ones.'
         : setting === 'nedo'
         ? rides
           ? 'A small neural network moves the cloth, and DAT keeps it from running through anything.'

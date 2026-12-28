@@ -252,6 +252,10 @@ function restOf(p, own, tighter, share) {
 // through fabric more than this often
 const OFF = { astray: 0.04, drawn: 0.03, crossed: 10, stretched: 0.015, spikes: 0.002, there: 0.01 }; // the last three: drawn out in movement, at rest, and
 // where they would go back to
+const TAU = 2 * Math.PI;
+const RIDES = { astray: 3, trouble: 0.5 }; // NeDO lets fabric lie where it comes to lie, without a thread running through anything: so many times as much of it may be far
+// from its place, and it is off by so much before that counts in the long run; 0.05 without it
+const WHIRLS = { from: 2.5, after: 0.8 }; // radians a second from which on a skirt flies out, and seconds until it has come down again
 const GLIDES = 0.3; // seconds in which clothes get tighter
 const LOOSENS = 0.3; // so much wider do they get in a second at most: fabric that grows faster than it can spread crumples, and the hem turns in
 // How the fabric goes along with the bones, see `place` in clothes.wgsl.js. In the file every point goes with the skin that is nearest to it. Between
@@ -469,25 +473,6 @@ function bonesOfLimbs(p, hands, hips) {
     }
   }
   return out;
-}
-
-// whether they have sleeves: some of the fabric lies on the outside of an upper arm, further down than a shoulder strap does
-function hasSleeves(p, hands) {
-  const at = (j) => [0, 1, 2].map((r) => dot4(p.fitting, 12 * j + 4 * r, p.joints, 3 * j));
-  return hands.some((h) => {
-    const fore = p.parent[h] - 1,
-      from = at(p.parent[fore] - 1),
-      d = at(fore).map((v, q) => v - from[q]),
-      long = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
-    let many = 0;
-    for (let i = 0; i < p.x.length; i += 3) {
-      const e = from.map((v, q) => p.x[i + q] - v),
-        t = (e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / long,
-        aside = e.map((v, q) => v - t * d[q]);
-      if (t > 0.3 && t < 1 && Math.hypot(...aside) < 0.12 && aside[0] * Math.sign(from[0]) > 0.01) many++;
-    }
-    return many > 8;
-  });
 }
 
 function rodOf(p, h) {
@@ -850,6 +835,8 @@ export async function createClothes(device, prepared, options = {}) {
     calm = 0, // for so many seconds hardly anything has moved
     upright = false, // about as in the fitting pose, on their feet
     highWas = 0,
+    facedWas = 0,
+    whirls = 0, // for so many seconds they still count as whirling round
     rises = false, // they are getting up, or have come up and not gone down again
     tall = 0, // for so many seconds they have stood quite upright
     alone = 0, // for so many seconds of that they are left to fall down by themselves
@@ -865,6 +852,10 @@ export async function createClothes(device, prepared, options = {}) {
     const [high, straight] = bones ? stands(bones) : [0, 0],
       lands = Math.abs(high - highWas) > 0.5 * dt; // or takes off
     if (Math.abs(high - highWas) > 0.1 * dt) rises = high > highWas;
+    const faced = bones ? Math.atan2(bones[12 * about.hips + 2], bones[12 * about.hips + 10]) : 0,
+      round = Math.abs(faced - facedWas);
+    whirls = Math.min(round, TAU - round) > WHIRLS.from * dt ? WHIRLS.after : Math.max(0, whirls - dt);
+    facedWas = faced;
     highWas = high;
     upright = high > 0.85 && straight > 0.9;
     tall = upright && high >= 0.95 ? tall + dt : 0;
@@ -898,18 +889,18 @@ export async function createClothes(device, prepared, options = {}) {
             patience *= 2;
             return;
           }
-          // with both arms up there may be no better place to go to
-          if (there >= OFF.there || lands || high > 1.04) return;
+          // with both arms up there may be no better place to go to, and in a twirl a skirt is meant to be somewhere else. Without NeDO it would tangle there
+          if (there >= OFF.there || lands || high > 1.04 || (rides && whirls > 0)) return;
           if (over) {
             shaken = sat = false;
             [trouble, patience, tries] = [0, 1, 0];
-            state.lost = true;
+            if (!rides || state.off >= 0.05) state.lost = true; // NeDO mostly brings them through that whole
             return;
           }
           const still = calm >= RESTS,
-            seen = Math.max(state.astray / OFF.astray, state.drawn / OFF.stretched, state.through),
+            seen = Math.max(slipped(), state.drawn / OFF.stretched, state.through),
             now = still ? Math.max(seen, state.drawn / OFF.spikes, state.crossed / OFF.crossed) : seen;
-          trouble = now >= 1 ? trouble + (still ? 1 : 0.5) : state.off >= 0.05 ? trouble + 0.1 : 0;
+          trouble = now >= 1 ? trouble + (still ? 1 : 0.5) : state.off >= (rides ? RIDES.trouble : 0.05) ? trouble + 0.1 : 0;
           if (!trouble) [patience, tries] = [1, 0];
           if (trouble < patience) return;
           trouble = 0;
@@ -942,6 +933,7 @@ export async function createClothes(device, prepared, options = {}) {
     const o = 12 * about.hips + 4;
     return [hipsOf(bones)[1] / hipsOf(p.fitting)[1], [0, 1, 2].reduce((s, k) => s + bones[o + k] * p.fitting[o + k], 0)];
   }
+  const slipped = () => state.astray / (OFF.astray * (rides ? RIDES.astray : 1));
   async function told() {
     const [far, drawn, both] = new Int32Array((await read(A, checkedAt, slipsAt - checkedAt)).buffer),
       crossed = both & 0xffff;
@@ -950,7 +942,7 @@ export async function createClothes(device, prepared, options = {}) {
     there = (drawn >> 16) / m;
     state.crossed = crossed;
     state.through = both >> 16;
-    state.off = Math.max(state.astray / OFF.astray, state.drawn / OFF.drawn, crossed / OFF.crossed, state.through);
+    state.off = Math.max(slipped(), state.drawn / OFF.drawn, crossed / OFF.crossed, state.through);
   }
 
   // The way of the hips without what leads towards a box closer than 0.35 m. Where a thread has to wait it goes with the hips, see `partly`, and would go into
@@ -1395,8 +1387,6 @@ export async function createClothes(device, prepared, options = {}) {
       nedo?.end();
       nedo = null;
     },
-    // sleeves are not for NeDO yet: an arm that swings into the chest takes them along, and it finds no way out again
-    sleeves: hasSleeves(p, about.hands || []),
     // whether NeDO has moved the fabric in the last picture
     get rides() {
       return rides;

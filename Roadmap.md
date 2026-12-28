@@ -21,15 +21,16 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] A [cloth designer](https://dragonlord1998.github.io/NeuralCloth/designer/) in the browser: clothes, fabric, colour, pattern, fit, poses, wind and water, with layouts of its own for iPhone and iPad
 - [x] Ready-sewn outfits out of any of the 17 fabrics: weight, stretch, folds and friction change with it
 - [x] The address of this repo opens the cloth designer
-- [x] [NeDO](https://github.com/zhojyu/nedo) with DAT moves dresses without sleeves in the cloth designer, by way of [NeDO-Web-Sim](https://github.com/scottstts/NeDO-Web-Sim): by itself where the graphics card is fast enough, or chosen in the menu
+- [x] [NeDO](https://github.com/zhojyu/nedo) with DAT moves the clothes in the cloth designer, with sleeves too, by way of [NeDO-Web-Sim](https://github.com/scottstts/NeDO-Web-Sim): by itself where the graphics card is fast enough, or chosen in the menu
 - [x] Every ready outfit has a picture that a page can show in its list, for Alex and for Sam (`wardrobe.outfits[…].picture`)
+- [x] Cloth designer: with hands on hips the hands lie on the hips. They were 8 cm inside, and pulled the dress up
 
 ## In progress
 
 - [ ] Waistbands that hold where they sit: trousers slide down by up to 5 cm now until they rest on the hips
 - [ ] Sundress, bodycon dress and evening gown: measure how loose and how tight each can be worn; until then the slider goes from 0 to 10 percent
 - [ ] The new dresses on a full body: in a deep squat the suit comes through at the seat of five of them, the hem of the evening gown gets caught between the shins while walking, and its corner beside the slit folds over now and then
-- [ ] NeDO on a page: clothes with sleeves, once the arms no longer swing into the chest; measured on fast graphics cards and on an iPad with M4
+- [ ] NeDO on a page: measured on fast graphics cards and on an iPad with M4
 - [ ] Tight clothes and soft tissue worked out together: a tight dress lies straight across the bust instead of following it, presses it flatter and holds it up. A first exact simulation does that for one standing body; it is not in this repo yet
 - [ ] Fabric says how hard it presses, so that soft tissue can answer
 

@@ -8,7 +8,7 @@ Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and el
 
 **Status: works.** Fifteen garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
-**Where it stands (29 December 2026):** works, online: a cloth designer in the browser, and nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New: on fast devices [NeDO with DAT](#nedo-with-dat-on-a-page) moves dresses without sleeves. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (29 December 2026):** works, online: a cloth designer in the browser, and nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New: on fast devices [NeDO with DAT](#nedo-with-dat-on-a-page) moves the clothes, with sleeves too. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Try it
 
@@ -150,7 +150,7 @@ For the bodycon dress on Alex and Sam that is about 50,000 points and takes some
 
 In progress:
 
-- [ ] NeDO on a page: clothes with sleeves, measured on fast cards, on a seat, and with hands that touch the fabric
+- [ ] NeDO on a page: measured on fast cards, on a seat, and with hands that touch the fabric
 - [ ] Waistbands that hold where they sit
 - [ ] Tight clothes and soft tissue worked out together
 
@@ -173,11 +173,11 @@ Everything here is also at `https://dragonlord1998.github.io/NeuralCloth/`, as i
 A page can have its clothes moved by [NeDO](https://github.com/zhojyu/nedo), a small neural network that says how all points of the fabric go best, with DAT, which lets nothing run through anything. The part that runs in WebGPU is [NeDO-Web-Sim](https://github.com/scottstts/NeDO-Web-Sim) 0.7.0 by scottstts, unchanged in [`vendor/nedo-web-sim`](vendor/nedo-web-sim). [`js/nedo.js`](js/nedo.js) gives it our garments point by point: cut, weight, stretch, folds, friction, water and wind. In the [cloth designer](https://dragonlord1998.github.io/NeuralCloth/designer/) it is under the three dots, "How cloth moves"; in a page of your own it is `wardrobe.use('best')` or `use('nedo')`.
 
 - **Automatic** (`best`) tries it out once pictures have been quick for three seconds, and keeps it if it needs less than 9 ms for one. Otherwise the solver of this repo goes on. On our laptop the trial is one hitch of 0.3 s.
-- **Who does what:** NeDO moves dresses without sleeves on somebody who stands, walks or dances. Sleeves, putting on, straightening, leaps, furniture, hands and open zips stay with the solver of this repo; the two hand over to each other within half a second, and nobody sees it. How deep clothes press the skin is worked out as before.
+- **Who does what:** NeDO moves what somebody wears who stands, walks, dances or twirls, with sleeves and without. Putting on, straightening, leaps, furniture, hands and open zips stay with the solver of this repo; the two hand over to each other within half a second, and nobody sees it. How deep clothes press the skin is worked out as before.
 - **Skin that lies deeper:** where fabric is put on, its points lie on the skin, but its flat triangles cut through whatever bulges between them. DAT only holds what is clear of each other at the start. So the skin that NeDO feels lies 5 mm further in, and keeps the fabric away by as much more.
 - **Limbs that swing:** DAT lets nothing go further in one step than to about half of the gap in front of it, and a leg goes 17 mm in a step. So skin and fabric first go along with the body, every piece of fabric with the limb it was put on over, and NeDO works out the rest.
 - **How well it sits**, on Alex in two seconds of walking, with the solver of this repo in brackets: in the sundress, the bodycon dress and the dress no thread runs through fabric (none), and at most 0.05 % of the triangles are drawn out (0.3 %). The evening gown gets caught once and is put right (the same).
-- **Why no sleeves yet:** in our walk the upper arm swings into the chest. The solver of this repo lets it; under DAT the sleeve is caught there, and the clothes have to be put right after 0.3 to 1.9 seconds.
+- **Sleeves** need arms that stay out of the body: DAT lets nothing through, so a sleeve is caught where an upper arm sinks into the chest. In the cloth designer no arm goes deeper than 13 mm, in no pose and on no way from one to another. There all five outfits with sleeves came through walking, all seven poses and a twirl; no limb went through the fabric, up to 20 threads of the jumpsuit ran through other fabric for a moment, and only the jumpsuit had to be straightened once. In a movement whose arms go 5 cm into the chest they are lost after 0.3 to 1.9 seconds. Clothes that NeDO loses twice within 20 seconds stay with the solver of this repo until something else is worn (`left`).
 - **What it costs:** 300 to 370 ms for a picture on an Intel UHD 620 from 2018, where the solver of this repo needs 12 to 21 ms. That is too slow there. It has not been measured on fast cards or on an iPad yet.
 
 **Terms:** the code of both is under the Apache License 2.0. The authors of NeDO ask that their trained weights be treated [as non-commercial, for research only](https://github.com/zhojyu/nedo/issues/3). Whoever sells something with this should leave the setting at `auto`, `full` or `light`; then neither the port nor the weights are loaded.
