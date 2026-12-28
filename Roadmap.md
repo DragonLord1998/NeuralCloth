@@ -22,6 +22,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Ready-sewn outfits out of any of the 17 fabrics: weight, stretch, folds and friction change with it
 - [x] The address of this repo opens the cloth designer
 - [x] [NeDO](https://github.com/zhojyu/nedo) with DAT moves dresses without sleeves in the cloth designer, by way of [NeDO-Web-Sim](https://github.com/scottstts/NeDO-Web-Sim): by itself where the graphics card is fast enough, or chosen in the menu
+- [x] Every ready outfit has a picture that a page can show in its list, for Alex and for Sam (`wardrobe.outfits[…].picture`)
 
 ## In progress
 

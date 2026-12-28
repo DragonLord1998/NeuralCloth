@@ -164,11 +164,17 @@ def known(who=None):
 
 def shown(outfit, who):
     """what a page can show in a list: the heading it stands under, if it has one, the colour of its outermost garment, and between how many percent it may be
-    made looser and tighter, if it has limits of its own. A limit is a number, or one for each character: {"alex": 15, "sam": 30}"""
+    made looser and tighter, if it has limits of its own. A limit is a number, or one for each character: {"alex": 15, "sam": 30}. And a picture of it, if
+    there is one"""
     outer = json.loads((HERE / f"garments/{outfit['garments'][-1]}.json").read_text(encoding="utf-8"))
     limits = {k: v.get(who) if isinstance(v, dict) else v for k, v in outfit.items() if k in ("loosest", "tightest")}
     row = {k: outfit[k] for k in ("id", "name", "group") if k in outfit} | {k: v for k, v in limits.items() if v is not None}
-    return row | ({"colour": outer["colour"]} if "colour" in outer else {})
+    return row | ({"colour": outer["colour"]} if "colour" in outer else {}) | picture(who, outfit["id"])
+
+
+def picture(who, name):
+    file = f"outfits/pictures/{who}/{name}.webp"
+    return {"picture": file} if (HERE / file).is_file() else {}
 
 
 def make(characters, only=None, beside=False):
@@ -210,6 +216,7 @@ def make(characters, only=None, beside=False):
             rows[outfit["id"]] = dict(**shown(outfit, c.stem), file=f"{folder.as_posix()}/{outfit['id']}.cloth", sum=sums[1])
             version.update(glb=glb, shape=shape, hands=rest[1]["hands"], body=f"{folder.as_posix()}/body.cloth", sum=sums[0])
             version["wear"] = [rows[o["id"]] for o in known(c.stem) if o["id"] in rows]
+            first.update(picture(c.stem, "suit"))
             if new:
                 first["also"], new = [*first.get("also", ()), version], False
     where.write_text(text.rstrip().removesuffix("}").rstrip().split(',\n  "outfits":')[0] + ",\n" + listing(listed) + "\n}\n", encoding="utf-8")
@@ -222,7 +229,7 @@ def listing(listed):
     line = lambda q: json.dumps(q, ensure_ascii=False)
 
     def lines(q, left):
-        rows = [f"{line(k)}: {line(q[k])}" for k in ("glb", "shape", "hands", "body", "sum")]
+        rows = [f"{line(k)}: {line(q[k])}" for k in ("picture", "glb", "shape", "hands", "body", "sum") if k in q]
         for name, ones in (("wear", [line(o) for o in q["wear"]]), ("also", [lines(o, left + "    ") for o in q.get("also", ())])):
             if ones:
                 rows.append(f"{line(name)}: [\n" + ",\n".join(f"{left}    {o}" for o in ones) + f"\n{left}  ]")

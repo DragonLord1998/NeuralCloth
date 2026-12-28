@@ -2,7 +2,7 @@
 //
 //   import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';
 //   const wardrobe = await openWardrobe(device, { character: 'alex' });
-//   wardrobe.outfits;                                                     // [{ id: 'tshirt_trousers', name: 'T-shirt and trousers' }, ...]
+//   wardrobe.outfits;                                                     // [{ id: 'tshirt_trousers', name: 'T-shirt and trousers', picture: 'https://…webp' }, ...]
 //   await wardrobe.wear('tshirt_trousers', { bones, offset }, draw);      // the old outfit stays on until the new one lies on the body
 //   await wardrobe.wear('shirt_skirt', now, draw, { fabrics: { Skirt: 'silk' } });   // the same cut out of another fabric of fabrics.json
 //   wardrobe.step(encoder, { bones, offset }, dt);                        // once for every picture
@@ -93,7 +93,8 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     version = [first, ...(first.also || [])].find((q) => sums.includes(q.glb) || (q.shape && sums.includes(q.shape)));
   }
   if (!version) throw new Error(`the clothes were made for another version of ${character}`);
-  const own = { ...first, ...version };
+  const own = { ...first, ...version },
+    address = (file) => file && new URL(file, from).href;
   const small = async ({ file, sum }) => readSmall(await load(new URL(`${file}?${sum}`, from), (answer) => answer.arrayBuffer()));
   const body = await small({ file: own.body, sum: own.sum }),
     points = body.own.length;
@@ -252,7 +253,8 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
 
   return {
     character,
-    outfits: own.wear.map(({ id, name, group, colour, loosest = -15, tightest = 30 }) => ({ id, name, group, colour, loosest, tightest })),
+    outfits: own.wear.map(({ id, name, group, colour, picture, loosest = -15, tightest = 30 }) => ({ id, name, group, colour, picture: address(picture), loosest, tightest })),
+    picture: address(own.picture), // of the suit alone
     wear,
     // all fabrics by name: { cotton: { about, colour, ... }, ... }
     fabrics: fabricsKnown,

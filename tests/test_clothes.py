@@ -532,6 +532,9 @@ def test_list_for_the_browser():
         assert there == set(p["files"]), f"{name}: {there ^ set(p['files'])}"
     for f in (*d.get("modules", {}).values(), *(f for v in d.get("files", {}).values() for f in v)):
         assert (root / f).is_file(), f
+    for name, first in d["outfits"].items():
+        for q in (first, *first["wear"], *(o for v in first.get("also", ()) for o in v["wear"])):
+            assert (root / q["picture"]).is_file(), f"no picture of {q.get('id', 'the suit')} for {name}"
     assert {f.name for f in (root / "garments").glob("*.json")} == {Path(f).name for f in d["files"]["garments"]}
 
 

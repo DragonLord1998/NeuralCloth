@@ -76,11 +76,11 @@ export class Panel {
     const { wear, on } = this,
       worn = this.now().wear,
       tile = (id, name, picture) => {
-        const b = make('button', { className: 'tile', onclick: () => on.wear(id) }, make('img', { src: `pictures/${picture}.webp`, alt: '', width: 132, height: 188, decoding: 'async' }), make('span', { textContent: name }));
+        const b = make('button', { className: 'tile', onclick: () => on.wear(id) }, make('img', { src: picture, alt: '', width: 132, height: 188, decoding: 'async' }), make('span', { textContent: name }));
         b.ariaPressed = String(id === worn);
         return b;
       };
-    return [this.rail('outfits', ...wear.outfits.map((o) => tile(o.id, o.name, o.id)), tile('', 'Suit only', 'suit'))];
+    return [this.rail('outfits', ...wear.outfits.map((o) => tile(o.id, o.name, o.picture)), tile('', 'Suit only', wear.wardrobe.picture))];
   }
 
   chips(of, entries, chosen, choose) {

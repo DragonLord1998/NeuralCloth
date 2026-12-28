@@ -10,7 +10,7 @@ For Alex and Sam there are outfits that lie here ready-sewn. `js/wardrobe.js` fe
 import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';
 
 const wardrobe = await openWardrobe(device, { character: 'alex', glb: bytes }); // glb is not needed; with it a wrong version of the character is noticed
-wardrobe.outfits; // [{ id: 'dress', name: 'Dress' }, ...]
+wardrobe.outfits; // [{ id: 'dress', name: 'Dress', group: 'Dresses', colour: '#1f6f78', picture: 'https://.../dress.webp' }, ...]; wardrobe.picture shows the suit alone
 
 // draw(clothes) makes what your page needs to draw the new clothes, and may take its time
 let fabric, next;
