@@ -4,11 +4,11 @@ Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and el
 
 **[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: nine outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
 
-[![The cloth designer: Alex in a sundress on a tailor's podium, beside it the outfits to choose from](docs/demo.webp)](https://dragonlord1998.github.io/NeuralCloth/)
+[![The cloth designer: Alex twirls in a sundress, the fabric turns blue, then an evening gown is chosen and twirls too](docs/demo.gif)](https://dragonlord1998.github.io/NeuralCloth/)
 
 **Status: works.** Fifteen garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
-**Where it stands (28 December 2026):** works, online: a cloth designer in the browser, and nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (29 December 2026):** works, online: a cloth designer in the browser, and nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Try it
 
