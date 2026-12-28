@@ -46,14 +46,32 @@ async function load(url, read, how) {
 
 const hex = (bytes) => [...new Uint8Array(bytes)].map((v) => v.toString(16).padStart(2, '0')).join('');
 
+// a sum over what the clothes depend on in a character's file: places, faces, weights and bones. Marks, normals and colours may change without it
+async function shapeOf(glb) {
+  const bytes = new Uint8Array(glb.buffer || glb, glb.byteOffset || 0, glb.byteLength),
+    long = new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true),
+    { accessors, bufferViews, meshes, skins } = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + long)));
+  const parts = meshes.flatMap((m) => m.primitives.flatMap(({ attributes: a, indices }) => [a.POSITION, a.JOINTS_0, a.WEIGHTS_0, indices]));
+  const lists = [...parts, ...skins.map((s) => s.inverseBindMatrices)].map((i) => {
+    const { byteOffset = 0, byteLength } = bufferViews[accessors[i].bufferView];
+    return bytes.subarray(28 + long + byteOffset, 28 + long + byteOffset + byteLength);
+  });
+  return hex(await crypto.subtle.digest('SHA-256', await new Blob(lists).arrayBuffer()));
+}
+
 // character: its name in browser.json. glb: the bytes of the character that the page draws, or their SHA-256: then it is an error if the clothes were
-// made for another version of it. from: where the files lie, if not beside this module
+// made for another shape of it. `also` in browser.json lists more shapes, each with files of its own. from: where the files lie, if not beside this module
 export async function openWardrobe(device, { character, glb = null, setting = 'auto', from = HERE }) {
   const list = (await load(new URL('browser.json', from), (answer) => answer.json(), { cache: 'no-cache' })).outfits,
-    own = list[character];
-  if (!own) throw new Error(`there are no clothes for ${character}, only for ${Object.keys(list).join(' and ')}`);
-  if (glb && typeof glb !== 'string') glb = globalThis.crypto?.subtle ? hex(await crypto.subtle.digest('SHA-256', glb)) : null;
-  if (glb && glb !== own.glb) throw new Error(`the clothes were made for another version of ${character}`);
+    first = list[character];
+  if (!first) throw new Error(`there are no clothes for ${character}, only for ${Object.keys(list).join(' and ')}`);
+  let version = first;
+  if (glb && (typeof glb === 'string' || globalThis.crypto?.subtle)) {
+    const sums = typeof glb === 'string' ? [glb] : [hex(await crypto.subtle.digest('SHA-256', glb)), await shapeOf(glb).catch(() => null)];
+    version = [first, ...(first.also || [])].find((q) => sums.includes(q.glb) || (q.shape && sums.includes(q.shape)));
+  }
+  if (!version) throw new Error(`the clothes were made for another version of ${character}`);
+  const own = { ...first, ...version };
   const small = async ({ file, sum }) => readSmall(await load(new URL(`${file}?${sum}`, from), (answer) => answer.arrayBuffer()));
   const body = await small({ file: own.body, sum: own.sum }),
     points = body.own.length;
@@ -169,7 +187,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
 
   return {
     character,
-    outfits: own.wear.map(({ id, name }) => ({ id, name })),
+    outfits: own.wear.map(({ id, name, group, colour }) => ({ id, name, group, colour })),
     wear,
     // the clothes off, down to the suit
     off() {

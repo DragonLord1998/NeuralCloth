@@ -440,13 +440,20 @@ def test_ready_outfits():
     root = Path(__file__).resolve().parents[1]
     listed, size = json.loads((root / "browser.json").read_text(encoding="utf-8"))["outfits"], 0
     glb = {name: root.parent / f"NeuralCharacterEngine/examples/{name}.glb" for name in listed}
-    for name, q in listed.items():
+    here = {}
+    for name, q in ((name, v) for name, first in listed.items() for v in (first, *first.get("also", ()))):
         about, body = w.read(root / q["body"])
-        assert q["glb"] == about["glb"] == w.sum_of(glb[name].read_bytes()), f"{name} has changed since its clothes were sewn"
-        assert [(o["id"], o["name"]) for o in q["wear"]] == [(o["id"], o["name"]) for o in w.known(name)], name
-        for o, made in zip(q["wear"], w.known(name)):
+        assert q["glb"] == about["glb"], name
+        if w.shape_of(glb[name].read_bytes()) == q["shape"]:
+            here[name] = q
+            assert [o["id"] for o in q["wear"]] == [o["id"] for o in w.known(name)], name
+        for o in q["wear"]:  # an older version keeps what it had
+            made = next(m for m in w.known(name) if m["id"] == o["id"])
+            assert w.shown(made).items() <= o.items(), (name, o)
             of, a = w.read(root / o["file"])
-            assert of["skin"] == about["skin"] and of["recipes"] == w.recipes(made), f"{name}, {o['name']}: something has changed since it was sewn"
+            assert of["skin"] == about["skin"] and of["glb"] == q["glb"] and of["recipes"] == w.recipes(made), (
+                f"{name}, {o['name']}: something has changed since it was sewn"
+            )
             assert a["under"].max() < len(body["skin"]) and len(a["hidden"]) == len(body["own"])
             say(f"{name}, {o['name']}: {len(a['x'])} points, {(root / o['file']).stat().st_size / 1e3:.0f} KB")
         for file, sum_ in ((q["body"], q["sum"]), *((o["file"], o["sum"]) for o in q["wear"])):
@@ -454,6 +461,7 @@ def test_ready_outfits():
             size += len(data)
             assert w.sum_of(data).startswith(sum_), file
     say(f"all of them together {size / 1e6:.1f} MB")
+    assert set(here) == set(listed), f"{set(listed) - set(here)} has changed since its clothes were sewn"
     # and one of them sewn anew
     _, (now, _) = w.sew(glb["sam"], w.known()[0])
     _, then = w.read(root / listed["sam"]["wear"][0]["file"])

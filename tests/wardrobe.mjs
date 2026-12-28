@@ -31,6 +31,9 @@ const failed = (work) => work.then(() => null, (e) => e.message); // prettier-ig
 const said = { card: `${adapter.info.vendor} ${adapter.info.architecture}`, troubles, outfits: {} };
 const { character, setting = 'full', room = [] } = task;
 said.wrong = await failed(openWardrobe(device, { character, from, glb: '00' }));
+const strange = new Uint8Array(await readFile(task.glb)); // one place moved
+strange[28 + new DataView(strange.buffer).getUint32(12, true) + 102] ^= 1;
+said.moved = await failed(openWardrobe(device, { character, from, glb: strange }));
 said.stranger = await failed(openWardrobe(device, { character: 'nobody', from }));
 
 const start = performance.now();
@@ -45,6 +48,14 @@ const file = await readFile(join(folder, 'bones.bin')),
   one = bones.length / all;
 const soft = task.soft ? await readFile(join(folder, 'soft.bin')).then((b) => new Float32Array(b.buffer, b.byteOffset, b.length / 4)) : null,
   much = soft ? soft.length / all : 0;
+// a page may have a character of another shape than the one that lies here
+said.fits = [];
+for (const sum of task.shapes || []) {
+  const other = await openWardrobe(device, { character, from, setting, glb: sum });
+  said.fits.push([sum, (await other.wear(task.wear[0], { bones: bones.subarray(0, one), offset: null })) && other.worn === task.wear[0]]);
+  other.destroy();
+}
+
 let picture = 0,
   moment = 0, // of the movement, in this picture
   waits = false; // the movement

@@ -25,7 +25,7 @@ from bodies import person  # noqa: E402
 from neuralcloth import Clothes  # noqa: E402
 from neuralcloth.prepare import moving, write  # noqa: E402
 from neuralcloth.touch import crossings_of  # noqa: E402
-from neuralcloth.wardrobe import read as small  # noqa: E402
+from neuralcloth.wardrobe import read as small, shape_of  # noqa: E402
 
 SAID = []
 
@@ -221,12 +221,25 @@ def test_seat():
     )
 
 
+def listed(who):
+    """what browser.json says for the character as it lies here: there may be another shape of it too"""
+    first = json.loads((HERE / "browser.json").read_text(encoding="utf-8"))["outfits"][who]
+    shape = shape_of((HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb").read_bytes())
+    return next(q for q in (first, *first.get("also", ())) if q["shape"] == shape)
+
+
+def sewn(who, outfit=None):
+    """a file that was made for this character: an outfit, or its body"""
+    mine = listed(who)
+    return small(HERE / (mine["body"] if outfit is None else next(o["file"] for o in mine["wear"] if o["id"] == outfit)))
+
+
 def dressed(who, motion=HERE / "examples/sway.motion.json", wear=None, pictures=45, soft=None, **task):
     """js/wardrobe.js puts one ready outfit on after the other, while the character moves -> what it says, and for each outfit its places.
     soft: how far soft tissue moves the points of the character, for every moment of the movement"""
     glb = HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"
     bones = motion if isinstance(motion, np.ndarray) else moving(nce.load(glb), nce.Motion.load(motion))
-    wear = wear or [q["id"] for q in json.loads((HERE / "browser.json").read_text(encoding="utf-8"))["outfits"][who]["wear"]]
+    wear = wear or [q["id"] for q in listed(who)["wear"]]
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         bones.tofile(d / "bones.bin")
@@ -269,15 +282,18 @@ def test_loading_again():
 
 def test_wardrobe():
     """the ready outfits, for both characters: nothing crosses, and the page goes on drawing while clothes are changed"""
+    list_ = json.loads((HERE / "browser.json").read_text(encoding="utf-8"))["outfits"]
     for who in ("sam", "alex"):
-        said, places = dressed(who)
+        shapes = [q["shape"] for q in (list_[who], *list_[who].get("also", ()))]  # each is dressed once, with its own files
+        said, places = dressed(who, shapes=shapes)
+        assert said["fits"] == [[s, True] for s in shapes] and "another version" in said["moved"], (who, said["fits"], said["moved"])
         assert "another version" in said["wrong"] and "no clothes for nobody" in said["stranger"] and "no outfit" in said["unknown"], said
         assert said["suit"] == [None, None, 0, True, False] and said["off"] == [False, None, None], (said["suit"], said["off"])
         assert said["auto"][:3] == ["full", "light", True], said["auto"]
         assert said["mind"] == [False, True, list(places)[:2][-1]], said["mind"]
         for o, x in places.items():
             q = said["outfits"][o]
-            about, a = small(HERE / f"outfits/{who}/{o}.cloth")
+            about, a = sewn(who, o)
             bad = sum(crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in x)
             assert bad == 0 and q["worn"] == o and q["change"]["answer"] and q["early"] == [True, True], (who, o, bad, q)
             long = threads(a, x)
@@ -294,7 +310,7 @@ def test_squeezed():
     seat = seat_under(nce.load(HERE.parent / "NeuralCharacterEngine/examples/alex.glb"), MOVES / "squat.motion.json")[2]
     said, places = dressed("alex", MOVES / "squat.motion.json", ["dress"], 90, setting="light", room=[seat], work=dict(sweeps=4))
     for o, x in places.items():
-        a = small(HERE / f"outfits/alex/{o}.cloth")[1]
+        a = sewn("alex", o)[1]
         bad = [crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in x]
         assert sum(bad) == 0, (o, bad)
     say(f"{' and '.join(places)}: no crossings in {len(x)} pictures each")
@@ -348,7 +364,7 @@ def test_no_suit_in_front():
             body.step(T, c.places(T, hips), dt=1 / 30)
             moves.append(body.offset.copy())
         moves = np.array(moves)
-        _, b = small(HERE / f"outfits/{who}/body.cloth")
+        _, b = sewn(who)
         n, at = len(b["skin"]), np.zeros(len(b["skin"]), int)
         real = np.flatnonzero(b["own"] < n)
         at[b["own"][real]] = real  # one of the points of the file for every point of the skin
@@ -387,7 +403,7 @@ def test_leap():
     """from one pose into quite another between two pictures, as after a tab was hidden: fabric may run through fabric, and the wardrobe puts it right"""
     for who, wear in (("alex", "dress"), ("sam", "dress")):
         said, places = dressed(who, HERE / "examples/wild.motion.json", [wear], 5, setting="light", leap=[72, 84])
-        a, q = small(HERE / f"outfits/{who}/{wear}.cloth")[1], said["leap"]
+        a, q = sewn(who, wear)[1], said["leap"]
         torn, mended = (crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in places["leap"])
         assert q["mending"] and q["over"] and q["same"] and mended == 0, (wear, q, torn, mended)
         say(f"{wear}: {torn} crossings right after the leap, none {q['pictures']} pictures later")
@@ -401,7 +417,7 @@ def test_light():
         seat = seat_under(nce.load(HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"), MOVES / "squat.motion.json")[2]
         for motion, wear, room in (("step_touch", "dress", []), ("squat", "dress", [seat])):
             said, places = dressed(who, MOVES / f"{motion}.motion.json", [wear], 90, setting="light", room=room)
-            about, a = small(HERE / f"outfits/{who}/{wear}.cloth")
+            about, a = sewn(who, wear)
             x, q = places[wear], said["outfits"][wear]
             bad = sum(crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in x)
             long = threads(a, x)
@@ -440,7 +456,7 @@ def still_on(name, motions, rest=300):
         said, places = dressed(who, motion, setting="light", once=rest)
         for o, x in places.items():
             q = said["outfits"][o]
-            about, a = small(HERE / f"outfits/{who}/{o}.cloth")
+            about, a = sewn(who, o)
             away = np.linalg.norm(x - q["home"][:, :, :3], axis=2) > 0.1 + 2 * q["home"][:, :, 3]
             away = np.stack([away[:, a["layer"] == k].mean(1) for k in np.unique(a["layer"])]).max(0)  # of the garment that is worst off
             drawn = (threads(a, x) > 1.6).mean(1)

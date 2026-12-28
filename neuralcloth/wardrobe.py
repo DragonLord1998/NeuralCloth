@@ -26,6 +26,16 @@ def sum_of(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def shape_of(glb):
+    """a sum over what the clothes depend on in a character's file: places, faces, weights and bones. Marks, normals and colours may change without it"""
+    long = int.from_bytes(glb[12:16], "little")
+    d = json.loads(glb[20 : 20 + long])
+    parts = [(*(p["attributes"][k] for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")), p["indices"]) for m in d["meshes"] for p in m["primitives"]]
+    views = [d["bufferViews"][d["accessors"][i]["bufferView"]] for i in sum(parts, ()) + tuple(s["inverseBindMatrices"] for s in d["skins"])]
+    starts = [28 + long + v.get("byteOffset", 0) for v in views]
+    return sum_of(b"".join(glb[a : a + v["byteLength"]] for a, v in zip(starts, views)))
+
+
 def coded(q, how, bits):
     """whole numbers in columns -> bytes that shrink well. down: only how each row differs from the one before; across: how the columns of a
     row differ from its first"""
@@ -152,15 +162,31 @@ def known(who=None):
     return [q for q in json.loads((HERE / "outfits/outfits.json").read_text(encoding="utf-8")) if who is None or who in q.get("for", [who])]
 
 
-def make(characters, only=None):
-    """sews all outfits for these characters and writes them down in browser.json"""
+def shown(outfit):
+    """what a page can show in a list: the heading it stands under, if it has one, and the colour of its outermost garment"""
+    outer = json.loads((HERE / f"garments/{outfit['garments'][-1]}.json").read_text(encoding="utf-8"))
+    return {k: outfit[k] for k in ("id", "name", "group") if k in outfit} | ({"colour": outer["colour"]} if "colour" in outer else {})
+
+
+def make(characters, only=None, beside=False):
+    """sews all outfits for these characters and writes them down in browser.json. beside: a character with a new shape gets files of its own, so that pages
+    which still have the old one stay dressed as they are"""
     where, refused = HERE / "browser.json", []
     text = where.read_text(encoding="utf-8")
     listed = json.loads(text).get("outfits", {})
     for c in map(Path, characters):
-        folder = HERE / "outfits" / c.stem
-        folder.mkdir(parents=True, exist_ok=True)
-        rows = {q["id"]: q for q in listed.get(c.stem, {}).get("wear", [])}
+        glb, shape, first = sum_of(c.read_bytes()), shape_of(c.read_bytes()), listed.setdefault(c.stem, {})
+        version = next((q for q in (first, *first.get("also", ())) if q.get("shape") == shape), None)
+        new = version is None and beside
+        if new:
+            version = dict(body=f"outfits/{c.stem}-{shape[:8]}/body.cloth")
+        elif version is None:
+            version = first
+        else:  # to the clothes it is the same: the files stay as they are, and keep the name of the one they were sewn for
+            glb = version["glb"]
+        folder = Path(version.get("body", f"outfits/{c.stem}/body.cloth")).parent
+        (HERE / folder).mkdir(parents=True, exist_ok=True)
+        rows = {q["id"]: q for q in version.get("wear", [])}
         for outfit in known(c.stem):
             if only and outfit["id"] not in only:
                 continue
@@ -170,16 +196,19 @@ def make(characters, only=None):
                 refused.append(str(e))
                 rows.pop(outfit["id"], None)
                 continue
+            body[1]["glb"] = rest[1]["glb"] = glb
             sums = []
             for name, (arrays, about) in (("body", body), (outfit["id"], rest)):
-                data, file = pack(arrays, about), folder / f"{name}.cloth"
+                data, file = pack(arrays, about), HERE / folder / f"{name}.cloth"
                 if not file.is_file() or gzip.decompress(file.read_bytes()) != gzip.decompress(data):
                     file.write_bytes(data)
                     print(f"{file.relative_to(HERE)}: {len(data) / 1e3:.0f} KB")
                 sums.append(sum_of(file.read_bytes())[:12])
-            listed[c.stem] = dict(glb=body[1]["glb"], hands=rest[1]["hands"], body=f"outfits/{c.stem}/body.cloth", sum=sums[0], wear=[])
-            rows[outfit["id"]] = dict(id=outfit["id"], name=outfit["name"], file=f"outfits/{c.stem}/{outfit['id']}.cloth", sum=sums[1])
-            listed[c.stem]["wear"] = [rows[o["id"]] for o in known(c.stem) if o["id"] in rows]
+            rows[outfit["id"]] = dict(**shown(outfit), file=f"{folder.as_posix()}/{outfit['id']}.cloth", sum=sums[1])
+            version.update(glb=glb, shape=shape, hands=rest[1]["hands"], body=f"{folder.as_posix()}/body.cloth", sum=sums[0])
+            version["wear"] = [rows[o["id"]] for o in known(c.stem) if o["id"] in rows]
+            if new:
+                first["also"], new = [*first.get("also", ()), version], False
     where.write_text(text.rstrip().removesuffix("}").rstrip().split(',\n  "outfits":')[0] + ",\n" + listing(listed) + "\n}\n", encoding="utf-8")
     if refused:
         raise Problem("; ".join(refused))
@@ -188,8 +217,12 @@ def make(characters, only=None):
 def listing(listed):
     """one line for each outfit"""
     line = lambda q: json.dumps(q, ensure_ascii=False)
-    rows = []
-    for name, q in sorted(listed.items()):
-        head = "".join(f"      {line(k)}: {line(v)},\n" for k, v in q.items() if k != "wear")
-        rows.append(f'    {line(name)}: {{\n{head}      "wear": [\n' + ",\n".join(f"        {line(o)}" for o in q["wear"]) + "\n      ]\n    }")
-    return '  "outfits": {\n' + ",\n".join(rows) + "\n  }"
+
+    def lines(q, left):
+        rows = [f"{line(k)}: {line(q[k])}" for k in ("glb", "shape", "hands", "body", "sum")]
+        for name, ones in (("wear", [line(o) for o in q["wear"]]), ("also", [lines(o, left + "    ") for o in q.get("also", ())])):
+            if ones:
+                rows.append(f"{line(name)}: [\n" + ",\n".join(f"{left}    {o}" for o in ones) + f"\n{left}  ]")
+        return "{\n" + ",\n".join(f"{left}  {r}" for r in rows) + f"\n{left}}}"
+
+    return '  "outfits": {\n' + ",\n".join(f"    {line(name)}: {lines(q, '    ')}" for name, q in sorted(listed.items()) if q) + "\n  }"

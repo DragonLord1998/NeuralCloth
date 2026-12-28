@@ -17,20 +17,34 @@
   "outfits": {
     "alex": {
       "glb": "922fb45ee2b604cb6d3226090bf65126cbc0aad0cbd83c663634ba8a8bd73f07",
+      "shape": "b746304d9a9254c02d1383c28b34aa9afdef2783800a5bb406a0c80e9370bf59",
       "hands": [25, 26],
       "body": "outfits/alex/body.cloth",
       "sum": "332284dec1a6",
       "wear": [
-        {"id": "dress", "name": "Dress", "file": "outfits/alex/dress.cloth", "sum": "b095fba92db3"}
+        {"id": "dress", "name": "Dress", "group": "Dresses", "colour": "#1f6f78", "file": "outfits/alex/dress.cloth", "sum": "b095fba92db3"}
+      ],
+      "also": [
+        {
+          "glb": "0ac28a02dd9672af395ea4a58036511e9d311cafb9ae6daf03792ec0ba9984a3",
+          "shape": "4e1e2b4c95c939c0f1f0405e6681664a5ff1fac9649cc260a0723f2d0b032ca1",
+          "hands": [25, 26],
+          "body": "outfits/alex-4e1e2b4c/body.cloth",
+          "sum": "0e013c0b9541",
+          "wear": [
+            {"id": "dress", "name": "Dress", "group": "Dresses", "colour": "#1f6f78", "file": "outfits/alex-4e1e2b4c/dress.cloth", "sum": "7aac6f93cbee"}
+          ]
+        }
       ]
     },
     "sam": {
       "glb": "24aa0a613d5ae93f64b8b6e304412a3ec651ea72cfedb33282e1402cda9e55f2",
+      "shape": "87cd37cfb10194e800c73bda5c2e8c08a0c39b4661ae1a2edceaef9286111114",
       "hands": [22, 23],
       "body": "outfits/sam/body.cloth",
       "sum": "29d1f081bcf8",
       "wear": [
-        {"id": "dress", "name": "Dress", "file": "outfits/sam/dress.cloth", "sum": "77ddde4b9d4a"}
+        {"id": "dress", "name": "Dress", "group": "Dresses", "colour": "#1f6f78", "file": "outfits/sam/dress.cloth", "sum": "77ddde4b9d4a"}
       ]
     }
   }

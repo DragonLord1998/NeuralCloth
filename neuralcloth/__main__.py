@@ -40,11 +40,12 @@ def main():
     p = todo.add_parser("outfits", help="sew the outfits of outfits/outfits.json for these characters, for js/wardrobe.js")
     p.add_argument("characters", nargs="+", help=".glb; the name of the file is the name of the character")
     p.add_argument("--only", nargs="+", metavar="ID", help="only these outfits")
+    p.add_argument("--beside", action="store_true", help="a character with a new shape: files of its own, and the old ones stay")
     q = a.parse_args()
     if q.todo == "outfits":
         from .wardrobe import make
 
-        return make(q.characters, q.only)
+        return make(q.characters, q.only, q.beside)
     detail = q.detail if q.detail.isalpha() else float(q.detail)
     if q.todo == "show":
         from .show import serve
