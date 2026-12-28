@@ -1,6 +1,6 @@
 # Roadmap of NeuralCloth
 
-**Status on 28 December 2026:** works, online: nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New in Python: small folds for tight fabric on somebody who stands still.
+**Status on 28 December 2026:** works, online: a cloth designer in the browser, and nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New in Python: small folds for tight fabric on somebody who stands still.
 
 This list is brought up to date whenever something of it goes online. "Done" means: tested and online.
 
@@ -18,6 +18,8 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Hems that hang still after the clothes have gone back: they no longer swing up once more, by up to 9 cm, two seconds after a fall or after getting out of bed
 - [x] Sundress, bodycon dress and evening gown are in the list as well
 - [x] Small folds at the waist of tight clothes, for a picture of somebody who stands still (`folded`, in Python)
+- [x] A [cloth designer](https://dragonlord1998.github.io/NeuralCloth/designer/) in the browser: clothes, fabric, colour, pattern, fit, poses, wind and water, with layouts of its own for iPhone and iPad
+- [x] Ready-sewn outfits out of any of the 17 fabrics: weight, stretch, folds and friction change with it
 
 ## In progress
 
@@ -30,6 +32,9 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 
 ## Next
 
+- [ ] Cloth designer: NeDO with DAT as its solver on fast graphics cards, by way of [NeDO-Web-Sim](https://github.com/scottstts/NeDO-Web-Sim)
+- [ ] Cloth designer: draw and sew garments of your own in the browser; nineteen more presets
+- [ ] Cloth designer: tried on a real iPhone and iPad, and in Firefox
 - [ ] Small folds in the web page, and folds that come from how far the fabric has slid instead of from a number
 - [ ] Skirts and knee-length dresses that stay down while somebody sits. Now they slide up, more so when tight, and the plain suit then shows between the thighs
 - [ ] No long strips beside a hand or under the thighs while Alex sits in a skirt or in the dress. How to make them happen again stands in the README

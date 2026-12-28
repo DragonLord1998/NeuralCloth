@@ -4,9 +4,11 @@ Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and el
 
 **Status: works.** Fifteen garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
-**Where it stands (28 December 2026):** works, online: nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (28 December 2026):** works, online: a cloth designer in the browser, and nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Try it
+
+**Cloth designer:** <https://dragonlord1998.github.io/NeuralCloth/designer/>. Dress Alex, choose fabric, colour and pattern of every piece, make it tighter or looser, and see it move, in the wind and wet. It has layouts of its own for iPhone, iPad and a mouse: [how it works](designer/README.md).
 
 You need Python 3.12 or newer, git, and a character of the series, for example `examples/alex.glb` from [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine).
 
@@ -35,6 +37,8 @@ const wardrobe = await openWardrobe(device, { character: 'alex' });
 await wardrobe.wear('tshirt_trousers', { bones, offset }, draw); // in the background; what was worn before stays on until this is on
 wardrobe.step(encoder, { bones, offset }, dt); // once for every picture
 ```
+
+The same cut out of another fabric, which then also falls and stretches like it: `wardrobe.wear('shirt_skirt', now, draw, { fabrics: { Skirt: 'silk' } })`, with the names of `await wardrobe.fabrics()`. `bones` are counted as NeuralCharacterEngine does. A page that counts them in another order, such as that of the file, passes `places`, where each of them begins, to `openWardrobe`.
 
 The first outfit is about 0.7 MB to load, every other one 0.2 to 0.3 MB. All of it is described in [docs/browser.md](docs/browser.md).
 
@@ -255,6 +259,12 @@ python tests/test_browser.py no_suit    # no skin in front of the fabric that co
 ```
 
 They look for `sam.glb` and `alex.glb` in a NeuralCharacterEngine folder beside this one, or in the folder that `CHARACTERS` names.
+
+The cloth designer has a test of its own, with real touches, in the sizes of iPhone, iPad and a computer. The folders NeuralShaders and NeuralCharacterEngine have to lie next to this one:
+
+```
+PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs
+```
 
 ## The Neural series
 

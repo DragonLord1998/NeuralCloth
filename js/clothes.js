@@ -1252,6 +1252,7 @@ export async function createClothes(device, prepared, options = {}) {
     skin: { buffer: K, place: 0, looks: 16 * b, dent: 16 * 4 * b, faces: p.skin_faces, points: b },
     faces: p.shown,
     parts: about.parts,
+    sewn: about.sewn || { garments: about.garments, parts: about.parts }, // what they are made of by their recipe, whatever fabric was chosen since
     home: p.cut,
     hidden: new Uint8Array(skinPoints), // nothing: what lay under fabric when it was cut does not stay there. `dents` keeps skin below what lies on it
     zips: about.zips,

@@ -4,6 +4,7 @@
 //   const wardrobe = await openWardrobe(device, { character: 'alex' });
 //   wardrobe.outfits;                                                     // [{ id: 'tshirt_trousers', name: 'T-shirt and trousers' }, ...]
 //   await wardrobe.wear('tshirt_trousers', { bones, offset }, draw);      // the old outfit stays on until the new one lies on the body
+//   await wardrobe.wear('shirt_skirt', now, draw, { fabrics: { Skirt: 'silk' } });   // the same cut out of another fabric of fabrics.json
 //   wardrobe.step(encoder, { bones, offset }, dt);                        // once for every picture
 //   wardrobe.drawn, .wet, .faces, .parts, .home;                          // to draw the fabric from
 //   wardrobe.dents, .hidden;                                              // for the skin
@@ -11,6 +12,7 @@
 // bones and offset are the same as in clothes.js. The characters wear a suit that belongs to their skin; clothes go on over it.
 import { createClothes } from './clothes.js';
 import { readSmall, whole } from './packet.js';
+import { madeOf } from './refabric.js';
 
 const HERE = new URL('../', import.meta.url).href;
 const BACK = 0.35; // seconds in which clothes go back to their place
@@ -60,9 +62,22 @@ async function shapeOf(glb) {
   return hex(await crypto.subtle.digest('SHA-256', await new Blob(lists).arrayBuffer()));
 }
 
+// the number of the place that lies next to `at`, no further than a centimetre
+function nearest(places, at) {
+  let best = 0.01,
+    found = -1;
+  for (let i = 0; i < places.length / 3; i++) {
+    const d = Math.hypot(places[3 * i] - at[0], places[3 * i + 1] - at[1], places[3 * i + 2] - at[2]);
+    if (d < best) [best, found] = [d, i];
+  }
+  if (found < 0) throw new Error('the bones of this character do not begin where those of the clothes do');
+  return found;
+}
+
 // character: its name in browser.json. glb: the bytes of the character that the page draws, or their SHA-256: then it is an error if the clothes were
 // made for another shape of it. `also` in browser.json lists more shapes, each with files of its own. from: where the files lie, if not beside this module
-export async function openWardrobe(device, { character, glb = null, setting = 'auto', from = HERE }) {
+// places: J x 3, where the bones of the page's character begin, if the page counts them in another order than NeuralCharacterEngine does, say in that of the file
+export async function openWardrobe(device, { character, glb = null, setting = 'auto', from = HERE, places = null }) {
   const list = (await load(new URL('browser.json', from), (answer) => answer.json(), { cache: 'no-cache' })).outfits,
     first = list[character];
   if (!first) throw new Error(`there are no clothes for ${character}, only for ${Object.keys(list).join(' and ')}`);
@@ -76,6 +91,14 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
   const small = async ({ file, sum }) => readSmall(await load(new URL(`${file}?${sum}`, from), (answer) => answer.arrayBuffer()));
   const body = await small({ file: own.body, sum: own.sum }),
     points = body.own.length;
+  // for every bone of the clothes the one of the page that begins at the same place
+  const same = places && Uint32Array.from({ length: body.joints.length / 3 }, (_, j) => nearest(places, body.joints.subarray(3 * j, 3 * j + 3)));
+  const ordered = (now) => {
+    if (!same || !now) return now;
+    const bones = new Float32Array(12 * same.length);
+    same.forEach((from, j) => bones.set(now.bones.subarray(12 * from, 12 * from + 12), 12 * j));
+    return { ...now, bones };
+  };
   const nothing = device.createBuffer({
     size: 12 * points,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_SRC,
@@ -96,8 +119,10 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     usual = 0.02, // seconds between two pictures, on average
     quick = 0, // for so many seconds
     back = 0, // how often it went back to full
-    turn = 0;
+    turn = 0,
+    known = null; // the fabrics, once somebody has asked for them
 
+  const fabricsKnown = () => (known ||= load(HERE + 'neuralcloth/fabrics.json', (a) => a.json()).catch((e) => ((known = null), Promise.reject(e))));
   const lighten = (yes) => {
     light = yes;
     if (clothes) Object.assign(clothes.work, SETTINGS[light ? 'light' : 'full']);
@@ -146,13 +171,14 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
   // `now`: how the character stands, needed only if `step` has not told it yet. draw(clothes): makes what the page needs to draw the new clothes, and may
   // take its time; it gets drawn, wet, faces, parts and home. Then the new outfit takes the place of the old one, and this says true; or false,
   // if something else was asked for meanwhile
-  async function wear(name, now = null, draw = null) {
+  async function wear(name, now = null, draw = null, { fabrics = null } = {}) {
     const outfit = own.wear.find((o) => o.id === name);
     if (!outfit) throw new Error(`there is no outfit ${name} for ${character}`);
-    last = now || last;
+    last = ordered(now) || last;
     if (!last) throw new Error('to put clothes on, it takes the pose: { bones, offset }');
     const mine = ++turn;
-    const prepared = await whole(body, await small(outfit));
+    const sewn = await whole(body, await small(outfit)),
+      prepared = fabrics ? madeOf(sewn, fabrics, await fabricsKnown()) : sewn;
     prepared.about.hands ??= own.hands;
     if (mine !== turn) return false;
     const next = await createClothes(device, prepared, SETTINGS[light ? 'light' : 'full']);
@@ -192,13 +218,15 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     character,
     outfits: own.wear.map(({ id, name, group, colour, loosest = -15, tightest = 30 }) => ({ id, name, group, colour, loosest, tightest })),
     wear,
+    // all fabrics by name: { cotton: { about, colour, ... }, ... }
+    fabrics: fabricsKnown,
     // the clothes off, down to the suit
     off() {
       turn++;
       change(null, null, null);
     },
     step(encoder, now, dt) {
-      last = now;
+      last = now = ordered(now);
       if (setting === 'auto' && clothes) watch(dt);
       // After a leap from one pose into quite another, as when a tab was hidden for a while, fabric may have run through fabric; in a wild fall a garment may be
       // drawn out or slip off, and after a jump it may stay up. Then it goes back to its place on the body while one looks on

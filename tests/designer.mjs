@@ -1,0 +1,179 @@
+// The cloth designer on iPhone, iPad and with a mouse: every tab, undo, a file, two fingers, and that clothes of other fabrics still sit.
+// The repos NeuralShaders and NeuralCharacterEngine have to lie next to this one.
+//
+//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics] [a folder for pictures]
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
+
+const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'),
+  root = path.join(here, '..'),
+  page = `/${path.basename(here)}/designer/`,
+  { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright'),
+  [only, pictures] = process.argv.slice(2),
+  kinds = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', webp: 'image/webp', woff2: 'font/woff2' };
+const server = createServer(async (q, r) => {
+  const name = decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html');
+  try {
+    const body = await readFile(path.join(root, path.normalize(name)));
+    r.writeHead(200, { 'content-type': kinds[name.split('.').pop()] || 'application/octet-stream' }).end(body);
+  } catch {
+    r.writeHead(name === '/favicon.ico' ? 204 : 404).end();
+  }
+}).listen(0, '127.0.0.1');
+await new Promise((go) => server.on('listening', go));
+
+let bad = 0;
+const say = (ok, text) => {
+  if (!ok) bad++;
+  console.log(`${ok ? 'ok ' : 'NOT'} ${text}`);
+};
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME,
+  args: ['--headless=new', '--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan'],
+});
+
+async function visit(width, height, touch) {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 }),
+    p = await context.newPage(),
+    wrong = [];
+  p.on('pageerror', (e) => wrong.push(e.message));
+  p.on('console', (m) => m.type() === 'error' && wrong.push(m.text()));
+  await p.goto(`http://127.0.0.1:${server.address().port}${page}`);
+  await p.waitForFunction(() => window.designer, null, { timeout: 45000 });
+  const press = async (text) => {
+    const q = p.locator('button:visible', { hasText: new RegExp(`^${text}$`) }).first();
+    await (touch ? q.tap({ timeout: 5000 }) : q.click({ timeout: 5000 }));
+  };
+  // the clothes that the design names are on, and nobody works on them
+  const settled = (more = 0) =>
+    p
+      .waitForFunction(() => designer.wear.id === designer.design.wear && !designer.wear.busy && !designer.wear.wardrobe.mending, null, { timeout: 20000 })
+      .then(() => p.waitForTimeout(more));
+  const now = () =>
+    p.evaluate(() => {
+      const c = designer.wear.wardrobe.clothes;
+      return { design: designer.design, id: designer.wear.id, bare: designer.wear.bare, tight: designer.wear.tight, pose: designer.figure.name, eye: { ...designer.room.eye }, state: c && { ...c.state }, made: c?.parts.map((q) => q[0]) };
+    });
+  return { context, p, wrong, press, settled, now };
+}
+const sits = ({ state: s }) => !s.lost && s.off < 0.05 && s.through < 0.01 && s.crossed < 30;
+
+try {
+  for (const [device, width, height] of [['iPhone', 402, 874], ['iPad', 1180, 820], ['mouse', 1440, 860]]) {
+    if (only && only !== device) continue;
+    const touch = device !== 'mouse',
+      { context, p, wrong, press, settled, now } = await visit(width, height, touch),
+      shot = (name) => pictures && p.screenshot({ path: path.join(pictures, `${device}_${name}.png`) });
+    await settled(1200);
+    let a = await now();
+    say(a.id === 'sundress' && a.bare === 1 && sits(a), `${device}: Alex wears the sundress, and it sits`);
+    const look = await p.evaluate(() => ({ ui: document.documentElement.dataset.ui, side: document.documentElement.dataset.side, wide: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll('button, input, a')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.height && !e.closest('#grip') && e.type !== 'color' && Math.min(b.width, b.height) < 40; }).length }));
+    say(look.ui === (device === 'iPhone' ? 'phone' : 'wide') && look.side === (device === 'iPhone' ? 'bottom' : 'right') && look.wide <= 0, `${device}: its own layout, nothing sticks out`);
+    say(!look.small, `${device}: everything is large enough for a finger`);
+    await shot('open');
+
+    await press('Shirt and skirt');
+    await settled(800);
+    a = await now();
+    say(a.id === 'shirt_skirt' && sits(a), `${device}: another outfit is put on, and it sits`);
+    await press('Fabric');
+    await press('Silk');
+    await settled(1200);
+    a = await now();
+    say(a.made[0] === 'silk' && sits(a), `${device}: the skirt is made of silk now, and it sits`);
+    await press('Colour');
+    await (touch ? p.locator('[title=Petrol]:visible').tap() : p.locator('[title=Petrol]:visible').click());
+    await press('Pattern');
+    await press('Stripes');
+    await p.waitForTimeout(500);
+    a = await now();
+    const skirt = a.design.looks.shirt_skirt.Skirt;
+    say(skirt.colour === '#1f6f78' && skirt.pattern === 'stripes' && !a.design.looks.shirt_skirt.Shirt, `${device}: colour and stripes, on the skirt alone`);
+    await shot('fabric');
+    await p.locator('#undo').click();
+    await p.waitForTimeout(300);
+    const back = await now();
+    await p.locator('#redo').click();
+    await p.waitForTimeout(300);
+    a = await now();
+    say(!back.design.looks.shirt_skirt.Skirt.pattern && a.design.looks.shirt_skirt.Skirt.pattern === 'stripes', `${device}: undo and redo`);
+
+    await press('Fit');
+    await p.locator('#tightness').fill('8');
+    await p.waitForTimeout(700);
+    a = await now();
+    say(a.tight === 8 && a.design.tight.shirt_skirt === 8 && sits(a), `${device}: tighter by 8 %, and it sits`);
+    await press('Move');
+    await press('Hands on hips');
+    await p.locator('#wind').fill('4');
+    await settled(1800);
+    a = await now();
+    say(a.pose === 'Hands on hips' && a.design.wind === 4 && !a.state.lost, `${device}: hands on hips, in the wind`);
+    await shot('move');
+
+    if (touch) {
+      const wire = await context.newCDPSession(p),
+        send = (type, ...at) => wire.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) }),
+        x = device === 'iPhone' ? 200 : 380,
+        was = (await now()).eye;
+      await send('touchStart', [x, 300]);
+      for (let k = 1; k < 7; k++) await send('touchMove', [x + 14 * k, 300]);
+      await send('touchEnd');
+      const turned = (await now()).eye;
+      say(Math.abs(turned.yaw - was.yaw) > 0.3 && turned.far === was.far, `${device}: one finger turns`);
+      await send('touchStart', [x - 30, 300], [x + 30, 300]);
+      for (let k = 1; k < 7; k++) await send('touchMove', [x - 30 - 9 * k, 300], [x + 30 + 9 * k, 300]);
+      await send('touchEnd');
+      say((await now()).eye.far < turned.far * 0.6, `${device}: two fingers come closer`);
+      if (device === 'iPhone') {
+        const tall = () => p.evaluate(() => document.querySelector('#deck').getBoundingClientRect().height),
+          open = await tall();
+        await p.locator('#grip').tap();
+        say((await tall()) < open - 150, `${device}: the panel folds`);
+        await p.locator('#grip').tap();
+      }
+    }
+    // a file goes out and comes in again; nonsense changes nothing
+    const kept = (await now()).design;
+    await p.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }));
+    await p.locator('#more').click();
+    const [file] = await Promise.all([p.waitForEvent('download'), press('Save this design')]);
+    const saved = await readFile(await file.path());
+    await p.locator('#file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"wear":"nothing of this kind","looks":{}}') });
+    await p.waitForTimeout(200);
+    const after = (await now()).design;
+    await press('Clothes');
+    if ((await p.locator('#page').isVisible()) === false) await press('Clothes');
+    await p.locator('.tile', { hasText: 'Suit only' }).click();
+    await settled(200);
+    a = await now();
+    say(a.id === '' && a.bare === 0, `${device}: without clothes Alex wears the whole suit`);
+    await p.locator('#file').setInputFiles({ name: 'design.json', mimeType: 'application/json', buffer: saved });
+    await settled(500);
+    say(isDeepStrictEqual(after, kept) && isDeepStrictEqual((await now()).design, kept), `${device}: a design is saved and opened again`);
+    say(!wrong.length, `${device}: no error${wrong.length ? `: ${[...new Set(wrong)].slice(0, 3).join(' / ')}` : ''}`);
+    await context.close();
+  }
+  if (!only || only === 'fabrics') {
+    const { context, p, wrong, settled, now } = await visit(700, 500, false);
+    await settled(500);
+    for (const fabric of ['silk', 'denim', 'knit', 'leather', 'neoprene']) {
+      await p.evaluate((fabric) => designer.on.change('Sundress', { fabric }), fabric);
+      await settled(1800);
+      const a = await now();
+      say(a.made[0] === fabric && sits(a), `a sundress of ${fabric} sits: ${(100 * a.state.off).toFixed(1)} % off, ${a.state.crossed} crossed`);
+    }
+    say(!wrong.length, `no error${wrong.length ? `: ${wrong[0]}` : ''}`);
+    await context.close();
+  }
+} catch (e) {
+  say(false, String(e).slice(0, 400));
+}
+await browser.close();
+server.close();
+console.log(bad ? `${bad} wrong` : 'all checks passed');
+process.exit(bad ? 1 : 0);

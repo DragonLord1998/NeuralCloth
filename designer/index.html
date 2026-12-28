@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cloth designer">
+<meta name="theme-color" content="#a9b6bc">
+<meta name="description" content="Dress Alex: choose clothes, fabric, colour and fit, and see them move.">
+<title>Cloth designer</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<canvas id="view" tabindex="0" role="img" aria-label="Alex on a tailor's podium. Drag to turn, pinch or scroll to come closer."></canvas>
+<header id="bar">
+  <a href="../../NeuralStudio/" aria-label="Back to the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg>Start</a>
+  <div>
+    <button id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.500H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+    <button id="redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.500H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
+    <button id="more" aria-label="More" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+  </div>
+</header>
+<div id="menu" hidden>
+  <button id="photo">Take a photo</button>
+  <button id="save">Save this design</button>
+  <button id="open">Open a design</button>
+  <button id="again">Straighten the clothes</button>
+  <button id="fresh" class="last">Back to how it was sewn</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</div>
+<div id="near" role="group" aria-label="View"><button data-near="face">Face</button><button data-near="top">Top</button><button data-near="all" aria-pressed="true">All</button><button data-near="back">Back</button></div>
+<section id="deck" aria-label="Clothes" hidden>
+  <button id="grip" aria-label="Fold the panel" aria-expanded="true"></button>
+  <nav id="tabs" role="tablist"></nav>
+  <div id="page"></div>
+</section>
+<div id="notice" role="status"><b>Getting the fitting room ready</b><p>Alex and the clothes are on their way.</p><i></i></div>
+</body>
+</html>
