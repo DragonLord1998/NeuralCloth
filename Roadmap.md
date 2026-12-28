@@ -18,7 +18,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 ## In progress
 
 - [ ] A tightness slider that glides, from 15 percent looser to 30 percent tighter, with its own limits for each outfit
-- [ ] Hems that do not swing up once more, by up to 6 cm, two seconds after a fall
+- [ ] Hems that do not swing up once more, by up to 7 cm, two seconds after a fall or after getting out of bed. The test for a page with 8 pictures a second is red because of it, with the shirt dress on Alex
 - [ ] Waistbands that hold where they sit: trousers slide down by up to 5 cm now until they rest on the hips
 - [ ] Sundress, bodycon dress and evening gown: sewn and tried, but not in the list until it is decided how high their armholes and how low the slit of the gown should end
 - [ ] The new dresses on a full body: in a deep squat the suit comes through at the seat of five of them, the hem of the evening gown gets caught between the shins while walking, and its corner beside the slit folds over now and then
