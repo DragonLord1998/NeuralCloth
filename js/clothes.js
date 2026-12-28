@@ -825,7 +825,8 @@ export async function createClothes(device, prepared, options = {}) {
     checkedAt = slipsAt - 20,
     OFTEN = 0.1, // seconds
     RESTS = 0.1,
-    SITS = 1;
+    SITS = 1,
+    UP = 0.85; // so high are the hips of somebody who stands, at least
   let rest = OFTEN, // seconds until it is counted again
     counted = false, // and not read yet
     trouble = 0, // added up
@@ -857,13 +858,14 @@ export async function createClothes(device, prepared, options = {}) {
     whirls = Math.min(round, TAU - round) > WHIRLS.from * dt ? WHIRLS.after : Math.max(0, whirls - dt);
     facedWas = faced;
     highWas = high;
-    upright = high > 0.85 && straight > 0.9;
+    upright = high > UP && straight > 0.9;
     tall = upright && high >= 0.95 ? tall + dt : 0;
-    fallen = straight < 0.6 && !!bones ? true : fallen && !upright;
+    // whoever only bends down has their hips up
+    fallen = straight < 0.6 && high < UP && !!bones ? true : fallen && !upright;
     if (fallen || high > 1.08) [shaken, alone] = [true, 0];
     else if (!upright) {
       alone = 1;
-      if (calm >= SITS) sat = true;
+      if (calm >= SITS && high < UP) sat = true;
     }
     if ((upright && !stood) || (moved && calm >= RESTS)) patience = 1;
     if (homeward) {

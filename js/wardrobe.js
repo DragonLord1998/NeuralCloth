@@ -270,16 +270,14 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     step(encoder, now, dt) {
       last = now = ordered(now);
       if ((setting === 'auto' || setting === 'best') && clothes) watch(dt);
+      if (clothes?.other && clothes === left) clothes.walk(); // not before: the last picture still made use of it
       // After a leap from one pose into quite another, as when a tab was hidden for a while, fabric may have run through fabric; in a wild fall a garment may be
       // drawn out or slip off, and after a jump it may stay up. Then it goes back to its place on the body while one looks on
       clothes?.step(encoder, now, dt);
       caught = Math.max(0, caught - dt / FORGETS);
       if (clothes?.state.lost) {
         // an arm that goes into the body takes the fabric along, and NeDO finds no way out again: it is not to try that for ever
-        if (clothes.rides && ++caught > 1.5) {
-          left = clothes;
-          clothes.walk();
-        }
+        if (clothes.rides && ++caught > 1.5) left = clothes;
         clothes.back(BACK);
         clothes.state.lost = false;
       }

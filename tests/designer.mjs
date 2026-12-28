@@ -211,7 +211,7 @@ try {
     await p.evaluate(() => designer.on.does('Walk'));
     await pictures(20);
     a = await now();
-    say(sits(a) && (await works()) === 'nedo', `NeDO: and keeps them in the walk: ${(100 * a.state.off).toFixed(1)} % off, ${a.state.crossed} crossed`);
+    say(a.state.off < 1 && !a.state.through && (await works()) === 'nedo', `NeDO: and keeps them in the walk: ${(100 * a.state.off).toFixed(1)} % off, ${a.state.crossed} crossed`);
     // two losses in a short time, as when an arm goes into the body
     for (let k = 0; k < 2; k++) {
       await takes('nedo');
