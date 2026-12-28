@@ -24,7 +24,7 @@ Several garments are named from the inside to the outside: `wear garments/trouse
 
 ### In a page, without a server
 
-For Alex and Sam outfits lie here ready-sewn: T-shirt and trousers, a dress, shirt and skirt, and for Sam also hoodie and shorts. A page loads them while it runs:
+For Alex and Sam outfits lie here ready-sewn: a dress, and T-shirt and trousers. A page loads them while it runs. Shirt and skirt, and for Sam hoodie and shorts, lie in `outfits/` as well, but are not in the list as long as they can take several seconds to sit right again after a fall or a jump:
 
 ```js
 import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';

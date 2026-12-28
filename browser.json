@@ -21,9 +21,8 @@
       "body": "outfits/alex/body.cloth",
       "sum": "332284dec1a6",
       "wear": [
-        {"id": "tshirt_trousers", "name": "T-shirt and trousers", "file": "outfits/alex/tshirt_trousers.cloth", "sum": "38231e2fdc59"},
         {"id": "dress", "name": "Dress", "file": "outfits/alex/dress.cloth", "sum": "b095fba92db3"},
-        {"id": "shirt_skirt", "name": "Shirt and skirt", "file": "outfits/alex/shirt_skirt.cloth", "sum": "7beb37eff5c6"}
+        {"id": "tshirt_trousers", "name": "T-shirt and trousers", "file": "outfits/alex/tshirt_trousers.cloth", "sum": "38231e2fdc59"}
       ]
     },
     "sam": {
@@ -32,10 +31,8 @@
       "body": "outfits/sam/body.cloth",
       "sum": "29d1f081bcf8",
       "wear": [
-        {"id": "tshirt_trousers", "name": "T-shirt and trousers", "file": "outfits/sam/tshirt_trousers.cloth", "sum": "6e57908b92a7"},
         {"id": "dress", "name": "Dress", "file": "outfits/sam/dress.cloth", "sum": "77ddde4b9d4a"},
-        {"id": "shirt_skirt", "name": "Shirt and skirt", "file": "outfits/sam/shirt_skirt.cloth", "sum": "3a2c9e077a83"},
-        {"id": "hoodie_shorts", "name": "Hoodie and shorts", "file": "outfits/sam/hoodie_shorts.cloth", "sum": "a54bb9dfb566"}
+        {"id": "tshirt_trousers", "name": "T-shirt and trousers", "file": "outfits/sam/tshirt_trousers.cloth", "sum": "6e57908b92a7"}
       ]
     }
   }

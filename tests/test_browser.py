@@ -292,7 +292,7 @@ def test_squeezed():
     """dress and skirt between a character and a seat, with fewer sweeps than any setting has: folds are squeezed to less than a millimetre there, and
     still nothing may cross. Before every pair checked where it would end, the dress crossed itself in 5 places here"""
     seat = seat_under(nce.load(HERE.parent / "NeuralCharacterEngine/examples/alex.glb"), MOVES / "squat.motion.json")[2]
-    said, places = dressed("alex", MOVES / "squat.motion.json", ["dress", "shirt_skirt"], 90, setting="light", room=[seat], work=dict(sweeps=4))
+    said, places = dressed("alex", MOVES / "squat.motion.json", ["dress"], 90, setting="light", room=[seat], work=dict(sweeps=4))
     for o, x in places.items():
         a = small(HERE / f"outfits/alex/{o}.cloth")[1]
         bad = [crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in x]
@@ -385,7 +385,7 @@ def test_no_suit_in_front():
 
 def test_leap():
     """from one pose into quite another between two pictures, as after a tab was hidden: fabric may run through fabric, and the wardrobe puts it right"""
-    for who, wear in (("alex", "shirt_skirt"), ("sam", "hoodie_shorts")):
+    for who, wear in (("alex", "dress"), ("sam", "tshirt_trousers")):
         said, places = dressed(who, HERE / "examples/wild.motion.json", [wear], 5, setting="light", leap=[72, 84])
         a, q = small(HERE / f"outfits/{who}/{wear}.cloth")[1], said["leap"]
         torn, mended = (crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in places["leap"])
@@ -399,7 +399,7 @@ def test_light():
     the fabric lies outside of it: in 3 of 14 runs the dress on Alex went in by 20 to 27 mm"""
     for who, turn in (("alex", 0), ("sam", 1)):
         seat = seat_under(nce.load(HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"), MOVES / "squat.motion.json")[2]
-        for motion, wear, room in (("step_touch", ["tshirt_trousers", "hoodie_shorts"][turn], []), ("squat", ["dress", "shirt_skirt"][turn], [seat])):
+        for motion, wear, room in (("step_touch", "tshirt_trousers", []), ("squat", "dress", [seat])):
             said, places = dressed(who, MOVES / f"{motion}.motion.json", [wear], 90, setting="light", room=room)
             about, a = small(HERE / f"outfits/{who}/{wear}.cloth")
             x, q = places[wear], said["outfits"][wear]
