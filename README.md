@@ -24,13 +24,13 @@ Several garments are named from the inside to the outside: `wear garments/trouse
 
 ### In a page, without a server
 
-For Alex and Sam outfits lie here ready-sewn: a dress, and T-shirt and trousers. A page loads them while it runs. Shirt and skirt, and for Sam hoodie and shorts, lie in `outfits/` as well, but are not in the list as long as they can take several seconds to sit right again after a fall or a jump:
+For Alex and Sam outfits lie here ready-sewn, and a page loads them while it runs. In the list is only the dress for now. T-shirt and trousers, shirt and skirt, and for Sam hoodie and shorts lie in `outfits/` as well, but after a fall or a jump they can take several seconds to sit right again, and in one fall a forearm stayed stuck through the side of the T-shirt:
 
 ```js
 import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';
 
 const wardrobe = await openWardrobe(device, { character: 'alex' });
-await wardrobe.wear('tshirt_trousers', { bones, offset }, draw); // in the background; what was worn before stays on until this is on
+await wardrobe.wear('dress', { bones, offset }, draw); // in the background; what was worn before stays on until this is on
 wardrobe.step(encoder, { bones, offset }, dt); // once for every picture
 ```
 

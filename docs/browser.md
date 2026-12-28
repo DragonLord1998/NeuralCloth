@@ -15,7 +15,7 @@ wardrobe.outfits; // [{ id: 'dress', name: 'Dress' }, ...]
 // draw(clothes) makes what your page needs to draw the new clothes, and may take its time
 let fabric, next;
 const draw = async ({ home, faces, parts, drawn, wet }) => (next = await createFabric(device, options, { points: home, faces, parts, drawn, wet }));
-if (await wardrobe.wear('tshirt_trousers', { bones, offset }, draw)) {
+if (await wardrobe.wear('dress', { bones, offset }, draw)) {
   fabric = next;
   character.dents(wardrobe.dents);
   character.hide(wardrobe.hidden);

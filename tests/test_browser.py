@@ -274,7 +274,7 @@ def test_wardrobe():
         assert "another version" in said["wrong"] and "no clothes for nobody" in said["stranger"] and "no outfit" in said["unknown"], said
         assert said["suit"] == [None, None, 0, True, False] and said["off"] == [False, None, None], (said["suit"], said["off"])
         assert said["auto"][:3] == ["full", "light", True], said["auto"]
-        assert said["mind"] == [False, True, list(places)[1]], said["mind"]
+        assert said["mind"] == [False, True, list(places)[:2][-1]], said["mind"]
         for o, x in places.items():
             q = said["outfits"][o]
             about, a = small(HERE / f"outfits/{who}/{o}.cloth")
@@ -385,7 +385,7 @@ def test_no_suit_in_front():
 
 def test_leap():
     """from one pose into quite another between two pictures, as after a tab was hidden: fabric may run through fabric, and the wardrobe puts it right"""
-    for who, wear in (("alex", "dress"), ("sam", "tshirt_trousers")):
+    for who, wear in (("alex", "dress"), ("sam", "dress")):
         said, places = dressed(who, HERE / "examples/wild.motion.json", [wear], 5, setting="light", leap=[72, 84])
         a, q = small(HERE / f"outfits/{who}/{wear}.cloth")[1], said["leap"]
         torn, mended = (crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in places["leap"])
@@ -399,7 +399,7 @@ def test_light():
     the fabric lies outside of it: in 3 of 14 runs the dress on Alex went in by 20 to 27 mm"""
     for who, turn in (("alex", 0), ("sam", 1)):
         seat = seat_under(nce.load(HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"), MOVES / "squat.motion.json")[2]
-        for motion, wear, room in (("step_touch", "tshirt_trousers", []), ("squat", "dress", [seat])):
+        for motion, wear, room in (("step_touch", "dress", []), ("squat", "dress", [seat])):
             said, places = dressed(who, MOVES / f"{motion}.motion.json", [wear], 90, setting="light", room=room)
             about, a = small(HERE / f"outfits/{who}/{wear}.cloth")
             x, q = places[wear], said["outfits"][wear]

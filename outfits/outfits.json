@@ -1,6 +1,6 @@
 [
   { "id": "dress", "name": "Dress", "garments": ["dress"] },
-  { "id": "tshirt_trousers", "name": "T-shirt and trousers", "garments": ["trousers", "tshirt"] },
+  { "id": "tshirt_trousers", "name": "T-shirt and trousers", "for": [], "garments": ["trousers", "tshirt"] },
   { "id": "shirt_skirt", "name": "Shirt and skirt", "for": [], "garments": ["skirt", "shirt"] },
   { "id": "hoodie_shorts", "name": "Hoodie and shorts", "for": [], "garments": ["shorts", "hoodie"] }
 ]
