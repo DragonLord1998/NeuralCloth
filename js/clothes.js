@@ -161,12 +161,74 @@ function* shares(p, area, size, many) {
   return out;
 }
 
-// the rest shape for the shader: the inverse of the triangle laid flat, and its area. tighter: for every garment, 0.1 for 10 %
-function restOf(p, tighter) {
+// How much of what somebody asks for with a slider every triangle gets. Nothing at necklines, armholes and shoulders, which stay as they were cut: tight fabric
+// over the chest would draw the straps to the neck and lay bare what they cover. Nothing in belts, elastic and drawstrings either. They have a draw of their
+// own, and that is what holds a garment where it sits: tighter they would climb to the narrowest place, looser they would let go. All of it everywhere else
+const SHOULDER = 0.05, // metres below the joint from which on clothes are as they were cut
+  EDGE = 0.01, // the same around a neckline or an armhole
+  FADES = [0.06, 0.22]; // metres over which it grows from nothing to all, below the shoulder and away from such an edge
+export function* sharesOf(p, hands) {
+  const many = p.faces.length / 3,
+    share = new Float32Array(many).fill(1),
+    tops = hands.map((h) => p.parent[p.parent[h] - 1] - 1).filter((j) => j >= 0),
+    grows = (far, over) => Math.min(1, Math.max(0, far / over));
+  for (let q = 0; q < 3 * many; q++) if (p.grip[3 * p.faces[q] + 1] > 0) share[Math.floor(q / 3)] = 0; // something pulls there
+  if (!tops.length) return share;
+  const high = Math.min(...tops.map((j) => p.joints[3 * j + 1])) - SHOULDER,
+    wide = Math.max(...tops.map((j) => Math.abs(p.joints[3 * j])));
+  const edge = openingsOf(p)
+    .filter((all) => all.some((i) => p.x[3 * i + 1] > high)) // hems and waists lie lower,
+    .filter((all) => all.reduce((sum, i) => sum + Math.abs(p.x[3 * i]), 0) / all.length < wide + FADES[0]) // ends of sleeves out on the arm
+    .flat();
+  const lowest = edge.reduce((low, i) => Math.min(low, p.x[3 * i + 1]), Infinity);
+  for (let k = 0; k < many; k++) {
+    const [x, y, z] = [0, 1, 2].map((c) => (p.x[3 * p.faces[3 * k] + c] + p.x[3 * p.faces[3 * k + 1] + c] + p.x[3 * p.faces[3 * k + 2] + c]) / 3);
+    if (share[k]) share[k] = Math.max(grows(high - y, FADES[0]), grows(Math.abs(x) - wide, FADES[0]));
+    if (!share[k] || y < lowest - EDGE - FADES[1]) continue;
+    let near = Infinity;
+    for (const i of edge) near = Math.min(near, Math.hypot(p.x[3 * i] - x, p.x[3 * i + 1] - y, p.x[3 * i + 2] - z));
+    share[k] = Math.min(share[k], grows(near - EDGE, FADES[1]));
+    if (k % 256 === 255) yield;
+  }
+  return share;
+}
+
+// the open edges of clothes: for each the points around it. Zips and buttons are closed
+function openingsOf(p) {
+  const closed = new Set(p.pair),
+    times = new Map(),
+    next = new Map();
+  for (let q = 0; q < p.faces.length; q++) {
+    const [a, b] = [p.same[p.faces[q]], p.same[p.faces[q % 3 === 2 ? q - 2 : q + 1]]].sort((a, b) => a - b),
+      ends = a * 0x100000 + b;
+    times.set(ends, (times.get(ends) || 0) + 1);
+  }
+  for (const [ends, n] of times) {
+    const [a, b] = [Math.floor(ends / 0x100000), ends % 0x100000];
+    if (n > 1 || (closed.has(a) && closed.has(b))) continue;
+    next.set(a, [...(next.get(a) || []), b]);
+    next.set(b, [...(next.get(b) || []), a]);
+  }
+  const found = [],
+    seen = new Set();
+  for (const start of next.keys()) {
+    if (seen.has(start)) continue;
+    const all = [start];
+    seen.add(start);
+    for (const i of all) for (const j of next.get(i)) if (!seen.has(j)) (seen.add(j), all.push(j));
+    found.push(all);
+  }
+  return found;
+}
+
+// the rest shape for the shader: the inverse of the triangle laid flat, and its area. own, tighter: for every garment, 0.1 for 10 %, as the recipe says and as
+// it is wanted now; share: for every triangle, see above; null: nothing but the recipe is asked for
+function restOf(p, own, tighter, share) {
   const { first, first_round, second, second_round } = p,
     out = new Float32Array((4 * p.faces.length) / 3);
   for (let k = 0; k < out.length / 4; k++) {
-    const by = p.first_less[k] + tighter[p.layer[p.faces[3 * k]]];
+    const g = p.layer[p.faces[3 * k]],
+      by = p.first_less[k] + own[g] + (share ? share[k] * (tighter[g] - own[g]) : 0);
     let aa = 0,
       ab = 0,
       bb = 0;
@@ -188,6 +250,8 @@ function restOf(p, tighter) {
 // through fabric more than this often
 const OFF = { astray: 0.04, drawn: 0.03, crossed: 10, stretched: 0.015, spikes: 0.002, there: 0.01 }; // the last three: drawn out in movement, at rest, and
 // where they would go back to
+const GLIDES = 0.3; // seconds in which clothes get tighter
+const LOOSENS = 0.3; // so much wider do they get in a second at most: fabric that grows faster than it can spread crumples, and the hem turns in
 // How the fabric goes along with the bones, see `place` in clothes.wgsl.js. In the file every point goes with the skin that is nearest to it. Between
 // sleeve and chest that changes from one point to the next, and when the arm goes up, the threads there would be torn apart. So the shares are mixed
 // along the fabric: the further it hangs from the skin, the more
@@ -437,7 +501,7 @@ function* skinTables(p, b) {
 }
 
 // all that never changes while the clothes are worn, one array after the other, and where each begins
-function* tablesOf(p, tighter) {
+function* tablesOf(p, snug) {
   p.places ||= yield* softened(p); // kept, as clothes are made anew when they are put right
   p = { ...p, ...p.places, home_still: p.still, home_bones: p.still_bones, home_shares: p.still_shares };
   const about = p.about,
@@ -494,7 +558,7 @@ function* tablesOf(p, tighter) {
     faceWide[k / 3] = Math.sqrt(Math.max(a, b, c)) / 3;
   }
   yield;
-  const rest = restOf(p, tighter);
+  const rest = restOf(p, snug, snug, null);
   yield;
   const still = {
     ...Object.fromEntries(
@@ -563,7 +627,11 @@ export async function createClothes(device, prepared, options = {}) {
     trims = p.trim_a ? p.trim_a.length : 0,
     points = fabric + trims,
     skinPoints = p.hidden.length;
-  let tighter = about.garments.map((g) => g.snug);
+  const own = about.garments.map((g) => g.snug),
+    share = await slowly(sharesOf(p, about.hands || []));
+  let tighter = own,
+    wanted = tighter, // somebody has asked for it, and it glides there
+    glides = 0; // for so many seconds more
 
   const { at, words, turns, long, wide } = await slowly(tablesOf(p, tighter));
   const VT = 20,
@@ -760,7 +828,7 @@ export async function createClothes(device, prepared, options = {}) {
   function look(dt, far, bones) {
     const stood = upright,
       moved = calm < RESTS;
-    calm = far < 0.3 * dt ? calm + dt : 0;
+    calm = far < 0.3 * dt && tighter === wanted ? calm + dt : 0; // a slider that moves them is no rest either
     const [high, straight] = bones ? stands(bones) : [0, 0],
       lands = Math.abs(high - highWas) > 0.5 * dt; // or takes off
     if (Math.abs(high - highWas) > 0.1 * dt) rises = high > highWas;
@@ -824,6 +892,10 @@ export async function createClothes(device, prepared, options = {}) {
     rest -= dt;
     return (counted = rest <= 0);
   }
+  function fits(now) {
+    tighter = now;
+    device.queue.writeBuffer(S, 4 * at.rest, restOf(p, own, tighter, share));
+  }
   // it was put on or put right: what was counted before says nothing any more. The patience stays, until it is seen to sit well
   function afresh() {
     counted = false;
@@ -870,6 +942,12 @@ export async function createClothes(device, prepared, options = {}) {
 
   // hips: where they are now, metres; needed when the bones come as a buffer
   function step(encoder, { bones, offset, hips }, dt) {
+    if (tighter !== wanted) {
+      const part = glides > dt ? dt / glides : 1,
+        now = wanted.map((v, i) => Math.max(part < 1 ? tighter[i] + part * (v - tighter[i]) : v, tighter[i] - LOOSENS * dt));
+      glides = Math.max(0, glides - dt);
+      fits(now.every((v, i) => v === wanted[i]) ? wanted : now);
+    }
     const onCard = !(bones instanceof Float32Array);
     if (!onCard) device.queue.writeBuffer(M, 0, bones, 0, 12 * joints); // bones that somebody has added at the end move no clothes
     if (offset instanceof Float32Array) device.queue.writeBuffer(O, 0, offset);
@@ -1178,10 +1256,13 @@ export async function createClothes(device, prepared, options = {}) {
     open(i, howFar) {
       zips[i].to = Math.min(1, Math.max(0, howFar));
     },
-    // percent, for all or for each garment; above 0 tighter than the recipe says
-    tighten(percent) {
-      tighter = about.garments.map((g, i) => Math.min(0.3, Math.max(-0.15, g.snug + (Array.isArray(percent) ? percent[i] : percent) / 100)));
-      device.queue.writeBuffer(S, 4 * at.rest, restOf(p, tighter));
+    // percent, for all or for each garment; above 0 tighter than the recipe says. It gets there in a third of a second, or at once if they are not worn yet:
+    // nothing is jerked while somebody draws a slider
+    tighten(percent, seconds = GLIDES) {
+      wanted = about.garments.map((g, i) => Math.min(0.3, Math.max(-0.15, g.snug + (Array.isArray(percent) ? percent[i] : percent) / 100)));
+      glides = first ? 0 : seconds;
+      if (!glides) fits(wanted);
+      known = Math.min(known, 1); // where they lie well is another place then: it is looked at again
     },
     // water, 0 to 1: everywhere, or around a place in the room
     soak(much = 1, place = null, reach = 0.08) {
@@ -1237,6 +1318,7 @@ export async function createClothes(device, prepared, options = {}) {
       return upright && tall >= alone;
     },
     inside: { X, K, C, pose: () => [before, were, hipsWere] },
+    share, // of what a slider asks for, for every triangle
     // for looking at the numbers: where the simulated points are, four numbers each
     fabric: () => read(X, 0, 16 * n),
     // where each of them would be if it had stayed at its place on the body, and how far from the skin that is

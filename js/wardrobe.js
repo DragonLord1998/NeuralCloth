@@ -213,10 +213,13 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     get mending() {
       return mending || !!clothes?.homeward;
     },
-    // percent; above 0 tighter than the recipe says. For what is worn now
+    // percent; above 0 tighter than the recipe says. For what is worn now, and no further than this outfit is good for, see `outfits`. It glides there in a
+    // third of a second, so a slider can call it as often as it likes
     tighten(percent) {
-      if (clothes) tight = percent;
-      clothes?.tighten(percent);
+      if (!clothes) return;
+      const { loosest = -15, tightest = 30 } = own.wear.find((o) => o.id === id);
+      tight = Math.min(tightest, Math.max(loosest, percent));
+      clothes.tighten(tight);
     },
     // what stands in the room, as `furnish` of clothes.js wants it; for everything that is worn from now on
     furnish(rows) {

@@ -162,11 +162,13 @@ def known(who=None):
     return [q for q in json.loads((HERE / "outfits/outfits.json").read_text(encoding="utf-8")) if who is None or who in q.get("for", [who])]
 
 
-def shown(outfit):
+def shown(outfit, who):
     """what a page can show in a list: the heading it stands under, if it has one, the colour of its outermost garment, and between how many percent it may be
-    made looser and tighter, if it has limits of its own"""
+    made looser and tighter, if it has limits of its own. A limit is a number, or one for each character: {"alex": 15, "sam": 30}"""
     outer = json.loads((HERE / f"garments/{outfit['garments'][-1]}.json").read_text(encoding="utf-8"))
-    return {k: outfit[k] for k in ("id", "name", "group", "loosest", "tightest") if k in outfit} | ({"colour": outer["colour"]} if "colour" in outer else {})
+    limits = {k: v.get(who) if isinstance(v, dict) else v for k, v in outfit.items() if k in ("loosest", "tightest")}
+    row = {k: outfit[k] for k in ("id", "name", "group") if k in outfit} | {k: v for k, v in limits.items() if v is not None}
+    return row | ({"colour": outer["colour"]} if "colour" in outer else {})
 
 
 def make(characters, only=None, beside=False):
@@ -205,7 +207,7 @@ def make(characters, only=None, beside=False):
                     file.write_bytes(data)
                     print(f"{file.relative_to(HERE)}: {len(data) / 1e3:.0f} KB")
                 sums.append(sum_of(file.read_bytes())[:12])
-            rows[outfit["id"]] = dict(**shown(outfit), file=f"{folder.as_posix()}/{outfit['id']}.cloth", sum=sums[1])
+            rows[outfit["id"]] = dict(**shown(outfit, c.stem), file=f"{folder.as_posix()}/{outfit['id']}.cloth", sum=sums[1])
             version.update(glb=glb, shape=shape, hands=rest[1]["hands"], body=f"{folder.as_posix()}/body.cloth", sum=sums[0])
             version["wear"] = [rows[o["id"]] for o in known(c.stem) if o["id"] in rows]
             if new:

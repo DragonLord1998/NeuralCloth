@@ -124,6 +124,8 @@ for (const id of task.wear) {
     }),
   );
   if (task.work) Object.assign(wardrobe.clothes.work, task.work); // to try other numbers than those of the settings
+  if (task.tight) wardrobe.tighten(task.tight);
+  const finger = task.finger || []; // where a finger holds the slider in every picture; it is told twice in each, as by a page that draws 60 of them a second
   waits = false;
   const places = [],
     homes = [],
@@ -136,6 +138,7 @@ for (const id of task.wear) {
     hidden = 0; // points of the skin
   for (let k = 0; k < (task.once ? Math.ceil((all * rate) / 30) + task.once : task.pictures); k++) {
     const was = wardrobe.mending;
+    if (k < finger.length) for (const part of [0.5, 1]) wardrobe.tighten(finger[k] * part + (finger[k - 1] || 0) * (1 - part));
     slow.push(await draw());
     if (wardrobe.mending && !was) mended++;
     if (wardrobe.clothes.homeward) back.push(k);
@@ -172,6 +175,7 @@ for (const id of task.wear) {
     through,
     hidden,
     moments,
+    share: Array.from(wardrobe.clothes.share || []),
   };
 }
 // from one pose into quite another between two pictures, as when the tab was hidden: the clothes are put right, and it is the same clothes that are worn.
@@ -244,5 +248,5 @@ said.off = [(await meanwhile(last)).answer, wardrobe.worn, wardrobe.drawn];
 await draw();
 wardrobe.destroy();
 await device.queue.onSubmittedWorkDone();
-console.log(JSON.stringify(said));
-process.exit(0);
+// not before all of it has gone: a pipe takes 64 kB at once, and with many pictures there is more to say
+process.stdout.write(JSON.stringify(said) + '\n', () => process.exit(0));

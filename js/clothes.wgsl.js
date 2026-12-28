@@ -844,10 +844,17 @@ fn looks(i: u32) -> vec3f { return vec3f(D[6 * i + 3], D[6 * i + 4], D[6 * i + 5
 // An arm that is thrown up can be faster than its sleeve, and for a moment runs through it. What is on the wrong side of the arm is on its way back, and is
 // drawn already where that way ends: so the sleeve is never seen beside the arm
 fn worn(j: u32) -> vec3f { let p = at_(j); return mix(X[HOME + j].xyz, p, smoothstep(0.0, 0.5, side(j, p))); }
+// Tight fabric pulls the two sides of a closed zip or button front a few millimetres apart, and one would look in between. In a real garment a strip of fabric
+// lies under it, so closed points are drawn at one place, in the middle
+fn joined(j: u32) -> vec3f {
+  let z = S[ZIP_OF + j]; if (z == 0) { return worn(j); }
+  let q = (z - 1) / 2; if (isOpen(q)) { return worn(j); }
+  return 0.5 * (worn(j) + worn(S[PAIR + 2 * q + 1 - (z - 1) % 2]));
+}
 fn show(i: u32, p: vec3f) { D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p.z; }
 @compute @workgroup_size(64) fn drawPlace(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= SHOWN_FABRIC) { return; } var p = vec3f(0); var home = vec3f(0); var most = 0.0; var own = i; var wet = 0.0;
-  for (var k = S[FINER_START + i]; k < S[FINER_START + i + 1]; k++) { let w = num(FINER_SHARE + k); let j = S[FINER_FROM + k]; p += w * worn(j); home += w * X[HOME + j].xyz; wet += w * X[SOAK + j].x; if (w > most) { most = w; own = j; } }
+  for (var k = S[FINER_START + i]; k < S[FINER_START + i + 1]; k++) { let w = num(FINER_SHARE + k); let j = S[FINER_FROM + k]; p += w * joined(j); home += w * X[HOME + j].xyz; wet += w * X[SOAK + j].x; if (w > most) { most = w; own = j; } }
   var near = C[NEAR_AT + own]; let first = u32(X[HOME + own].w); let above = num(ABOVE + i); var best = 1e9; var on = vec3f(0); var way = vec3f(0); var under = vec3u(0);
   if (distance(bared(first), p) < distance(bared(near), p)) { near = first; } var look = near;
   for (var hop = 0; hop < 16; hop++) {

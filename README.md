@@ -4,7 +4,7 @@ Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and el
 
 **Status: works.** Fifteen garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
-**Where it stands (28 December 2026):** works, online: six outfits for Alex and seven for Sam, which find back to their place after falls, jumps and sitting. Of three more dresses there are the recipes. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (28 December 2026):** works, online: six outfits for Alex and seven for Sam, which find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. Of three more dresses there are the recipes. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Try it
 
@@ -62,9 +62,38 @@ Shirt dress, wrap dress and jumpsuit lie in `outfits/` ready-sewn and are in the
 | Wrap dress | printed silk | deep V, short sleeves, tied at the waist, slanted seam in front, to the knee |
 | Jumpsuit | linen | zip in front, short sleeves, leather belt with a golden buckle, long legs |
 
-**Do they stay on?** The three in the list were put through a jump, sitting down on a sofa, a push that throws the character down with getting up again, and the same push beside a low table, on Alex and on Sam, with the `light` setting, and pass these tests. One test does not pass: on a page with only 8 pictures a second, the hem of the shirt dress on Alex swings up once more after getting out of bed (see [What is open](#what-is-open)). They were also worn as tight and as loose as `tighten` can make them, through jump, sofa, fall and squat. In all 48 of these runs the dress sat where it belongs in the end, no fabric ran through fabric, and no more than 1 thread in 1000 was still drawn out. That is why they may go up to 30 percent tighter. Looser they go by 9, 10 and 6 percent: they are cut loose already, and there `tighten` ends.
+**Do they stay on?** The three in the list were put through a jump, sitting down on a sofa, a push that throws the character down with getting up again, and the same push beside a low table, on Alex and on Sam, with the `light` setting, and pass these tests. Two tests do not pass: on a page with only 8 pictures a second, the hem of the shirt dress on Alex swings up once more after a fall and after getting out of bed (see [What is open](#what-is-open)). A third, `arm_in_the_chest`, is red for the shirt dress because the number it compares is one picture older than it reckons with; the dress itself sits well there.
 
 In the middle of the fall skin lies in front of the fabric for a moment: a third of the way through at up to 159 points of Alex in a loose dress and up to 55 in a tight one, on Sam at up to 27. Two thirds through it is no more than 14, and standing again no more than 1. In a deep squat it is up to 31. How that looks, and whether the older dress does the same, is still to be compared.
+
+### Tighter and looser
+
+`wardrobe.tighten(percent)` makes what is worn tighter or looser while it is worn, for a slider on a page. Not everything takes part:
+
+- **Necklines, armholes and shoulders stay as they were cut.** The effect begins 1 cm from such an edge and is complete 23 cm away from it; below a shoulder it grows over 6 cm. Under a closed collar the bust therefore gets nearly all of it, under a deep V about half. When everything got tighter, the straps of the dress slid towards the neck, by 1.5 cm on Sam, and the neckline opened.
+- **Belts, elastic and drawstrings stay as they were sewn.** They already draw in by 4 to 20 percent, and that is what keeps a garment where it sits. Tighter they would climb to the narrowest place of the waist, looser they would let go of it.
+- Everything else, that is waist, hips, skirt, legs and sleeves, gets the full number. A tight skirt also sits higher: at its tightest, the hem of the dress rises by 3 cm on Alex and by 5 cm on Sam, that of the shirt dress by 3 cm.
+
+It glides there. Tighter takes a third of a second. Looser goes by 30 percent a second at most: when a skirt suddenly gets wider than it can spread, it crumples, and its hem turns in until it has fallen out again.
+
+Tight fabric also pulls at zips and button fronts, by up to 5 mm. They are drawn closed all the same, since in a real garment a strip of fabric lies under them.
+
+Tight fabric lies on the skin and presses it in as belts do, but it does not press deeper the tighter it is. That is for a small trained network, later.
+
+How far the slider goes was measured for each outfit on Alex and Sam: standing, walking and after a fall. It ends where more of what has to stay covered would be seen than at 0, also in the neckline and in the armholes.
+
+| Outfit | Looser, percent | Tighter, percent |
+| --- | --- | --- |
+| Dress | 2 | 20 on Alex, 30 on Sam |
+| Shirt dress | 9 | 30 |
+| Wrap dress | 10 | 30 |
+| Jumpsuit | 6 | 30 |
+| T-shirt and trousers | 4 | 30 |
+| Shirt and skirt, hoodie and shorts | 15 | 30 |
+
+The dress has the narrowest limits because it has a deep V and no sleeves: looser, its armholes gape, and tighter, the V opens on Alex. The short, wide sleeves of the T-shirt also let one look in soon when it gets looser. Shirt dress, wrap dress and jumpsuit are cut loose already, by 6, 5 and 9 percent, and together with that the end is at 15.
+
+**Sitting is not part of that rule.** Skirts and knee-length dresses slide up while somebody sits, more so when they are tight, and then the plain suit shows between the thighs from the front. In the dress on Alex that is on average 290 of the 1287 points at hips and seat at 0, and 395 at 20 percent; on Sam 20 of 477 at 0, and 40 at 30 percent. Keeping them down is a task of its own, see [Roadmap.md](Roadmap.md).
 
 ### In Python
 
@@ -112,6 +141,7 @@ Everything here is also at `https://dragonlord1998.github.io/NeuralCloth/`, as i
 - A hood is worn up, and it does not know about hair: long hair comes through it. So the hoodie is not among the outfits of Alex. On Sam the hood slides back until the top of the head is bare.
 - While somebody lies on the floor on a page, fabric that is jammed under them or in an armpit is drawn out: up to 300 of 4982 threads by more than 3 cm, single ones by up to 47 cm, folds run through each other in up to 1500 places, and arms come out through the fabric. In a jump with both arms up single threads are drawn out by up to 28 cm. As soon as they stand everything goes back to where it sat well. This was measured with `light`, 30 and 10 pictures a second and every outfit: 6 falls in 40 runs, 2 jumps in 28, all of it twice. In 38 and 37 of the falls and in all jumps no thread was more than 3 cm too long later than 0.2 s after they stood; one fall of Sam in T-shirt and trousers took 1.0 s each time. The tests allow 1.5 s. On this way of 0.35 s fabric runs through fabric. If some of it is crossed afterwards, the wardrobe puts the clothes on once more out of sight and lets them go there. Of falls with furniture one is tried: between a sofa and a low table, with a leg on the table and the table in the skirt. On a page that draws only 6 pictures a second the dress of Sam used to hang 11 cm too high two seconds after that, now it is 2 cm. Two seconds after somebody has got up, a skirt that is put right once more may swing up by 4 to 6 cm for less than half a second. After one fall at 8 pictures a second a corner of Alex' dress did so for 0.75 s; the test knows this one case and allows 5 cm for half a second everywhere else.
 - When somebody sits down, clothes can stay out of shape in the lap, and on Alex an upper arm often comes through the side of the T-shirt or the dress. In a walk as well, because the movement pushes the arm into the chest itself, with or without clothes, and it takes fabric along on its way out: in the first 33 pictures of a walk an arm was outside of the T-shirt in 10 and of the shirt in 25, of the dress in none. After sitting they go back when that somebody stands still again, up to 1.6 s after they have got up. The tests allow 2 s.
+- While Alex sits, a few triangles of a skirt beside a hand or under the thighs can be drawn as a long strip that stands off the leg. As cut it is worst: in the skirt up to 14 cm for about four seconds, in the dress 6 cm for one second while they sit down. At the tight end it came in some runs only, up to 9 cm for a third of a second at most.
 - After a movement up to 8 points of the shirt on Alex can lie on the wrong side of the skirt's waist, and up to 10 points of their arms show in front of the dress. That was so before clothes went back by themselves as well. The tests allow 3 points for every other outfit, and these numbers for these two alone.
 - When the hoodie of Sam is pushed aside so far that an arm sticks in it, it comes back to within 19 mm on the laptop. On a fast card, an RTX 3090, 37 to 39 mm were left, and the test, which allows 30, fails there.
 - On the first step of a walk Alex' knee comes into the hem of the dress for a tenth of a second; points of the hem lie up to 4 cm under the skin then.
@@ -125,7 +155,7 @@ Everything here is also at `https://dragonlord1998.github.io/NeuralCloth/`, as i
 - Where a character sits on its own dress or skirt, threads are held from both sides and drawn out: to two or three times their length, with the `light` setting to three to seven times, single ones to nine. With `light`, in 6 s of squats, up to 3.5 of 100 threads were longer than 1.6 times at once; how many depends on the moment in which the clothes were put on. The test allows 3 of 100 in the middle one of five moments. Single points of a dress dip into the seat: with `full` by up to 12 mm, with `light` by 20 to 27 mm in 3 of 14 runs, else less. The character itself sits 2 to 3 cm deep in it.
 - On Alex, the hems of the hoodie and of the shorts are drawn out to almost twice their length for about a tenth of a second when a hand turns round right beside them.
 - The dents in the skin are in `clothes.skin` and on the page, but not in the exported .glb.
-- On a page with only 8 pictures a second, hems on Alex can swing up once more after they have stood up. With the shirt dress, after getting out of bed, one corner is 5 to 7 cm too high from 2.3 to 3 seconds after standing and then sinks back by itself. The test `slow_page_in_bed` allows 5 cm and is red for it. The dress does the same after a fall; the test knows that case and allows 7 cm there.
+- On a page with only 8 pictures a second, hems on Alex can swing up once more after they have stood up. With the shirt dress, after a fall or after getting out of bed, one corner is 5 to 8 cm too high from about 2 to 3 seconds after standing and then sinks back by itself. The tests `slow_page_falling` and `slow_page_in_bed` allow 5 cm and are red for it. The dress does the same after a fall; the test knows that case and allows 7 cm there.
 - In a deep squat the suit shows through the seat of the dress and of five of the six new recipes on Alex, all but the sundress, for about a second. The bodycon dress also slides up there and while sitting, as a short close dress does.
 - The hem of the evening gown can get caught between the shins while walking, and its corner beside the slit folds over now and then.
 

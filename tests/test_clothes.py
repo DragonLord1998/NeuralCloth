@@ -111,7 +111,10 @@ def test_listed_outfits_have_no_holes():
         piece = {name: cut(body, recipe(name), COARSE) for name in names}
         many = {name: len(mesh.loops(p.f)) for name, p in piece.items()}
         assert many == {name: OPENINGS[name] for name in names}, (who, many)
-        for name, p in piece.items():  # a line that ends right beside a corner must not leave an edge without length: in movement it is drawn out many times
+        for (
+            name,
+            p,
+        ) in piece.items():  # a line that ends right beside a corner must not leave an edge without length: in movement it is drawn out many times
             e = mesh.edges(p.f)
             short = np.linalg.norm(p.v[e[:, 0]] - p.v[e[:, 1]], axis=1).min()
             assert short > 0.1 * COARSE, (who, name, f"an edge of {1e3 * short:.2f} mm")
@@ -178,7 +181,11 @@ def test_ways_edges_and_prints():
             if "along" in item:  # it is where it was wanted
                 want = np.interp(-x[:, 1], [-body.level["chest"], -body.level["waist"], -p.area.bottom], np.array([4, 8, 12]) * p.area.w)
                 assert np.abs(np.abs(x[:, 0]) - want).max() < 0.02, (item, np.abs(np.abs(x[:, 0]) - want).max())
-    k = Clothes(body.c, {**long, "edges": {"neck": {"crystals": 1}, "hem": {"ruffle": 2}}, "print": {"pattern": "stripes", "colour": "#102030", "size": 3}}, detail="coarse")
+    k = Clothes(
+        body.c,
+        {**long, "edges": {"neck": {"crystals": 1}, "hem": {"ruffle": 2}}, "print": {"pattern": "stripes", "colour": "#102030", "size": 3}},
+        detail="coarse",
+    )
     plain = Clothes(body.c, long, detail="coarse")
     parts = [(name, b - a) for name, _, a, b in k.parts]
     assert [n for n, _ in parts] == [top["fabric"], "metal"] and parts[0][1] > len(plain.faces), "a ruffle is of the same fabric, crystals shine"
@@ -187,7 +194,10 @@ def test_ways_edges_and_prints():
     assert listed[0][4] == dict(pattern="stripes", colour2="#102030", size=3) and len(listed[1]) == 4, listed
     zips = [Clothes(body.c, {**top, "sewn": [{"kind": "zip", "at": "back", "to": "waist", "hidden": h}]}, detail="coarse") for h in (False, True)]
     assert zips[0].trims.n and not zips[1].trims.n and len(zips[1].zips) == 1, "a hidden zip opens, but its teeth are not seen"
-    wide = [cut(body, {**recipe("skirt"), "covers": {"from": "waist", "to": "knee", **more}, "flare": 20, "sewn": []}, COARSE).v for more in ({}, {"widens": "crotch"})]
+    wide = [
+        cut(body, {**recipe("skirt"), "covers": {"from": "waist", "to": "knee", **more}, "flare": 20, "sewn": []}, COARSE).v
+        for more in ({}, {"widens": "crotch"})
+    ]
     girth = [[np.ptp(v[np.abs(v[:, 1] - y) < 0.03][:, 0]) for y in (body.v[:, 1].min() + body.level["hip"], v[:, 1].min() + 0.03)] for v in wide]
     assert girth[1][0] < girth[0][0] - 0.03 and girth[1][1] < girth[0][1], "it is close to the hips and gets wider from the crotch on"
     say("lines from place to place, on one side, ruffles, crystals, prints, fixed buttons, hidden zips and a flare that begins lower")
@@ -511,7 +521,7 @@ def test_ready_outfits():
             assert [o["id"] for o in q["wear"]] == [o["id"] for o in w.known(name)], name
         for o in q["wear"]:  # an older version keeps what it had
             made = next(m for m in w.known(name) if m["id"] == o["id"])
-            assert w.shown(made).items() <= o.items(), (name, o)
+            assert w.shown(made, name).items() <= o.items(), (name, o)
             of, a = w.read(root / o["file"])
             assert of["skin"] == about["skin"] and of["glb"] == q["glb"] and of["recipes"] == w.recipes(made), (
                 f"{name}, {o['name']}: something has changed since it was sewn"

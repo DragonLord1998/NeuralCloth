@@ -23,7 +23,8 @@ sys.path[:0] = [str(HERE), str(HERE / "tests"), str(HERE.parent / "NeuralCharact
 
 import nce  # noqa: E402
 from bodies import person  # noqa: E402
-from neuralcloth import Clothes  # noqa: E402
+from covered import Covered  # noqa: E402
+from neuralcloth import Clothes, mesh  # noqa: E402
 from neuralcloth.prepare import moving, write  # noqa: E402
 from neuralcloth.touch import crossings_of  # noqa: E402
 from neuralcloth.wardrobe import read as small, shape_of  # noqa: E402
@@ -50,16 +51,17 @@ def whole(long, name, most=2.0, few=6):
     assert over.mean(1).max() < 1e-3 and longest <= few, (name, over.sum(1).max(), long.shape[1], longest)
 
 
-def as_cut(p):
-    """how long every thread was cut, metres. A recipe that says `snug` cuts what runs around the body so much shorter, or longer below 0"""
-    less = p["edge_less"] + (p["snug"][p["layer"][p["edges"][:, 0].astype(int)].astype(int)] if "snug" in p else 0)
+def as_cut(p, tighter=0.0):
+    """how long every thread was cut, metres. A recipe that says `snug` cuts what runs around the body so much shorter, or longer below 0; so does a slider,
+    tighter: by which share, for all threads or for each of them"""
+    less = p["edge_less"] + (p["snug"][p["layer"][p["edges"][:, 0].astype(int)].astype(int)] if "snug" in p else 0) + tighter
     return np.linalg.norm(p["edge"] - less[:, None] * p["edge_round"], axis=1)
 
 
-def threads(p, x):
+def threads(p, x, tighter=0.0):
     """how long every thread is, 1 is as it was cut"""
     e = p["edges"].astype(int)
-    return np.linalg.norm(x[..., e[:, 0], :] - x[..., e[:, 1], :], axis=-1) / as_cut(p)
+    return np.linalg.norm(x[..., e[:, 0], :] - x[..., e[:, 1], :], axis=-1) / as_cut(p, tighter)
 
 
 class Run:
@@ -511,6 +513,174 @@ def test_leap():
         torn, mended = (crossings_of(np.ascontiguousarray(p), a["faces"].astype(np.int32), a["same"].astype(np.int32)) for p in places["leap"])
         assert torn and q["mending"] and q["until"] <= 45 and q["over"] and q["same"] and mended == 0, (wear, q, torn, mended)
         say(f"{wear}: {torn} crossings in the leap, noticed after {q['until']} pictures, none {q['pictures']} pictures later")
+
+
+def drawn_in(who, about, p, percent, share):
+    """by which share every thread is shorter when a slider stands at so many percent. share: how much of it every triangle gets"""
+    ends, corners = p["edges"].astype(int), p["faces"].reshape(-1, 3).astype(int)
+    of = {}
+    for k, f in enumerate(corners.tolist()):
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            of.setdefault(tuple(sorted((f[a], f[b]))), []).append(share[k])
+    share = np.array([np.mean(of[tuple(sorted(e))]) for e in ends.tolist()])
+    snug = np.array([g.get("snug", 0) for g in about["garments"]])
+    return (share[:, None] * (np.clip(snug + percent / 100, -0.15, 0.3) - snug))[np.arange(len(ends)), p["layer"][ends[:, 0]].astype(int)]
+
+
+def turned_in(p, x):
+    """how many of 100 points of the lowest edge have their last row turned inwards by more than 50 degrees, in the pictures x"""
+    f, same = p["faces"].reshape(-1, 3).astype(int), p["same"].astype(int)
+    rim = set(np.unique(mesh.border(same[f])).tolist())
+    above = {}
+    for a, b in same[p["edges"].astype(int)].tolist():
+        for i, j in ((a, b), (b, a)):
+            if i in rim and j not in rim and p["x"][i, 1] < p["x"][:, 1].min() + 0.08:
+                above.setdefault(i, []).append(j)
+    out = []
+    for q in x:
+        at = q[list(above)]
+        way = at - np.array([q[j].mean(0) for j in above.values()])
+        aside = (at - at.mean(0)) * (1, 0, 1)
+        out.append(100 * ((way[:, 1] > -0.643 * np.linalg.norm(way, axis=1)) & ((way * aside).sum(1) < 0)).mean())
+    return np.array(out)
+
+
+def closed_sides(about, p):
+    """the drawn points on both sides of closed zips and buttons, as pairs: they are mixed in the same way from points that belong together"""
+    pairs = p["pair"].astype(int).reshape(-1, 2)
+    pairs = pairs[p["pair_open"] > np.array([about["zips"][z]["open"] for z in p["pair_zip"]]) - 1e-6] if len(pairs) else pairs
+    beside, start = dict(pairs.tolist()), p["finer_start"].astype(int)
+    mixed = {}
+    for i, (a, b) in enumerate(zip(start[:-1], start[1:])):
+        mixed[tuple(sorted((int(j), round(float(w), 4)) for j, w in zip(p["finer_from"][a:b], p["finer_share"][a:b]) if w))] = i
+    sides = [(i, mixed.get(tuple(sorted((beside[j], w) for j, w in mix)))) for mix, i in mixed.items() if mix and all(j in beside for j, _ in mix)]
+    return np.array([(i, j) for i, j in sides if j is not None], int).reshape(-1, 2)
+
+
+def test_slider_in_a_hand():
+    """somebody plays with the slider while the characters stand there. The clothes follow without a jerk and nobody has to put them right; around the waist and
+    the hips they get tighter or looser, but no hem crumples and turns in, and straps and neckline stay where they were, or the straps would slide to the neck and the neckline would open"""
+    wrong = []
+    for who, wear in (("alex", ["dress", "shirt_dress"]), ("sam", ["dress", "shirt_dress"])):
+        c = person(who)
+        stands = np.repeat(moving(c, nce.Motion.load(HERE / "examples/sway.motion.json"))[:1], 90, axis=0)
+        shoulder = min(c.joints[c.roles[f"upper_arm_{s}"]][1] for s in "lr")
+        wide = max(abs(c.joints[c.roles[f"upper_arm_{s}"]][0]) for s in "lr")
+        limits = {q["id"]: (q.get("loosest", -15), q.get("tightest", 30)) for q in listed(who)["wear"]}
+        for o in wear:
+            _, a = sewn(who, o)
+            loose, tight = limits[o]
+            path = {0: None, tight: [0] * 45 + [round(v, 1) for v in np.interp(range(40), [0, 13, 26, 39], [0, tight, loose, tight])]}
+            path[loose] = path[tight][:72] + [loose] * 13
+            x = {}
+            for to, finger in path.items():
+                said, places = dressed(who, stands, [o], setting="light", once=60, rate=30, **({"finger": finger} if finger else {}))
+                x[to] = places[o]
+                jerk = 100 * np.linalg.norm(np.diff(places[o][45:], axis=0), axis=2).max()
+                inwards = turned_in(a, x[to][45::3]).max()
+                if to == loose:
+                    say(
+                        f"{who}, {o}, slider from {tight:+} to {to:+}: {inwards:.0f} of 100 points of the hem turn in at most, no point goes further than {jerk:.1f} cm in a picture"
+                    )
+                if inwards > 6 or jerk > 3 or [k for k in said["outfits"][o]["back"] if k > 44]:
+                    wrong.append(
+                        f"{who}, {o}, slider to {to}: a point jumps {jerk:.1f} cm, {inwards:.0f} of 100 points of the hem turn in, put right in {said['outfits'][o]['back']}"
+                    )
+            rest = x[0][-1]
+            top = (rest[:, 1] > shoulder - 0.02) & (np.abs(rest[:, 0]) < wide)  # straps, or what lies on the shoulders
+            ends = a["edges"].astype(int)
+            low = (rest[ends].mean(1)[:, 1] < shoulder - 0.25) & (np.abs(rest[ends].mean(1)[:, 0]) < wide)
+            around = np.abs((a["edge_round"] * a["edge"]).sum(1)) > 0.8 * (a["edge"] ** 2).sum(1)
+            long = lambda x: np.linalg.norm(x[ends[low & around, 1]] - x[ends[low & around, 0]], axis=1).sum()
+            for to in (loose, tight):
+                there = x[to][-1]
+                aside = 100 * (np.abs(rest[top, 0]).mean() - np.abs(there[top, 0]).mean())
+                far = 100 * np.linalg.norm(there[top] - rest[top], axis=1).max()
+                text = f"{who}, {o}, slider at {to:+}: around body and skirt {long(there) / long(rest):.3f} of its length at 0, the straps {aside:+.1f} cm nearer to the neck, a point of them {far:.1f} cm at most"
+                say(text)
+                if abs(aside) > 0.5 or far > 2 or (long(there) / long(rest) - 1) * to >= 0:
+                    wrong.append(text)
+    assert not wrong, wrong
+
+
+def test_tight():
+    """a slider makes clothes tighter or looser while they are worn, as far as `outfits` allows for each of them. They glide there without a jerk, nobody has to
+    put them right for it, and through a squat on a seat they stay on: nothing crosses in the end, and no thread is drawn out against what it is cut to now"""
+    wrong = []
+    for who in ("alex", "sam"):
+        c = nce.load(HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb")
+        seat = seat_under(c, MOVES / "squat.motion.json")[2]
+        squat = moving(c, nce.Motion.load(MOVES / "squat.motion.json"))
+        squat = squat.reshape(len(squat), -1)
+        bones = np.concatenate([np.repeat(squat[:1], 45, axis=0), squat])
+        for wear in listed(who)["wear"]:
+            about, a = sewn(who, wear["id"])
+            for percent in (wear.get("loosest", -15), wear.get("tightest", 30)):
+                said, places = dressed(who, bones, [wear["id"]], setting="light", once=60, rate=30, room=[seat], tight=percent)
+                q, x = said["outfits"][wear["id"]], places[wear["id"]]
+                long = threads(a, x[-1:], drawn_in(who, about, a, percent, q["share"])) > 1.6
+                jerk = 100 * np.linalg.norm(np.diff(x[:45], axis=0), axis=2).max()
+                early = [k for k in q["back"] if k < 45]
+                bad = crossings_of(np.ascontiguousarray(x[-1]), a["faces"].astype(np.int32), a["same"].astype(np.int32))
+                text = (
+                    f"{who}, {about['name']}, {percent:+} %: no point goes further than {jerk:.1f} cm in a picture while it glides, put right {len(early)} times then; "
+                    f"after the squat {bad} crossings and {100 * long.mean():.1f} of 100 threads drawn out"
+                )
+                say(text)
+                if early or jerk > 3 or bad or long.mean() > 0.005:
+                    wrong.append(text)
+    assert not wrong, wrong
+
+
+def test_closed_fronts():
+    """tight fabric pulls at zips and button fronts, but nobody looks in between their sides: what is closed is drawn closed, also at the tight end"""
+    wrong = []
+    for who in ("alex", "sam"):
+        c = nce.load(HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb")
+        own = 3 * len(Skin(c, who).b["own"])
+        walk = moving(c, nce.Motion.load(HERE.parent / "NeuralMotion/motions/walk.motion.json"))
+        walk = walk.reshape(len(walk), -1)
+        bones = np.concatenate([np.repeat(walk[:1], 45, axis=0), walk])
+        for wear in listed(who)["wear"]:
+            about, p = sewn(who, wear["id"])
+            sides = closed_sides(about, p)
+            if not len(sides):
+                continue
+            percent = wear.get("tightest", 30)
+            looks = dressed(who, bones, [wear["id"]], setting="light", once=1, rate=30, tight=percent, seen=list(range(40, len(bones), 4)))[0]
+            drawn = np.stack([look[:-own].reshape(-1, 6)[:, :3] for look in looks["outfits"][wear["id"]]["seen"]])
+            gap = 1000 * np.linalg.norm(drawn[:, sides[:, 0]] - drawn[:, sides[:, 1]], axis=2)
+            say(f"{who}, {about['name']}, {percent:+} %: closed sides are drawn {gap.mean():.2f} mm apart, {gap.max():.1f} mm at most")
+            if gap.max() > 1:
+                wrong.append((who, about["name"], gap.max()))
+    assert not wrong, wrong
+
+
+def test_covered_at_both_ends():
+    """at the ends of the slider not more of what has to stay covered is seen than at 0, while they walk: hips, seat and bust, also in the neckline and in the
+    armholes. Tight fabric opens a neckline, loose fabric an armhole; that is why outfits have limits of their own. It is the mean of 16 pictures that is
+    compared: in single ones an arm takes fabric along, and that is by chance. Fabric also falls differently after the smallest change of the slider, so what is
+    seen at 0 is the mean of three runs around it; up to two points more count as the same. Where no more than two are seen at either end nobody has to look"""
+    wrong = []
+    for who in ("alex", "sam"):
+        glb = HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"
+        c = nce.load(glb)
+        covered, walk = Covered(glb, c), moving(c, nce.Motion.load(HERE.parent / "NeuralMotion/motions/walk.motion.json"))
+        walk = walk.reshape(len(walk), -1)
+        bones = np.concatenate([np.repeat(walk[:1], 45, axis=0), walk, walk])
+        for wear in listed(who)["wear"]:
+            faces, seen = sewn(who, wear["id"])[1]["faces"], {}
+            for percent in (wear.get("loosest", -15), wear.get("tightest", 30), 0):
+                if percent or max(seen.values()) > 2:
+                    looks = []
+                    for tight in [percent] if percent else [-0.5, 0, 0.5]:
+                        x = dressed(who, bones, [wear["id"]], setting="light", once=1, rate=30, tight=tight)[1][wear["id"]]
+                        looks += [len(covered.shows(x[k], faces, bones[k])) for k in range(48, len(bones), 4)]
+                    seen[percent] = np.mean(looks)
+            say(f"{who}, {wear['name']}, points that show on average: " + ", ".join(f"{n:.1f} at {percent:+} %" for percent, n in seen.items()))
+            if max(seen.values()) > seen.get(0, 0) + 2:
+                wrong.append((who, wear["name"], seen))
+    assert not wrong, wrong
 
 
 def there_and_back(bones, start):
