@@ -106,15 +106,15 @@ On a laptop with two cores and the graphics in its processor (Intel i3-8130U, UH
 
 | Outfit | Points | `full`: standing | walking | sitting down | `light`: standing | walking | sitting down |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Alex, T-shirt and trousers | 1701 | 16 ms | 39 ms | 27 ms | **7 ms** | **21 ms** | **16 ms** |
-| Alex, Dress | 1061 | 12 ms | 19 ms | 20 ms | **5 ms** | **12 ms** | **14 ms** |
-| Alex, Shirt and skirt | 1713 | 16 ms | 27 ms | 32 ms | **8 ms** | **14 ms** | **18 ms** |
-| Sam, T-shirt and trousers | 1796 | 15 ms | 43 ms | 29 ms | **7 ms** | **23 ms** | **18 ms** |
-| Sam, Dress | 1055 | 11 ms | 18 ms | 18 ms | **5 ms** | **12 ms** | **12 ms** |
-| Sam, Shirt and skirt | 1778 | 16 ms | 27 ms | 31 ms | **8 ms** | **18 ms** | **22 ms** |
-| Sam, Hoodie and shorts | 1790 | 16 ms | 30 ms | 32 ms | **9 ms** | **16 ms** | **18 ms** |
+| Alex, T-shirt and trousers | 1682 | 16 ms | 39 ms | 27 ms | **7 ms** | **21 ms** | **16 ms** |
+| Alex, Dress | 1073 | 12 ms | 19 ms | 20 ms | **5 ms** | **12 ms** | **14 ms** |
+| Alex, Shirt and skirt | 1720 | 16 ms | 27 ms | 32 ms | **8 ms** | **14 ms** | **18 ms** |
+| Sam, T-shirt and trousers | 1798 | 15 ms | 43 ms | 29 ms | **7 ms** | **23 ms** | **18 ms** |
+| Sam, Dress | 1052 | 11 ms | 18 ms | 18 ms | **5 ms** | **12 ms** | **12 ms** |
+| Sam, Shirt and skirt | 1785 | 16 ms | 27 ms | 31 ms | **8 ms** | **18 ms** | **22 ms** |
+| Sam, Hoodie and shorts | 1775 | 16 ms | 30 ms | 32 ms | **9 ms** | **16 ms** | **18 ms** |
 
-This is the picture in the middle of 74, `light` and `full` in turns in the same run, the processor at 3.4 GHz. Fast moments take longer, because each picture is then divided into more steps. While walking, as [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) walks them, one picture in ten took more than 23 to 42 ms with `light` and 32 to 57 ms with `full`, in trousers more than 63 to 70 ms and 92 to 99 ms, as shins go up to 15 cm from one picture to the next. No fabric ran through fabric in any of it, counted in every third picture. While walking, one thread in a thousand is drawn out to 1.4 to 2.7 times its length with `light`, most in the hoodie on Sam, and to 1.3 to 1.8 times with `full`.
+This is the picture in the middle of 74, `light` and `full` in turns in the same run, the processor at 3.4 GHz. It was measured before the suits of the two were smoothed, which changed the points by about 1 %. Fast moments take longer, because each picture is then divided into more steps. While walking, as [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine) walks them, one picture in ten took more than 23 to 42 ms with `light` and 32 to 57 ms with `full`, in trousers more than 63 to 70 ms and 92 to 99 ms, as shins go up to 15 cm from one picture to the next. No fabric ran through fabric in any of it, counted in every third picture. While walking, one thread in a thousand is drawn out to 1.4 to 2.7 times its length with `light`, most in the hoodie on Sam, and to 1.3 to 1.8 times with `full`.
 
 `light` took 5 to 7 ms standing and 5 to 15 ms in movement before the clothes were made to stay on in jumps and falls.
 
