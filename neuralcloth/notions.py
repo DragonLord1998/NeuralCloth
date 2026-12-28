@@ -159,6 +159,8 @@ class Trims:
 
     def first(self, looks):
         """what is made of the garment itself, such as a ruffle, comes first: then it is one part with the garment"""
+        if not self.parts:  # all of it is under another garment, as the drawstring of trousers under a T-shirt
+            return
         self.parts.sort(key=lambda p: p[:2] not in looks)
         self.f, parts, n = np.concatenate([self.f[a:b] for _, _, a, b in self.parts]), [], 0
         for name, colour, a, b in self.parts:
