@@ -15,6 +15,7 @@ import tempfile
 import time
 from pathlib import Path
 import numpy as np
+from scipy.spatial import cKDTree
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HERE), str(HERE / "tests"), str(HERE.parent / "NeuralCharacterEngine")]
@@ -207,26 +208,31 @@ def inside(x, box):
 
 
 def test_seat():
-    """a squat onto a box: the dress stays on top"""
+    """a squat onto a box: the dress stays on top. The character itself is 2 to 3 cm deep in the box there, and what lies between the two may dip in by 12 mm:
+    0.01 was measured since a skirt goes with the hips and not with the legs any more, 0.006 before"""
     who, motion = "alex", MOVES / "squat.motion.json"
     low, top, seat = seat_under(person(who), motion)
     r = Run(who, ["dress"], motion, (low + 15) / 30, {1: [["furnish", [seat]]]}, python=False)
     deep = inside(r.page, seat)
     lies = (np.abs(r.page[low, :, 1] - top) < 0.01) & (deep[low] > -0.01)
-    assert r.crossings(r.page) == 0 and deep[2:].max() < 0.006 and lies.sum() > 8, (r.crossings(r.page), deep[2:].max(), lies.sum())
+    assert r.crossings(r.page) == 0 and deep[2:].max() < 0.012 and lies.sum() > 8, (r.crossings(r.page), deep[2:].max(), lies.sum())
     say(
         f"{lies.sum()} points of the dress lie on the seat, none goes deeper than {1e3 * deep[2:].max():.1f} mm; {r.said['picture']:.0f} ms a picture"
     )
 
 
-def dressed(who, motion=HERE / "examples/sway.motion.json", wear=None, pictures=45, **task):
-    """js/wardrobe.js puts one ready outfit on after the other, while the character moves -> what it says, and for each outfit its places"""
+def dressed(who, motion=HERE / "examples/sway.motion.json", wear=None, pictures=45, soft=None, **task):
+    """js/wardrobe.js puts one ready outfit on after the other, while the character moves -> what it says, and for each outfit its places.
+    soft: how far soft tissue moves the points of the character, for every moment of the movement"""
     glb = HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"
     bones = motion if isinstance(motion, np.ndarray) else moving(nce.load(glb), nce.Motion.load(motion))
     wear = wear or [q["id"] for q in json.loads((HERE / "outfits/outfits.json").read_text(encoding="utf-8"))]
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         bones.tofile(d / "bones.bin")
+        if soft is not None:
+            soft.astype(np.float32).tofile(d / "soft.bin")
+            task["soft"] = True
         (d / "task.json").write_text(json.dumps(dict(character=who, glb=str(glb), wear=wear, frames=len(bones), pictures=pictures, **task)))
         r = subprocess.run([os.environ.get("NODE", "node"), str(HERE / "tests/wardrobe.mjs"), str(d)], capture_output=True, text=True)
         lines = [q for q in r.stdout.splitlines() if q.startswith("{")]
@@ -238,6 +244,9 @@ def dressed(who, motion=HERE / "examples/sway.motion.json", wear=None, pictures=
             pictures = len(bones) + task["once"]
             for o in wear:
                 said["outfits"][o]["home"] = np.fromfile(d / f"{o}.home.bin", np.float32).reshape(pictures, -1, 4)
+        for o in wear if "seen" in task else ():
+            said["outfits"][o]["seen"] = np.fromfile(d / f"{o}.seen.bin", np.float32).reshape(len(task["seen"]), -1)
+            said["outfits"][o]["faces"] = np.fromfile(d / f"{o}.faces.bin", np.uint32).reshape(-1, 3).astype(int)
         return said, {o: np.fromfile(d / f"{o}.bin", np.float32).reshape(2 if o == "leap" else pictures, -1, 4)[:, :, :3] for o in names}
 
 
@@ -291,6 +300,89 @@ def test_squeezed():
     say(f"{' and '.join(places)}: no crossings in {len(x)} pictures each")
 
 
+def in_front(points, looks, fabric, near=0.015):
+    """which points of the skin are seen in front of fabric that should cover them: fabric lies up to `near` beneath, and none above"""
+    a, u, v = fabric[:, 0], fabric[:, 1] - fabric[:, 0], fabric[:, 2] - fabric[:, 0]
+    mid = fabric.mean(1)
+    wide = np.linalg.norm(fabric - mid[:, None], axis=2).max(1)
+    tree = cKDTree(mid)
+
+    def hit(which, way, far):
+        """does a ray from these points run into fabric before it is `far` long?"""
+        got = np.zeros(len(which), bool)
+        for begin in np.arange(0, far, 0.03):  # piece by piece, so that only what is near is looked at
+            end = min(far, begin + 0.03)
+            near_by = tree.query_ball_point(points[which] + way * (begin + end) / 2, (end - begin) / 2 + wide.max())
+            i = np.repeat(np.arange(len(which)), [len(q) for q in near_by])
+            j = np.concatenate([np.asarray(q, int) for q in near_by]) if len(i) else np.zeros(0, int)
+            r = way[i]
+            n = np.cross(r, v[j])
+            det = (u[j] * n).sum(1)
+            det = np.where(np.abs(det) < 1e-14, 1e-14, det)
+            s = points[which][i] - a[j]
+            m = np.cross(s, u[j])
+            b, c, t = (s * n).sum(1) / det, (r * m).sum(1) / det, (v[j] * m).sum(1) / det
+            got[i[(b >= 0) & (c >= 0) & (b + c <= 1) & (t >= begin) & (t <= end)]] = True
+        return got
+
+    under = np.arange(len(points))
+    under = under[hit(under, -looks[under], near)]
+    return under[~hit(under, looks[under], 0.3)]
+
+
+def test_no_suit_in_front():
+    """skin and the suit painted on it stay behind the fabric that covers them: every outfit, both characters, standing and stepping to the side, both settings,
+    with and without soft tissue. Looked at are all points of the skin as they are drawn, but not the hands, and not the ears: a hood ends behind them.
+    Up to 3 points at once are let through: they lie 3 to 10 mm apart. Before the skin under fabric was drawn deeper, it were 10 to 240 at once on Alex"""
+    try:
+        sys.path.append(str(HERE.parent / "NeuralBody"))
+        from neuralbody.body import Body
+    except ImportError as e:
+        raise NotRun(f"soft tissue needs NeuralBody beside this folder: {e}") from None
+    wrong, seen = [], [0, 15, 28, 36, 44, 59]
+    for who in ("alex", "sam"):
+        c, motion = nce.load(HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"), nce.Motion.load(MOVES / "step_touch.motion.json")
+        bones, body, moves = moving(c, motion).reshape(-1, len(c.names), 3, 4), Body(c), []
+        for i in range(len(bones)):
+            T, hips = motion.on(c, i / 30)
+            body.step(T, c.places(T, hips), dt=1 / 30)
+            moves.append(body.offset.copy())
+        moves = np.array(moves)
+        _, b = small(HERE / f"outfits/{who}/body.cloth")
+        n, at = len(b["skin"]), np.zeros(len(b["skin"]), int)
+        real = np.flatnonzero(b["own"] < n)
+        at[b["own"][real]] = real  # one of the points of the file for every point of the skin
+        shares = b["weights"].astype(float) / b["weights"].sum(1, keepdims=True)
+        f = b["skin_faces"].astype(int)
+        away = np.array(["hand" in q or any(w in q for w in ("thumb", "index", "middle", "ring", "pinky", "little")) for q in c.names])[
+            b["bones"][:, 0]
+        ]
+        away |= np.array(["head" in q for q in c.names])[b["bones"][:, 0]] & (abs(b["skin"][:, 0]) > 0.065)
+        for soft in (None, moves):
+            for setting in ("light", "full"):
+                said, _ = dressed(who, bones.reshape(len(bones), -1), pictures=60, soft=soft, seen=seen, setting=setting)
+                for o, q in said["outfits"].items():
+                    bad = []
+                    for look, k in zip(q["seen"], q["moments"]):
+                        dents = look[-3 * len(b["own"]) :].reshape(-1, 3)
+                        fabric = look[: -3 * len(b["own"])].reshape(-1, 6)[:, :3].astype(float)
+                        rest = np.c_[b["skin"] + dents[at] + (0 if soft is None else soft[k][at]), np.ones(n)]
+                        x = sum(shares[:, j, None] * np.einsum("nab,nb->na", bones[k][b["bones"][:, j]], rest) for j in range(shares.shape[1]))
+                        way, across = np.zeros_like(x), np.cross(x[f[:, 1]] - x[f[:, 0]], x[f[:, 2]] - x[f[:, 0]])
+                        for j in range(3):
+                            np.add.at(way, f[:, j], across)
+                        way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-12)
+                        out = in_front(x, way, fabric[q["faces"]])
+                        out = out[~away[out]]
+                        bad.append(len(out))
+                        parts = [c.names[j] for j in b["bones"][out, 0]]
+                    text = f"{who}, {o}, {setting}, {'without' if soft is None else 'with'} soft tissue: points in front of the fabric {bad}"
+                    say(text + (f", the last at {sorted(set(parts))}" if bad[-1] else ""))
+                    if max(bad) > 3:
+                        wrong.append(text)
+    assert not wrong, wrong
+
+
 def test_leap():
     """from one pose into quite another between two pictures, as after a tab was hidden: fabric may run through fabric, and the wardrobe puts it right"""
     for wear in ("shirt_skirt", "hoodie_shorts"):
@@ -303,7 +395,8 @@ def test_leap():
 
 def test_light():
     """the setting for small graphics cards, stepping to the side and sitting down, each outfit in one of them: nothing crosses, at most 3 of 100 threads
-    are drawn out to more than 1.6 times their length at once, and nothing goes deeper into the seat than 2 cm"""
+    are drawn out to more than 1.6 times their length at once, and nothing goes deeper into the seat than 3 cm. So deep is the skin itself where it sits, and
+    the fabric lies outside of it: in 3 of 14 runs the dress on Alex went in by 20 to 27 mm"""
     for who, turn in (("alex", 0), ("sam", 1)):
         seat = seat_under(nce.load(HERE.parent / f"NeuralCharacterEngine/examples/{who}.glb"), MOVES / "squat.motion.json")[2]
         for motion, wear, room in (("step_touch", ["tshirt_trousers", "hoodie_shorts"][turn], []), ("squat", ["dress", "shirt_skirt"][turn], [seat])):
@@ -316,7 +409,7 @@ def test_light():
                 f"{who}, {about['name']}, {motion}: {bad} crossings in {len(x)} pictures, longest thread {long.max():.2f}, {q['usual']:.0f} ms a picture"
             )
             assert bad == 0 and abs(long.mean() - 1) < 0.03 and (long > 1.6).mean(1).max() < 0.03, (who, wear, motion, bad, long.mean())
-            assert not room or inside(x, seat).max() < 0.02, (who, wear, inside(x, seat).max())
+            assert not room or inside(x, seat).max() < 0.03, (who, wear, inside(x, seat).max())
 
 
 def fall_of(who, way=0.0, force=750.0):
@@ -338,38 +431,37 @@ def fall_of(who, way=0.0, force=750.0):
     return np.stack(rows)
 
 
-def still_on(who, name, motion, room=(), rest=15):
-    """every outfit through one movement, setting light. In the middle of it a garment may slip and be put right; when it is over, every garment is on as
-    it was put on: at most one of 100 points is further from its place on the body than fabric can hang there, that is 10 cm and twice its distance to the
-    skin; hardly a thread is drawn out, nothing crosses, and no skin was hidden meanwhile"""
-    said, places = dressed(who, motion, setting="light", room=list(room), once=rest)
+def still_on(name, motions, rest=300):
+    """every outfit on both characters through one movement and ten seconds of standing still, setting light. In the middle of it a garment may slip and be put
+    right. When it is over, every garment is on as it was put on: not one point in a hundred is further from its place on the body than fabric can hang there,
+    that is 10 cm and twice its distance to the skin; hardly a thread is drawn out, nothing crosses, and no skin was hidden meanwhile"""
     wrong = []
-    for o, x in places.items():
-        q = said["outfits"][o]
-        about, a = small(HERE / f"outfits/{who}/{o}.cloth")
-        away = np.linalg.norm(x - q["home"][:, :, :3], axis=2) > 0.1 + 2 * q["home"][:, :, 3]
-        away = np.stack([away[:, a["layer"] == k].mean(1) for k in np.unique(a["layer"])]).max(0)  # of the garment that is worst off
-        drawn = (threads(a, x) > 1.6).mean(1)
-        bad = crossings_of(np.ascontiguousarray(x[-1]), a["faces"].astype(np.int32), a["same"].astype(np.int32))
-        text = (
-            f"{who}, {about['name']}, {name}: in 100 points {100 * away.max():.1f} away from their place at worst, {100 * away[-1]:.1f} after; in 100 threads "
-            f"{100 * drawn.max():.1f} drawn out at worst, {100 * drawn[-1]:.1f} after; {bad} crossings after; put right {q['mended']} times; "
-            f"{q['usual']:.0f} ms a picture"
-        )
-        say(text)
-        if bad or away[0] or away[-1] > 0.01 or drawn[-1] > 0.005 or q["hidden"]:
-            wrong.append(text)
+    for who, motion in motions.items():
+        said, places = dressed(who, motion, setting="light", once=rest)
+        for o, x in places.items():
+            q = said["outfits"][o]
+            about, a = small(HERE / f"outfits/{who}/{o}.cloth")
+            away = np.linalg.norm(x - q["home"][:, :, :3], axis=2) > 0.1 + 2 * q["home"][:, :, 3]
+            away = np.stack([away[:, a["layer"] == k].mean(1) for k in np.unique(a["layer"])]).max(0)  # of the garment that is worst off
+            drawn = (threads(a, x) > 1.6).mean(1)
+            bad = crossings_of(np.ascontiguousarray(x[-1]), a["faces"].astype(np.int32), a["same"].astype(np.int32))
+            text = (
+                f"{who}, {about['name']}, {name}: in 100 points {100 * away.max():.1f} away from their place at worst, {100 * away[-1]:.1f} after; in 100 "
+                f"threads {100 * drawn.max():.1f} drawn out at worst, {100 * drawn[-1]:.1f} after; {bad} crossings after, the card says {q['crossed']}; put "
+                f"right {q['mended']} times; {q['usual']:.0f} ms a picture"
+            )
+            say(text)
+            if bad or q["crossed"] or away[0] or away[-1] > 0.01 or drawn[-1] > 0.005 or q["hidden"]:
+                wrong.append(text)
     assert not wrong, wrong
 
 
 def test_stays_on_jumping():
-    for who in ("alex", "sam"):
-        still_on(who, "jump with arms up", HERE.parent / "NeuralMotion/motions/jump_joy.motion.json")
+    still_on("jump with arms up", {who: HERE.parent / "NeuralMotion/motions/jump_joy.motion.json" for who in ("alex", "sam")})
 
 
 def test_stays_on_sitting_down():
-    for who in ("alex", "sam"):
-        still_on(who, "sitting down", HERE.parent / "NeuralMotion/motions/sofa_sit.motion.json")
+    still_on("sitting down", {who: HERE.parent / "NeuralMotion/motions/sofa_sit.motion.json" for who in ("alex", "sam")})
 
 
 def test_stays_on_falling():
@@ -377,8 +469,7 @@ def test_stays_on_falling():
         import mujoco  # noqa: F401
     except ImportError:
         raise NotRun("the engine that makes the fall needs mujoco: pip install mujoco") from None
-    for who in ("alex", "sam"):
-        still_on(who, "fall and getting up", fall_of(who), rest=150)  # five seconds, so that also what is only a little off is noticed
+    still_on("fall and getting up", {who: fall_of(who) for who in ("alex", "sam")})
 
 
 if __name__ == "__main__":

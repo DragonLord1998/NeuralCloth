@@ -2,6 +2,8 @@
 // The folder holds task.json: { character, glb, wear: [ids], pictures, setting, room, leap, once }, and bones.bin, a movement that is played forwards and backwards.
 // For every outfit it leaves <id>.bin, the places of the fabric in every picture. With `once` the movement begins when the outfit is on, is played once, and
 // ends in so many pictures of standing still; then <id>.home.bin says for every picture where on the body the fabric belongs, and how far it hangs from the skin.
+// With `soft` there is soft.bin, how far soft tissue moves every point of the character, for each moment of the movement. With `seen`, a list of pictures,
+// <id>.seen.bin holds what is drawn in these: places and looks of the fabric, then the dents in the skin; <id>.faces.bin the triangles of it.
 import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -41,7 +43,10 @@ const file = await readFile(join(folder, 'bones.bin')),
   bones = new Float32Array(file.buffer, file.byteOffset, file.length / 4),
   all = task.frames,
   one = bones.length / all;
+const soft = task.soft ? await readFile(join(folder, 'soft.bin')).then((b) => new Float32Array(b.buffer, b.byteOffset, b.length / 4)) : null,
+  much = soft ? soft.length / all : 0;
 let picture = 0,
+  moment = 0, // of the movement, in this picture
   waits = false; // the movement
 // one picture of the page: the time it took on the processor and on the card
 async function draw(dt = 1 / 30) {
@@ -50,10 +55,25 @@ async function draw(dt = 1 / 30) {
     t = performance.now(),
     encoder = device.createCommandEncoder();
   if (!waits) picture++;
-  wardrobe.step(encoder, { bones: bones.subarray(one * at, one * (at + 1)), offset: null }, dt);
+  moment = at;
+  wardrobe.step(encoder, { bones: bones.subarray(one * at, one * (at + 1)), offset: soft && soft.subarray(much * at, much * (at + 1)) }, dt);
   device.queue.submit([encoder.finish()]);
   await device.queue.onSubmittedWorkDone();
   return performance.now() - t;
+}
+// what is drawn now
+async function drawn() {
+  const parts = [];
+  for (const { buffer, offset, size } of [wardrobe.drawn, wardrobe.dents]) {
+    const copy = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
+      encoder = device.createCommandEncoder();
+    encoder.copyBufferToBuffer(buffer, offset, copy, 0, size);
+    device.queue.submit([encoder.finish()]);
+    await copy.mapAsync(GPUMapMode.READ);
+    parts.push(new Float32Array(copy.getMappedRange().slice(0)));
+    copy.destroy();
+  }
+  return Float32Array.from([...parts[0], ...parts[1]]);
 }
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
 // goes on drawing at 30 pictures a second until the work is done
@@ -94,6 +114,8 @@ for (const id of task.wear) {
   waits = false;
   const places = [],
     homes = [],
+    looks = [],
+    moments = [],
     slow = [];
   let mended = 0, // times
     hidden = 0; // points of the skin
@@ -103,6 +125,10 @@ for (const id of task.wear) {
     if (wardrobe.mending && !was) mended++;
     if (task.once) homes.push(await wardrobe.clothes.belongs());
     places.push(await wardrobe.clothes.fabric());
+    if (task.seen?.includes(k)) {
+      looks.push(await drawn());
+      moments.push(moment);
+    }
     hidden = Math.max(hidden, wardrobe.hidden.filter((v) => v).length);
   }
   const keep = async (list, name) => {
@@ -112,6 +138,10 @@ for (const id of task.wear) {
   };
   await keep(places, `${id}.bin`);
   if (task.once) await keep(homes, `${id}.home.bin`);
+  if (task.seen) {
+    await keep(looks, `${id}.seen.bin`);
+    await writeFile(join(folder, `${id}.faces.bin`), new Uint8Array(Uint32Array.from(wardrobe.faces).buffer));
+  }
   said.outfits[id] = {
     change,
     early,
@@ -120,7 +150,9 @@ for (const id of task.wear) {
     slowest: Math.max(...slow),
     usual: middle(slow),
     mended,
+    crossed: wardrobe.clothes.state.crossed,
     hidden,
+    moments,
   };
 }
 // from one pose into quite another between two pictures, as when the tab was hidden: the clothes are put right, and it is the same clothes that are worn
@@ -138,9 +170,10 @@ if (task.leap) {
   for (let k = 0; k < 3; k++) await stay(task.leap[1]);
   places.push(await worn.fabric());
   for (; wardrobe.mending && said.leap.pictures < 2000; said.leap.pictures++) await stay(task.leap[1]);
+  const over = !wardrobe.mending;
   for (let k = 0; k < 10; k++) await stay(task.leap[1]);
   places.push(await worn.fabric());
-  Object.assign(said.leap, { over: !wardrobe.mending, same: wardrobe.clothes === worn });
+  Object.assign(said.leap, { over, same: wardrobe.clothes === worn });
   const out = new Float32Array(2 * places[0].length);
   places.forEach((p, k) => out.set(p, k * p.length));
   await writeFile(join(folder, 'leap.bin'), new Uint8Array(out.buffer));
