@@ -27,6 +27,12 @@ export const SETTINGS = {
 // go back and forth for ever
 const SLOW = 0.028,
   QUICK = 0.018;
+// best: NeDO + DAT, see nedo.js, once pictures have been quick for as many seconds and if it needs no longer than this for one of them (ms); given up for good when
+// pictures take longer than TIRED on average for a second. Otherwise it is auto
+const RESTED = 3,
+  WITHIN = 9,
+  TIRED = 0.021;
+const KNOWN = ['auto', 'best', 'nedo', ...Object.keys(SETTINGS)];
 
 // A server that is busy (429, 5xx), or no answer at all: seconds to wait before each new try. Anything else, such as 404, will not get better
 const AGAIN = [0.5, 1.5, 4];
@@ -120,6 +126,9 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     quick = 0, // for so many seconds
     back = 0, // how often it went back to full
     turn = 0,
+    riding = setting === 'nedo', // whether NeDO is wanted for whatever is worn,
+    refused = false, // and whether this device is too slow for it
+    tired = 0, // for so many seconds
     known = null; // the fabrics, once somebody has asked for them
 
   const fabricsKnown = () => (known ||= load(HERE + 'neuralcloth/fabrics.json', (a) => a.json()).catch((e) => ((known = null), Promise.reject(e))));
@@ -127,10 +136,31 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     light = yes;
     if (clothes) Object.assign(clothes.work, SETTINGS[light ? 'light' : 'full']);
   };
+  const mount = (next) => {
+    riding = true; // whatever is worn next goes with it as well, only sleeves do not
+    if (!next || next.sleeves) return;
+    next.ride(setting === 'best' ? { within: WITHIN } : {}).then(
+      (yes) => yes || next !== clothes || !riding || dismount(),
+      (error) => next === clothes && riding && (console.warn('NeDO does not work here:', error), dismount()),
+    );
+  };
+  const dismount = () => {
+    riding = false;
+    refused = true;
+    tired = quick = 0;
+    usual = QUICK;
+    clothes?.walk();
+  };
   // called with the time since the last picture
   const watch = (dt) => {
     usual += (Math.min(dt, 0.05) - usual) * Math.min(1, dt / 2); // over about two seconds, so that one hitch changes nothing
     quick = usual < QUICK ? quick + dt : 0;
+    if (setting === 'best') {
+      tired = clothes.rides && usual > TIRED ? tired + dt : 0;
+      if (tired > 1) dismount();
+      else if (!riding && !refused && !light && quick > RESTED) mount(clothes);
+      if (riding && !clothes.sleeves) return; // until it is known whether that is why pictures take long
+    }
     if (!light && usual > SLOW) lighten(true);
     else if (light && quick > 10 && back++ < 1) lighten(false);
   };
@@ -141,6 +171,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     id = name;
     cut = prepared;
     tight = null;
+    if (riding) mount(clothes);
   };
 
   // Where the clothes lay when they sat well, fabric may run through fabric in another pose. Then the same clothes are put on once more out of sight, in this
@@ -181,6 +212,9 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
       prepared = fabrics ? madeOf(sewn, fabrics, await fabricsKnown()) : sewn;
     prepared.about.hands ??= own.hands;
     if (mine !== turn) return false;
+    // putting on asks a lot of the card: meanwhile what is still worn does without NeDO
+    if (riding) clothes?.walk();
+    const goesOn = () => riding && mine === turn && clothes && mount(clothes);
     const next = await createClothes(device, prepared, SETTINGS[light ? 'light' : 'full']);
     next.furnish(room);
     let done = !draw;
@@ -202,10 +236,12 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
       await drawing;
       if (!on || mine !== turn) {
         next.destroy();
+        goesOn();
         return false;
       }
     } catch (e) {
       next.destroy();
+      goesOn();
       throw e;
     }
     next.furnish(room); // both may have changed while it was put on
@@ -227,7 +263,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     },
     step(encoder, now, dt) {
       last = now = ordered(now);
-      if (setting === 'auto' && clothes) watch(dt);
+      if ((setting === 'auto' || setting === 'best') && clothes) watch(dt);
       // After a leap from one pose into quite another, as when a tab was hidden for a while, fabric may have run through fabric; in a wild fall a garment may be
       // drawn out or slip off, and after a jump it may stay up. Then it goes back to its place on the body while one looks on
       clothes?.step(encoder, now, dt);
@@ -254,18 +290,29 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
       room = rows;
       clothes?.furnish(rows);
     },
-    // 'full', 'light', or 'auto': then the time between the pictures decides. From the next picture on, and nobody sees the change
+    // 'full', 'light', or 'auto': then the time between the pictures decides. 'nedo': NeDO + DAT moves the fabric whenever it can, however long it takes. 'best': it does
+    // if the device is fast enough, otherwise as 'auto'. From the next picture on, NeDO a second or two later, and nobody sees the change
     use(name) {
-      if (name !== 'auto' && !SETTINGS[name]) throw new Error(`there is no setting ${name}`);
+      if (!KNOWN.includes(name)) throw new Error(`there is no setting ${name}`);
+      if (name === setting) return;
       setting = name;
-      if (name !== 'auto') lighten(name === 'light');
+      refused = false;
+      quick = tired = 0;
+      if (SETTINGS[name] || name === 'nedo') lighten(name === 'light');
+      if (name === 'nedo') return mount(clothes);
+      riding = false;
+      clothes?.walk();
     },
-    // what it works with now: 'full' or 'light'
+    // what it works with now: 'full', 'light' or 'nedo'
     get works() {
-      return light ? 'light' : 'full';
+      return clothes?.rides ? 'nedo' : light ? 'light' : 'full';
     },
     get setting() {
       return setting;
+    },
+    // whether NeDO was tried and is too slow here, or does not work
+    get refused() {
+      return refused;
     },
     // the id of what is worn, or null
     get worn() {

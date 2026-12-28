@@ -7,6 +7,7 @@
 //   clothes.drawn                                   // { buffer, offset, size }: place and direction of every point, 24 bytes each, to draw from
 //   clothes.dents                                   // the same for the skin: n x 3, how far the clothes press it in; add it to the offset
 //   clothes.wet, clothes.pressure                   // the same: how wet each point of the fabric is, how hard each point of the skin is pressed
+//   await clothes.ride({ within: 8 }); clothes.walk()   // NeDO moves the fabric from now on whenever it can, see nedo.js, if one picture takes it no more than 8 ms; and no longer
 //   clothes.faces, clothes.parts, clothes.home, clothes.hidden     // what does not change
 import { clothesCode } from './clothes.wgsl.js';
 import { looksOf, readPrepared, slowly } from './packet.js';
@@ -20,6 +21,7 @@ const BOXES = 4096;
 const AIR = 32; // knots of the grid of air to each side; it repeats, so it is as large as the space that clothes take up: 2.9 m
 const STEPS = 16; // at most in one picture
 const LEGS = 12; // pieces of its way in one step, at most
+const SETTLES = [0.5, 30]; // seconds after clothes were put on, went back or leapt, until NeDO goes on with them; four times as long whenever they got lost with it, at most so long
 const LOOKS = 16; // how often they can look in one piece whether somebody has to wait
 
 // for every one of n things the places in which it occurs -> where its row begins, and the rows
@@ -469,6 +471,25 @@ function bonesOfLimbs(p, hands, hips) {
   return out;
 }
 
+// whether they have sleeves: some of the fabric lies on the outside of an upper arm, further down than a shoulder strap does
+function hasSleeves(p, hands) {
+  const at = (j) => [0, 1, 2].map((r) => dot4(p.fitting, 12 * j + 4 * r, p.joints, 3 * j));
+  return hands.some((h) => {
+    const fore = p.parent[h] - 1,
+      from = at(p.parent[fore] - 1),
+      d = at(fore).map((v, q) => v - from[q]),
+      long = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+    let many = 0;
+    for (let i = 0; i < p.x.length; i += 3) {
+      const e = from.map((v, q) => p.x[i + q] - v),
+        t = (e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / long,
+        aside = e.map((v, q) => v - t * d[q]);
+      if (t > 0.3 && t < 1 && Math.hypot(...aside) < 0.12 && aside[0] * Math.sign(from[0]) > 0.01) many++;
+    }
+    return many > 8;
+  });
+}
+
 function rodOf(p, h) {
   const at = [0, 1, 2].map((q) => p.joints[3 * h + q]),
     kids = new Set([h]);
@@ -737,6 +758,11 @@ export async function createClothes(device, prepared, options = {}) {
 
   // ---- moving ----
   const zips = about.zips.map((z) => ({ at: z.open, to: z.open }));
+  // as `isOpen` in clothes.wgsl.js
+  const shut = (k) => {
+    const { at, to } = zips[p.pair_zip[k]];
+    return !(at >= 1 || (at > to ? p.pair_shut : p.pair_open)[k] < at - 1e-6);
+  };
   let wind = [0, 0, 0],
     balls = [],
     boxes = [],
@@ -748,7 +774,14 @@ export async function createClothes(device, prepared, options = {}) {
     picture = 0,
     homeward = 0, // seconds, see `back`
     goesBack = 0, // the same in the first picture, then 0
-    keeps = false; // `kept` has to go back into its place
+    keeps = false, // `kept` has to go back into its place
+    nedo = null, // the other solver,
+    destroyed = false,
+    calls = 0, // how often somebody asked for it or did not want it any more
+    lately = null, // the newest pose
+    rides = false, // whether it moved the fabric in the last picture,
+    settled = 0, // for so many seconds nothing has kept it from doing so,
+    waits = SETTLES[0]; // and it takes over after so many
   // lost: put into quite another pose at once, or no longer worn as it was put on; `back` makes that good. astray: the share of its points that are far
   // from their place on the body. drawn: the share of its triangles that are drawn out. crossed: how often a thread runs through fabric. through: how often
   // the bone of an arm or a leg does. off: all in one number, from 1 on a garment is off. tangled: going back did not help
@@ -894,7 +927,9 @@ export async function createClothes(device, prepared, options = {}) {
   }
   function fits(now) {
     tighter = now;
-    device.queue.writeBuffer(S, 4 * at.rest, restOf(p, own, tighter, share));
+    const rest = restOf(p, own, tighter, share);
+    device.queue.writeBuffer(S, 4 * at.rest, rest);
+    if (nedo && !nedo.gone) nedo.cut(rest);
   }
   // it was put on or put right: what was counted before says nothing any more. The patience stays, until it is seen to sit well
   function afresh() {
@@ -942,6 +977,7 @@ export async function createClothes(device, prepared, options = {}) {
 
   // hips: where they are now, metres; needed when the bones come as a buffer
   function step(encoder, { bones, offset, hips }, dt) {
+    lately = { bones, offset };
     if (tighter !== wanted) {
       const part = glides > dt ? dt / glides : 1,
         now = wanted.map((v, i) => Math.max(part < 1 ? tighter[i] + part * (v - tighter[i]) : v, tighter[i] - LOOSENS * dt));
@@ -1028,6 +1064,18 @@ export async function createClothes(device, prepared, options = {}) {
     handsWere = hands;
     device.queue.writeBuffer(frames, 0, numbers, 0, SLOT * (steps + 1));
 
+    // NeDO goes on with what lies on somebody who moves. Everything else is done here: putting on, going back, a leap, furniture, a hand, an open zip
+    if (nedo?.gone) nedo = null;
+    if (nedo?.broken) {
+      nedo.end();
+      nedo = null;
+      state.lost = true;
+    }
+    const can = nedo && !start && !jump && !onCard && !homeward && !goesBack && !things.length && !balls.length && nedo.shut(shut) && (!offset || offset instanceof Float32Array);
+    settled = can ? settled + dt : 0;
+    const rode = rides;
+    rides = settled > waits && nedo.knows;
+    if (rides) nedo.step({ bones, offset }, dt, wind, !rode);
     const counts = look(dt, far, onCard ? null : bones);
     if (counts) encoder.clearBuffer(A, checkedAt, slipsAt - checkedAt);
     if (start) encoder.clearBuffer(A, slipsAt, 4 * n);
@@ -1045,6 +1093,7 @@ export async function createClothes(device, prepared, options = {}) {
     if (jump) run('jumpSkin', b);
     if (jump && !start) run('jumpFabric', n);
     run('place', n);
+    if (rides) nedo.fetch(pass);
     run('skinPlace', b);
     if (start && !first) run('carry', n);
     if (drop) wet = true;
@@ -1062,6 +1111,12 @@ export async function createClothes(device, prepared, options = {}) {
       run('sort', Math.max(m, e), 64, all ? turns.length + 2 : 0);
       run('find', n + e, 16, all ? turns.length + 2 : 0);
     };
+    if (rides) {
+      slot = steps - 1;
+      find();
+      run('lie', n);
+      slot = steps;
+    }
     for (; slot < steps; slot++) {
       run('still', 4 * AIR ** 3, 256);
       run('begin', n);
@@ -1090,7 +1145,7 @@ export async function createClothes(device, prepared, options = {}) {
       }
       run('finish', n);
     }
-    run('slacken', Math.max(n, m));
+    if (!rides) run('slacken', Math.max(n, m));
     if (counts) run('check', n + m + e);
     if (presses) {
       run('pressClear', 5 * u + 1);
@@ -1112,6 +1167,7 @@ export async function createClothes(device, prepared, options = {}) {
     }
     remembers = false;
     pass.end();
+    if (nedo) nedo.feel(encoder);
     homeward = Math.max(0, homeward - dt);
     goesBack = 0;
     first = false;
@@ -1289,6 +1345,7 @@ export async function createClothes(device, prepared, options = {}) {
     // whatever has happened to the clothes: in so many seconds every point goes back to where it lay on the body when they sat well, along with whoever
     // wears them. On the way it runs through other fabric
     back(seconds = 0.35) {
+      if (rides && state.lost) waits = Math.min(4 * waits, SETTLES[1]);
       homeward = goesBack = seconds;
     },
     get homeward() {
@@ -1319,10 +1376,38 @@ export async function createClothes(device, prepared, options = {}) {
       afresh();
       for (const k of ['astray', 'drawn', 'crossed', 'through', 'off']) state[k] = other.state[k];
     },
+    // From now on NeDO moves the fabric whenever it can, see nedo.js: a second or two later, as its programs have to be loaded and made. Other clothes that ride
+    // go on by themselves again. within: milliseconds that it may take for one picture. -> false if this device needs longer, or if it was called off meanwhile
+    async ride({ within = Infinity } = {}) {
+      if (nedo && !nedo.gone) return true;
+      const mine = ++calls,
+        { ride } = await import('./nedo.js'),
+        K_AT = { NOW: 3 * b };
+      if (destroyed || mine !== calls) return false;
+      const got = await ride(device, p, { at: { ...at, ...K_AT }, S, X, K, rest: restOf(p, own, tighter, share), shut, limbs: bonesOfLimbs(p, about.hands || [], about.hips), hands: rods });
+      const fast = within === Infinity || !lately || (await got.cost(lately, within)) <= within;
+      if (destroyed || mine !== calls || !fast) got.end();
+      else nedo = got;
+      return nedo === got;
+    },
+    walk() {
+      calls++;
+      nedo?.end();
+      nedo = null;
+    },
+    // sleeves are not for NeDO yet: an arm that swings into the chest takes them along, and it finds no way out again
+    sleeves: hasSleeves(p, about.hands || []),
+    // whether NeDO has moved the fabric in the last picture
+    get rides() {
+      return rides;
+    },
     get stands() {
       return upright && tall >= alone;
     },
-    inside: { X, K, C, pose: () => [before, were, hipsWere] },
+    inside: { X, K, C, sewn: p, pose: () => [before, were, hipsWere] },
+    get other() {
+      return nedo;
+    },
     share, // of what a slider asks for, for every triangle
     // for looking at the numbers: where the simulated points are, four numbers each
     fabric: () => read(X, 0, 16 * n),
@@ -1333,6 +1418,10 @@ export async function createClothes(device, prepared, options = {}) {
     skinNow: () => read(K, 16 * 3 * b, 16 * b),
     dented: () => read(K, 16 * 4 * b, 16 * b),
     shown: () => read(D, 0, 24 * points),
-    destroy: () => made.forEach((q) => q.destroy()),
+    destroy() {
+      destroyed = true;
+      nedo?.end();
+      made.forEach((q) => q.destroy());
+    },
   };
 }

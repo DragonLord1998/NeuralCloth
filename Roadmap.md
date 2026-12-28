@@ -21,19 +21,19 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] A [cloth designer](https://dragonlord1998.github.io/NeuralCloth/designer/) in the browser: clothes, fabric, colour, pattern, fit, poses, wind and water, with layouts of its own for iPhone and iPad
 - [x] Ready-sewn outfits out of any of the 17 fabrics: weight, stretch, folds and friction change with it
 - [x] The address of this repo opens the cloth designer
+- [x] [NeDO](https://github.com/zhojyu/nedo) with DAT moves dresses without sleeves in the cloth designer, by way of [NeDO-Web-Sim](https://github.com/scottstts/NeDO-Web-Sim): by itself where the graphics card is fast enough, or chosen in the menu
 
 ## In progress
 
 - [ ] Waistbands that hold where they sit: trousers slide down by up to 5 cm now until they rest on the hips
 - [ ] Sundress, bodycon dress and evening gown: measure how loose and how tight each can be worn; until then the slider goes from 0 to 10 percent
 - [ ] The new dresses on a full body: in a deep squat the suit comes through at the seat of five of them, the hem of the evening gown gets caught between the shins while walking, and its corner beside the slit folds over now and then
-- [ ] [NeDO](https://github.com/zhojyu/nedo) with DAT, rebuilt for WebGPU: single steps match the original, and the dresses run in a page. A limit at the skin and more speed are still missing
+- [ ] NeDO on a page: clothes with sleeves, once the arms no longer swing into the chest; measured on fast graphics cards and on an iPad with M4
 - [ ] Tight clothes and soft tissue worked out together: a tight dress lies straight across the bust instead of following it, presses it flatter and holds it up. A first exact simulation does that for one standing body; it is not in this repo yet
 - [ ] Fabric says how hard it presses, so that soft tissue can answer
 
 ## Next
 
-- [ ] Cloth designer: NeDO with DAT as its solver on fast graphics cards, by way of [NeDO-Web-Sim](https://github.com/scottstts/NeDO-Web-Sim)
 - [ ] Cloth designer: draw and sew garments of your own in the browser; nineteen more presets
 - [ ] Cloth designer: tried on a real iPhone and iPad, and in Firefox
 - [ ] Small folds in the web page, and folds that come from how far the fabric has slid instead of from a number
@@ -41,7 +41,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [ ] No long strips beside a hand or under the thighs while Alex sits in a skirt or in the dress. How to make them happen again stands in the README
 - [ ] A deep V that stays closed when a dress gets very tight. Because of it the dress goes to 20 percent only on Alex, and to 30 on Sam
 - [ ] Pockets, turned cuffs and a collar with a body of its own for shirt dress and jumpsuit
-- [ ] NeDO on fast graphics cards, today's solver on slower devices, chosen by a short measurement at the start
+- [ ] NeDO also on a seat, with hands that touch the fabric, and with open zips; until then the solver of this repo does those
 - [ ] Arms that no longer catch in the fabric while sitting
 - [ ] Page and test agree on which arm sticks through the fabric in a walk and which is only pushed into the chest. The test `arm_in_the_chest` is red until then
 - [ ] Fewer drawn-out threads on the seat in a squat with the light setting: up to 3.5 of 100 at once now

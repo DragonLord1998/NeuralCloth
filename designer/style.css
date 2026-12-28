@@ -26,11 +26,15 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 #more circle { fill: currentColor; stroke: none; }
 #bar button:disabled { opacity: .3; cursor: default; }
 #bar :is(a, button:enabled):is(:hover, :active) { color: var(--dye); }
-#menu { position: fixed; z-index: 3; top: calc(var(--top) + 50px); right: calc(var(--right) + 14px); width: 264px; display: grid; overflow: hidden; border-radius: 16px; background: rgb(246 248 249 / .95); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 12px 44px rgb(20 32 46 / .26); }
-#menu button { min-height: 48px; padding: 0 18px; text-align: left; font-weight: 520; border-top: 1px solid var(--line); }
-#menu button:first-child { border-top: 0; }
+#menu { position: fixed; z-index: 3; top: calc(var(--top) + 50px); right: calc(var(--right) + 14px); width: 312px; display: grid; overflow: hidden; border-radius: 16px; background: rgb(246 248 249 / .95); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 12px 44px rgb(20 32 46 / .26); }
+#menu > button { min-height: 48px; padding: 0 18px; text-align: left; font-weight: 520; border-top: 1px solid var(--line); }
+#menu > button:first-child { border-top: 0; }
 #menu .last { border-top-width: 6px; }
-#menu button:is(:hover, :active) { background: rgb(26 63 174 / .1); }
+#menu > button:is(:hover, :active) { background: rgb(26 63 174 / .1); }
+#solver { padding: 14px 14px 16px; border-top: 6px solid var(--line); }
+#solver > b { display: block; margin: 0 4px 9px; font-weight: 520; }
+#solver .segment button { padding: 0 4px; font-size: 15px; white-space: nowrap; }
+#solver p { margin: 10px 4px 0; min-height: 3.9em; color: var(--quiet); font-size: 14px; text-wrap: pretty; }
 
 /* from where one looks */
 #near { position: fixed; z-index: 1; left: calc((100% - var(--beside)) / 2); bottom: calc(var(--below) + var(--foot) * 0 + 12px); transform: translateX(-50%); display: flex; padding: 3px; border-radius: 22px; background: var(--sheet); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); transition: bottom .2s; }

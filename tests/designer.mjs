@@ -1,7 +1,7 @@
 // The cloth designer on iPhone, iPad and with a mouse: every tab, undo, a file, two fingers, and that clothes of other fabrics still sit.
 // The repos NeuralShaders and NeuralCharacterEngine have to lie next to this one.
 //
-//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics] [a folder for pictures]
+//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | nedo] [a folder for pictures]
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -13,7 +13,7 @@ const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'),
   root = path.join(here, '..'),
   page = `/${path.basename(here)}/designer/`,
   { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright'),
-  [only, pictures] = process.argv.slice(2),
+  [only, folder] = process.argv.slice(2),
   kinds = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', webp: 'image/webp', woff2: 'font/woff2' };
 const server = createServer(async (q, r) => {
   const name = decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html');
@@ -49,9 +49,9 @@ async function visit(width, height, touch) {
     await (touch ? q.tap({ timeout: 5000 }) : q.click({ timeout: 5000 }));
   };
   // the clothes that the design names are on, and nobody works on them
-  const settled = (more = 0) =>
+  const settled = (more = 0, most = 20000) =>
     p
-      .waitForFunction(() => designer.wear.id === designer.design.wear && !designer.wear.busy && !designer.wear.wardrobe.mending, null, { timeout: 20000 })
+      .waitForFunction(() => designer.wear.id === designer.design.wear && !designer.wear.busy && !designer.wear.wardrobe.mending, null, { timeout: most })
       .then(() => p.waitForTimeout(more));
   const now = () =>
     p.evaluate(() => {
@@ -67,7 +67,7 @@ try {
     if (only && only !== device) continue;
     const touch = device !== 'mouse',
       { context, p, wrong, press, settled, now } = await visit(width, height, touch),
-      shot = (name) => pictures && p.screenshot({ path: path.join(pictures, `${device}_${name}.png`) });
+      shot = (name) => folder && p.screenshot({ path: path.join(folder, `${device}_${name}.png`) });
     await settled(1200);
     let a = await now();
     say(a.id === 'sundress' && a.bare === 1 && sits(a), `${device}: Alex wears the sundress, and it sits`);
@@ -168,6 +168,60 @@ try {
       say(a.made[0] === fabric && sits(a), `a sundress of ${fabric} sits: ${(100 * a.state.off).toFixed(1)} % off, ${a.state.crossed} crossed`);
     }
     say(!wrong.length, `no error${wrong.length ? `: ${wrong[0]}` : ''}`);
+    await context.close();
+  }
+  if (!only || only === 'nedo') {
+    // chosen in the menu, NeDO moves the clothes, hands them over where it cannot and takes them again, also other ones; and "Quick" ends it. A slow card may take
+    // half a second for a picture, so pictures are counted, not seconds
+    const { context, p, wrong, settled, now } = await visit(560, 640, false),
+      shot = (name) => folder && p.screenshot({ path: path.join(folder, `nedo_${name}.png`) }),
+      works = () => p.evaluate(() => designer.wear.wardrobe.works),
+      takes = (what) => p.waitForFunction((what) => designer.wear.wardrobe.works === what, what, { timeout: 60000, polling: 100 }).then(() => true, () => false), // prettier-ignore
+      pictures = (n) => p.evaluate((n) => new Promise((go) => (function next(k) { k ? requestAnimationFrame(() => next(k - 1)) : go(); })(n)), n); // prettier-ignore
+    await settled(500);
+    say((await works()) !== 'nedo', 'NeDO: not at once');
+    await p.locator('#more').click();
+    await p.locator('[data-solver=nedo]').click();
+    say(await takes('nedo'), 'NeDO: moves the sundress once it is chosen');
+    await pictures(12);
+    await shot('menu');
+    await p.locator('#more').click();
+    let a = await now();
+    say(sits(a) && a.state.crossed === 0, `NeDO: the sundress sits: ${(100 * a.state.off).toFixed(1)} % off, ${a.state.crossed} crossed`);
+    await p.evaluate(() => (designer.on.does('Walk'), designer.on.wind(5), designer.on.wet(0.6)));
+    await pictures(24);
+    a = await now();
+    say((await works()) === 'nedo' && sits(a), `NeDO: also in a walk, wet and in the wind: ${(100 * a.state.off).toFixed(1)} % off, ${a.state.crossed} crossed`);
+    await shot('walk');
+    await p.evaluate(() => (designer.on.wind(0), designer.on.wet(0), designer.on.does('Relaxed'), designer.on.wear('bodycon_dress')));
+    await settled(0, 90000);
+    say(await takes('nedo'), 'NeDO: goes on with other clothes');
+    await p.evaluate(() => designer.on.tight(5));
+    await pictures(16);
+    a = await now();
+    await shot('tight');
+    say(sits(a), `NeDO: the bodycon dress sits, tighter too: ${(100 * a.state.off).toFixed(1)} % off, ${a.state.crossed} crossed`);
+    await p.evaluate(() => designer.wear.wardrobe.clothes.back(0.3));
+    await pictures(2);
+    say((await works()) !== 'nedo', 'NeDO: hands over while the clothes are straightened');
+    say(await takes('nedo'), 'NeDO: and takes them again');
+    await p.evaluate(() => void designer.on.wear('tshirt_trousers'));
+    await settled(0, 90000);
+    await p.waitForTimeout(2500);
+    await p.locator('#more').click();
+    const sleeves = await p.evaluate(() => [designer.wear.wardrobe.clothes.sleeves, designer.wear.wardrobe.works, document.querySelector('#solver-now').textContent]);
+    say(sleeves[0] && sleeves[1] !== 'nedo' && /sleeves/.test(sleeves[2]), 'NeDO: leaves clothes with sleeves to the quick solver, and the menu says so');
+    await p.locator('#more').click();
+    await p.evaluate(() => void designer.on.wear('dress'));
+    await settled(0, 90000);
+    say(await takes('nedo'), 'NeDO: and goes on with a dress without them');
+    await p.locator('#more').click();
+    await p.locator('[data-solver=auto]').click();
+    await pictures(3);
+    say((await works()) !== 'nedo', 'NeDO: "Quick" ends it');
+    await settled(500);
+    say(sits(await now()), 'NeDO: and the clothes go on sitting');
+    say(!wrong.length, `NeDO: no error${wrong.length ? `: ${wrong[0]}` : ''}`);
     await context.close();
   }
 } catch (e) {

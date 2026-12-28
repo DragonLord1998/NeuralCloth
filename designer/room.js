@@ -60,7 +60,7 @@ export class Room {
   static async create(canvas) {
     const card = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
     if (!card) return null;
-    const device = await card.requestDevice(),
+    const device = await card.requestDevice({ requiredFeatures: card.features.has('shader-f16') ? ['shader-f16'] : [] }), // makes NeDO quicker
       format = navigator.gpu.getPreferredCanvasFormat(),
       context = canvas.getContext('webgpu');
     device.addEventListener('uncapturederror', (e) => console.error(e.error.message));

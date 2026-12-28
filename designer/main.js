@@ -208,6 +208,39 @@ async function hand(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
 
+// ---- which solver moves the cloth: a matter of the device, not of the design ----
+const SOLVER = 'neuralcloth.solver';
+function solver(name) {
+  wear.wardrobe.use(name);
+  try {
+    localStorage.setItem(SOLVER, name);
+  } catch {}
+  solverNow();
+}
+function solverNow() {
+  const { setting, works, refused, worn, clothes } = wear.wardrobe,
+    rides = works === 'nedo';
+  for (const b of document.querySelectorAll('[data-solver]')) b.ariaPressed = String(b.dataset.solver === setting);
+  const text = !worn
+    ? 'Alex wears only the suit.'
+    : setting === 'auto'
+      ? 'The solver of this page moves the cloth. It runs on every device.'
+      : clothes?.sleeves && !refused
+        ? 'The quick solver moves the cloth. NeDO + DAT does not do sleeves yet, only dresses without them.'
+        : setting === 'nedo'
+        ? rides
+          ? 'A small neural network moves the cloth, and DAT keeps it from running through anything.'
+          : refused
+            ? 'NeDO does not work in this browser, so the quick solver goes on.'
+            : 'NeDO is getting ready. The quick solver goes on until then.'
+        : rides
+          ? 'This device is fast enough for NeDO + DAT, so it moves the cloth.'
+          : refused
+            ? 'The quick solver moves the cloth, as this device is too slow for NeDO + DAT.'
+            : 'The quick solver moves the cloth. NeDO + DAT takes over if this device is fast enough.';
+  if ($('#solver-now').textContent !== text) $('#solver-now').textContent = text;
+}
+
 // ---- buttons ----
 const VIEWS = {
   face: { far: 0.26, pitch: 0.02, yaw: 0.35 },
@@ -232,7 +265,10 @@ function buttons() {
   $('#more').onclick = () => {
     menu.hidden = !menu.hidden;
     $('#more').ariaExpanded = String(!menu.hidden);
+    solverNow();
   };
+  for (const b of document.querySelectorAll('[data-solver]')) b.onclick = () => solver(b.dataset.solver);
+  setInterval(() => menu.hidden || solverNow(), 400);
   for (const b of $('#near').children) b.onclick = () => nearTo(b.dataset.near);
   $('#photo').onclick = async () => {
     away();
@@ -336,6 +372,11 @@ async function start() {
   const opened = await Wear.open(room, figure);
   step(0.8);
   wear = opened;
+  let how = null;
+  try {
+    how = localStorage.getItem(SOLVER);
+  } catch {}
+  wear.wardrobe.use(['best', 'nedo', 'auto'].includes(how) ? how : 'best');
   let kept = null;
   try {
     kept = JSON.parse(localStorage.getItem('neuralcloth.design'));

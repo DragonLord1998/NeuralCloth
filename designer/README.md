@@ -7,6 +7,7 @@
 - **Fit:** tighter or looser while it is worn, as far as the outfit is good for, and dry to soaked.
 - **Move:** seven poses, a walk, a twirl, and wind.
 - **Top right:** undo and redo; under the three dots a photo, and the design as a file to save and to open again. The last design is still there at the next visit.
+- **How cloth moves,** also under the three dots: Automatic takes [NeDO with DAT](../README.md#nedo-with-dat-on-a-page) if the device is fast enough and the quick solver of this repo otherwise; NeDO + DAT and Quick choose one of them. Clothes with sleeves are always moved by the quick solver for now.
 
 One finger or the mouse turns the view, two fingers or the wheel come closer, two fingers or the right button move it. On an iPhone and on an upright iPad the panel lies below Alex, otherwise beside. `?wear=bodycon_dress` opens with an outfit, `?ui=touch` and `?ui=desk` change what counts as a touch screen.
 
@@ -26,6 +27,6 @@ There is no server. The page loads its parts from their own repos while it runs:
 
 ## What is not here yet
 
-Garments of your own, NeDO as the solver, and more presets; see the [roadmap](../Roadmap.md). The wide skirt of the evening gown can tangle when Alex moves fast; "Straighten the clothes" puts it right.
+Garments of your own, and more presets; see the [roadmap](../Roadmap.md). The wide skirt of the evening gown can tangle when Alex moves fast; "Straighten the clothes" puts it right.
 
 The font is Hanken Grotesk, SIL Open Font License, see `fonts/OFL.txt`.

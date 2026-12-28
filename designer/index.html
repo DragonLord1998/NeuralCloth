@@ -29,6 +29,11 @@
   <button id="open">Open a design</button>
   <button id="again">Straighten the clothes</button>
   <button id="fresh" class="last">Back to how it was sewn</button>
+  <div id="solver" role="group" aria-labelledby="solver-name">
+    <b id="solver-name">How cloth moves</b>
+    <div class="segment"><button data-solver="best">Automatic</button><button data-solver="nedo">NeDO + DAT</button><button data-solver="auto">Quick</button></div>
+    <p id="solver-now" aria-live="polite"></p>
+  </div>
   <input type="file" id="file" accept=".json,application/json" hidden>
 </div>
 <div id="near" role="group" aria-label="View"><button data-near="face">Face</button><button data-near="top">Top</button><button data-near="all" aria-pressed="true">All</button><button data-near="back">Back</button></div>
