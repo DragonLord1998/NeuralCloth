@@ -15,9 +15,9 @@ ${list(at)}
 ${list(count)}
 ${list({ ...about.moves, ...about.solver, ...about.water }, '')}
 ${list(Object.fromEntries(Object.entries(about.press).map(([k, v]) => ['p_' + k, v])), '')}
-const POS = 0u; const OLD = N; const AIM = 2u * N; const VEL = 3u * N; const HELD = 4u * N; const ON = 5u * N; const WAY = 6u * N; const SLIDE = 7u * N; const SOAK = 8u * N; const PLACE_WAS = 9u * N; const PLACE = 10u * N; const AXIS = 11u * N; const HOME = 12u * N;
+const POS = 0u; const OLD = N; const AIM = 2u * N; const VEL = 3u * N; const HELD = 4u * N; const ON = 5u * N; const WAY = 6u * N; const SLIDE = 7u * N; const SOAK = 8u * N; const PLACE_WAS = 9u * N; const PLACE = 10u * N; const AXIS = 11u * N; const HOME = 12u * N; const SAT = 13u * N;
 const RAW = 0u; const OUT = B; const WAS = 2u * B; const NOW = 3u * B; const DENT = 4u * B; const FEEL_A = 5u * B; const FEEL_B = 6u * B; const LIMB_AT = 7u * B; const SCOUT_AT = LIMB_AT + L; const BALL = SCOUT_AT + SCOUTS_;
-const PUSH = 0u; const NEXT_TO = 9u * N; const LOAD = 10u * N; const LIES = LOAD + 5u * U; const HEAD = LIES + 1u; const LONG = HEAD + 2u * BOXES; const SAFE = LONG + 2u; const AIR_AT = SAFE + 1u; const PART_OF = AIR_AT + 4u * AIR_WIDE * AIR_WIDE * AIR_WIDE; const COVERED = PART_OF + N; const CHECKED = COVERED + B;
+const PUSH = 0u; const NEXT_TO = 9u * N; const LOAD = 10u * N; const LIES = LOAD + 5u * U; const HEAD = LIES + 1u; const LONG = HEAD + 2u * BOXES; const SAFE = LONG + 2u; const AIR_AT = SAFE + 1u; const PART_OF = AIR_AT + 4u * AIR_WIDE * AIR_WIDE * AIR_WIDE; const COVERED = PART_OF + N; const CHECKED = COVERED + B; const WAITED = CHECKED + 3u; const TO_GO = WAITED + 1u; const SLIPS = TO_GO + 1u;
 const NEAR_AT = 0u; const MANY_VT = N; const VT = 2u * N; const MANY_EE = VT + VT_MOST * N; const EE = MANY_EE + E;
 const GAP = 2e-5; const CLOSE = 0.001; const HARD = 2.0; const HOLDS = 6400.0; const ASIDE = 0.01; const ALONG = 0.06; const WRONG = 0.012; const LONG_ONE = 0.045; const ASTRAY = 0.04; const WIDE = 0.03; const TUCKED = 0.007; const CATCHES = 12.0; const FORCE = 1e5; const STIFF = 64.0; const FAR = 1e6; const TINY = 1e9;
 struct Frame {
@@ -30,9 +30,10 @@ struct Frame {
   closing: array<vec4f, 4>,
   jump: array<vec4f, 3>,
   boxes: array<vec4f, 16>,  // middle and sine of the turn, half the size and cosine
-  slow: u32, since: f32, legs: f32, more: u32,  // in how many pictures what changes slowly is worked out; seconds since the skin was pressed; in how many pieces fabric goes its way in this step
+  slow: u32, since: f32, legs: f32, back: f32,  // in how many pictures what changes slowly is worked out; seconds since the skin was pressed; in how many pieces fabric goes its way in this step; in so many seconds all of it goes back to where it lay, see \`back\` in clothes.js
   hips: array<vec4f, 3>,  // how they go in this step, turning too: three rows, less the place itself
   hands: array<vec4f, 4>,  // each a rounded rod: its ends, and how thick it is
+  slack: vec4f,  // while somebody lies on the floor: fabric that is jammed and drawn out more than this may slip, see \`letSlip\`; 1e9: none may. Then: 1 while they stand or walk, see \`room\`
 }
 struct Turn { start: u32, many: u32, more: vec2u }
 @group(0) @binding(0) var<uniform> f: Frame;
@@ -135,6 +136,19 @@ fn stuck(i: u32) -> vec3f {
 fn athome(i: u32) -> vec3f {
   var p = vec3f(0); for (var k = 0u; k < 6; k++) { p += num(HOME_SHARES + 6 * i + k) * bone(S[HOME_BONES + 6 * i + k], three(HOME_STILL + 3 * i)); } return p;
 }
+// Where a point lay when the clothes sat well, carried along by the bones: folds and all, so nothing crosses there. Before that is known, as it was sewn
+struct Carried { a: vec3f, b: vec3f, c: vec3f, at: vec3f }  // three columns and the place of the origin
+fn carried(i: u32) -> Carried {
+  var x = vec4f(0); var y = vec4f(0); var z = vec4f(0);
+  for (var k = 0u; k < 6; k++) { let w = num(STILL_SHARES + 6 * i + k); let j = 3 * S[STILL_BONES + 6 * i + k]; x += w * M[j]; y += w * M[j + 1]; z += w * M[j + 2]; }
+  return Carried(vec3f(x.x, y.x, z.x), vec3f(x.y, y.y, z.y), vec3f(x.z, y.z, z.z), vec3f(x.w, y.w, z.w));
+}
+fn sat(i: u32) -> vec3f { let q = X[SAT + i]; if (q.w == 0) { return stuck(i); } let m = carried(i); return m.a * q.x + m.b * q.y + m.c * q.z + m.at; }
+@compute @workgroup_size(64) fn remember(@builtin(global_invocation_id) g: vec3u) {
+  let i = g.x; if (i >= N) { return; }
+  let m = carried(i); let p = at_(i) - m.at; let u = cross(m.b, m.c); let much = dot(m.a, u); if (abs(much) < 0.2) { return; }
+  X[SAT + i] = vec4f(dot(p, u), dot(p, cross(m.c, m.a)), dot(p, cross(m.a, m.b)), much) / much;
+}
 // A sleeve may slide and turn a little, but it stays around its arm. A point of it that is on the other side of the arm than it was put on has gone through:
 // 1 on its own side, 0 a quarter around, below that on the wrong side
 fn side(i: u32, p: vec3f) -> f32 {
@@ -146,7 +160,7 @@ fn side(i: u32, p: vec3f) -> f32 {
   let i = g.x; if (i >= N) { return; }
   let p = stuck(i); let was = X[PLACE + i]; let j = S[STILL_BONES + 6 * i]; let a = vec4f(three(LONG_WAY + 3 * i), 0);
   X[PLACE_WAS + i] = vec4f(select(was.xyz, p, f.first == 1), 0); X[PLACE + i] = vec4f(p, was.w);
-  X[HOME + i] = vec4f(athome(i), X[HOME + i].w);
+  X[HOME + i] = vec4f(athome(i), X[HOME + i].w); if (f.back > 0) { atomicStore(&A[SLIPS + i], i32(1000 * f.back)); }
   X[AXIS + i] = vec4f(unit(vec3f(dot(M[3 * j], a), dot(M[3 * j + 1], a), dot(M[3 * j + 2], a))), 0);
 }
 // how far beyond that it is, to the side of the limb and along it
@@ -306,17 +320,27 @@ fn share(p: vec3f, c: vec3i, k: u32) -> f32 {  // smooth, without kinks at the b
   }
   // who is too far from its place on the body catches up on the way. Not a skirt: its place is on one leg, and in a squat that would pull it between the two
   let late = astray(i, p, f.from_); u -= (late.side + late.along) * (1 - exp(-CATCHES * f.dt)) * (1 - num(WITH_HIPS + i));
+  let left = onItsWay(i); if (left > 1e-4) { let part = min(1, f.dt / left); let goes = X[PLACE + i].xyz - X[PLACE_WAS + i].xyz; u = goes * (f.to - f.from_) + (sat(i) - goes * (1 - f.from_) - p) * part; X[SLIDE + i] = vec4f(p + u, 0); return; }
   // the air does not blow into a chair: the closer, the less, so evenly that still nothing can cross in it
   for (var k = 0u; k < f.things; k++) { let q = out(k, p); if (q.w > AIR_CELL) { continue; }
     let c = out(k, middle(C[NEAR_AT + i])); if (c.w > 0 && dot(q.xyz, c.xyz) > -0.2) { u -= q.xyz * min(dot(u, q.xyz), 0) * clamp(1 - q.w / AIR_CELL, 0, 1) * min(c.w / 0.02, 1); } }
   X[SLIDE + i] = vec4f(p + u, 0);
 }
-// The next piece of the way there. No piece is longer than fabric looks around itself: what a sleeve could run into on its way has been seen before.
-// Who had to wait catches up
+// The next piece of the way there. Everything looks for what is near from where it is halfway: two that meet on the way are closest around there. So
+// no piece may be longer than fabric looks around itself, and what a sleeve could run into has been seen before. Who had to wait catches up
 @compute @workgroup_size(64) fn leg(@builtin(global_invocation_id) g: vec3u) {
-  let i = g.x; if (i == 0) { atomicStore(&A[SAFE], PARTS); } if (i >= N) { return; } atomicStore(&A[PART_OF + i], PARTS);
-  X[HELD + i] = vec4f((X[SLIDE + i].xyz - at_(i)) / f32(t.start), 0);
+  let i = g.x; if (i == 0) { atomicStore(&A[SAFE], PARTS); atomicStore(&A[WAITED], 0); atomicStore(&A[TO_GO], i32(t.start)); }
+  if (i >= N) { return; } atomicStore(&A[PART_OF + i], PARTS);
+  X[HELD + i] = vec4f(hipsPiece(i) + wish(i, f32(t.start)), 0);
 }
+fn hipsPiece(i: u32) -> vec3f { return hipsWay(at_(i)) / f.legs; }
+// how far a point wants to go beyond the hips in this piece; left: pieces to go
+const PIECE = 0.85 * SEEK;
+fn wish(i: u32, left: f32) -> vec3f { let u = (X[SLIDE + i].xyz - at_(i)) / left - hipsPiece(i); if (onItsWay(i) > 1e-4) { return u; } return u * min(1, select(1.5 * OWN, PIECE, f.legs > 1) / max(length(u), 1e-9)); }
+// From halfway on nobody goes further than this, also who waits or has agreed on another way: so two that have not seen each other cannot meet either.
+// The less room, the fewer pairs. But a skirt between the legs and a seat has to wait again and again, and could not catch up with so little
+const ROOM = 0.004;
+fn room(wish_: f32) -> f32 { return 0.5 * SEEK * (1 - f.slack.y) + min(0.5 * wish_ + ROOM, 0.5 * SEEK) * f.slack.y; }
 // where folds lie squeezed together, even small differences in their ways are too much: they agree on what would run them into each other
 fn along(i: u32, u: vec3f) { let o = PUSH + 9 * i; for (var a = 0u; a < 3; a++) { atomicAdd(&A[o + a], i32(u[a] * TINY)); } atomicAdd(&A[o + 3], 1); }
 fn way(i: u32) -> vec3f { return X[HELD + i].xyz; }
@@ -358,12 +382,13 @@ fn agreeEdges(i: u32) {
 // is a pair that is not safe, all of the fabric goes with the hips: in that nothing can cross
 const PARTS = 8;
 fn part(i: u32) -> i32 { return atomicLoad(&A[PART_OF + i]); }
-// Nobody goes further beyond the hips than half as far as everybody looks: so two that have not seen each other cannot meet either
 fn partly(i: u32, k: i32) -> vec3f {
-  let hips = hipsWay(at_(i)) / f.legs; let own = way(i) - hips; let far = length(own); let most = 0.5 * select(3 * OWN, SEEK, f.legs > 1);
-  return at_(i) + hips + own * min(1, most / max(far, 1e-9)) * f32(min(k, part(i))) / f32(PARTS);
+  if (onItsWay(i) > 1e-4) { return at_(i) + way(i); }
+  let hips = hipsPiece(i); let own = way(i) - hips; let far = dot(own, own); var most = 1.5 * OWN / max(sqrt(far), 1e-9);
+  if (f.legs > 1) { let w = wish(i, f32(atomicLoad(&A[TO_GO]))); let r = room(length(w)); let b = 0.5 * dot(own, w); most = (b + sqrt(max(b * b - far * (0.25 * dot(w, w) - r * r), 0))) / max(far, 1e-12); }
+  return at_(i) + hips + own * min(1, most) * f32(min(k, part(i))) / f32(PARTS);
 }
-fn wait(i: u32, k: i32) { atomicMin(&A[PART_OF + i], k); }
+fn wait(i: u32, k: i32) { if (atomicMin(&A[PART_OF + i], k) > k) { atomicStore(&A[WAITED], i32(t.many)); } }
 // Four points go straight on. When do they lie in one plane? There a point is just running through a triangle, or an edge through an edge
 fn full(a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> f32 { return dot(cross(b - a, c - a), d - a); }
 fn flatAt(a: vec3f, b: vec3f, c: vec3f, d: vec3f, a1: vec3f, b1: vec3f, c1: vec3f, d1: vec3f) -> f32 {
@@ -403,7 +428,11 @@ fn sureEdges(i: u32) {
     wait(a, k); wait(b, k); wait(c, k); wait(d, k);
   }
 }
-@compute @workgroup_size(64) fn sure(@builtin(global_invocation_id) g: vec3u) { if (g.x < N) { surePoints(g.x); } else if (g.x < N + E) { sureEdges(g.x - N); } }
+// t.many: the how manieth time they look. When nobody had to wait the last time, all is well
+@compute @workgroup_size(64) fn sure(@builtin(global_invocation_id) g: vec3u) {
+  if (t.many > 1 && atomicLoad(&A[WAITED]) + 1 < i32(t.many)) { return; }
+  if (g.x < N) { surePoints(g.x); } else if (g.x < N + E) { sureEdges(g.x - N); }
+}
 @compute @workgroup_size(64) fn go(@builtin(global_invocation_id) g: vec3u) { let i = g.x; if (i < N) { X[POS + i] = vec4f(partly(i, atomicLoad(&A[SAFE])), 0); } }
 @compute @workgroup_size(64) fn guess(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; }
@@ -419,12 +448,55 @@ fn sureEdges(i: u32) {
   X[POS + i] = vec4f(p, 0); X[VEL + i] = vec4f(v, falls);
 }
 
+${`const RODS = ${about.limbs.length}; const ARMS_ = ${2 * (about.hands || []).length}; const ROD_ENDS = array<vec4f, ${Math.max(2, 2 * about.limbs.length)}>(${(about.limbs.length ? about.limbs.flat() : [[], []]).map((q) => `vec4f(${q})`)});`}
 // Is it still worn as it was put on? Counts the points that are further from their place on the body than fabric can hang, and the triangles that are drawn
-// out to more than twice their size, and how often an edge runs through a triangle, see \`look\` in clothes.js
-fn pierces(p: vec3f, way: vec3f, a: vec3f, b: vec3f, c: vec3f) -> bool {
-  let u = b - a; let v = c - a; let n = cross(way, v); let det = dot(u, n); if (abs(det) < 1e-15) { return false; }
+// out to more than twice their size, and how often an edge or a bone runs through a triangle, see \`look\` in clothes.js
+fn pierces(p: vec3f, way: vec3f, a: vec3f, b: vec3f, c: vec3f) -> bool { return where_(p, way, a, b, c) >= 0; }
+// how much of the way it has gone there, or -1
+fn where_(p: vec3f, way: vec3f, a: vec3f, b: vec3f, c: vec3f) -> f32 {
+  let u = b - a; let v = c - a; let n = cross(way, v); let det = dot(u, n); if (abs(det) < 1e-15) { return -1; }
   let r = p - a; let s = dot(r, n) / det; let m = cross(r, u); let t_ = dot(way, m) / det; let on = dot(v, m) / det;
-  return s >= 0 && t_ >= 0 && s + t_ <= 1 && on >= 0 && on <= 1;
+  return select(-1, on, s >= 0 && t_ >= 0 && s + t_ <= 1 && on >= 0 && on <= 1);
+}
+// Some movements push an upper arm deep into the chest itself. What lies there is across its bone, and sits well all the same. Whether this place on the bone, or
+// one a step before or after it, is under the skin of the trunk, or on it: the bone of an arm that sticks in a shirt is at least 4 cm away, as thick as an arm is
+fn inTrunk(p: vec3f, step: vec3f) -> bool {
+  for (var side_ = -1; side_ <= 1; side_++) {
+    let q = p + f32(side_) * step; var near = 0u; var best = 1e9;
+    for (var j = 0u; j < SCOUTS_; j++) { let i = S[SCOUTS + j]; let d = distance(skinAt(i, f.to), q); if (d < best && S[SKIN_ARM + i] == 0) { best = d; near = i; } }
+    for (var hop = 0; hop < 12; hop++) {
+      let from_ = near;
+      for (var k = S[SKIN_ROW + from_]; k < S[SKIN_ROW + from_ + 1]; k++) {
+        let c = after(from_, ids(SKIN_FACES + 3 * S[SKIN_OF + k])); let d = distance(skinAt(c, f.to), q); if (d < best && S[SKIN_ARM + c] == 0) { best = d; near = c; }
+      }
+      if (near == from_) { break; }
+    }
+    if (best < 0.012 || (best < 0.03 && dot(skinAt(near, f.to) - q, K[OUT + near].xyz) > 0)) { return true; }  // further away the side says nothing
+  }
+  return false;
+}
+// Fabric that is squeezed in an armpit or under somebody who lies on it cannot slide any more: where folds touch, nobody may go further than to the next one.
+// Its threads would be drawn out until the arm has gone. And what has run through other fabric would hang on to it. Both slip for some milliseconds: they run
+// through other fabric on their way to where they lay when the clothes sat well, where nothing crosses. When they have arrived all is as ever
+const SLIPS_FOR = 400; const JAMMED = 0.001;
+fn onItsWay(i: u32) -> f32 { return f32(atomicLoad(&A[SLIPS + i])) / 1000 - f.whole * f.from_; }  // seconds, from the beginning of this step on
+fn slips(i: u32) -> bool { return onItsWay(i) > select(f.dt, 0, t.start == 1) + 1e-4; }  // t.start: 1 on the way, 0 when it has gone its way in this step
+// not a skirt: its place is on one leg or the other, and in a squat it would go between the two and into the seat
+fn skirt(i: u32) -> bool { return num(WITH_HIPS + i) > 0.5; }
+fn letSlip(i: u32) { if (f.slack.x < 100 && atomicLoad(&A[SLIPS + i]) <= 0 && !skirt(i)) { atomicStore(&A[SLIPS + i], SLIPS_FOR); } }
+fn drawn(k: u32, a: vec3f, b: vec3f, c: vec3f) -> f32 {
+  let D_ = three(REST + 4 * k); let f0 = (b - a) * D_.x; let f1 = (b - a) * D_.y + (c - a) * D_.z; return sqrt(max(dot(f0, f0), dot(f1, f1)));
+}
+// how far a triangle is drawn out, 1 is as it was cut. Only what would be less so where it sat well counts: with both arms thrown up a sleeve has no such place
+fn drawnOut(k: u32) -> f32 {
+  let c = ids(FACES + 3 * k); let long = drawn(k, at_(c.x), at_(c.y), at_(c.z)); if (long < 1.5) { return long; }
+  return select(1, long, !(long < 1.3 * drawn(k, sat(c.x), sat(c.y), sat(c.z))));
+}
+@compute @workgroup_size(64) fn slacken(@builtin(global_invocation_id) g: vec3u) {
+  let k = g.x; if (k < N) { atomicSub(&A[SLIPS + k], min(atomicLoad(&A[SLIPS + k]), i32(1000 * f.whole))); }
+  if (k >= F || drawnOut(k) < f.slack.x) { return; }
+  let c = ids(FACES + 3 * k); let far = min(atomicLoad(&A[NEXT_TO + c.x]), min(atomicLoad(&A[NEXT_TO + c.y]), atomicLoad(&A[NEXT_TO + c.z])));
+  if (f32(far) / FAR < JAMMED) { letSlip(c.x); letSlip(c.y); letSlip(c.z); }
 }
 fn crossings(i: u32) -> i32 {
   let v = vec2u(S[EDGES + 2 * i], S[EDGES + 2 * i + 1]); let p = at_(v.x); let way = at_(v.y) - p; let mid = p + way / 2; let a = S[SAME + v.x]; let b = S[SAME + v.y];
@@ -435,16 +507,24 @@ fn crossings(i: u32) -> i32 {
       steps++; let q = u32(k); let ball = K[BALL + q]; k = nextOf(ball);
       if (beyond(ball.xyz, mid, fract(ball.w) + reach) || (n < 27 && any(cell(ball.xyz, FACE_CELL) != c))) { continue; }
       let w = ids(FACES + 3 * q); let e = vec3u(S[SAME + w.x], S[SAME + w.y], S[SAME + w.z]); if (any(e == vec3u(a)) || any(e == vec3u(b))) { continue; }
-      if (pierces(p, way, at_(w.x), at_(w.y), at_(w.z))) { many++; }
+      if (pierces(p, way, at_(w.x), at_(w.y), at_(w.z))) { many++; letSlip(v.x); letSlip(v.y); letSlip(w.x); letSlip(w.y); letSlip(w.z); }
     }
   }
   return many;
 }
 @compute @workgroup_size(64) fn check(@builtin(global_invocation_id) g: vec3u) {
-  if (g.x < N) { let q = astray(g.x, at_(g.x), f.to); if (length(q.side) + length(q.along) > ASTRAY) { atomicAdd(&A[CHECKED], 1); } return; }
+  if (g.x < N) { let q = astray(g.x, at_(g.x), f.to); if (length(q.side) + length(q.along) > ASTRAY) { atomicAdd(&A[CHECKED], 1); }
+    return; }
   let k = g.x - N; if (k >= F) { if (k < F + E) { atomicAdd(&A[CHECKED + 2], crossings(k - F)); } return; }
-  let c = ids(FACES + 3 * k); let D_ = three(REST + 4 * k); let a = at_(c.x); let f0 = (at_(c.y) - a) * D_.x; let f1 = (at_(c.y) - a) * D_.y + (at_(c.z) - a) * D_.z;
-  if (!(max(dot(f0, f0), dot(f1, f1)) < 4)) { atomicAdd(&A[CHECKED + 1], 1); }
+  let long = drawnOut(k); if (!(long < 2)) { atomicAdd(&A[CHECKED + 1], select(10, 1, long < 4)); }  // a few that stand out like spikes are seen as well
+  let c = ids(FACES + 3 * k); if (drawn(k, sat(c.x), sat(c.y), sat(c.z)) > 2) { atomicAdd(&A[CHECKED + 1], 65536); }
+  // fabric lies on the skin, so none can lie across a bone: if it does, an arm sticks through the side of a shirt
+  var ends = ROD_ENDS;  // not every browser looks things up in a constant
+  for (var l = 0; l < RODS; l++) {
+    let a = ends[2 * l]; let b = ends[2 * l + 1]; let p = bone(u32(a.w), mix(a.xyz, b.xyz, 0.15));
+    let way = bone(u32(b.w), b.xyz) - p; let on = where_(p, way, at_(c.x), at_(c.y), at_(c.z)); if (on < 0) { continue; }
+    if (l >= ARMS_ || !inTrunk(p + on * way, 0.04 * unit(way))) { atomicAdd(&A[CHECKED + 2], 65536); }
+  }
 }
 
 // ---- fabric on fabric ----
@@ -455,17 +535,19 @@ fn at_(i: u32) -> vec3f { return X[POS + i].xyz; }
   if (g.x < 2 * BOXES + 2) { atomicStore(&A[HEAD + g.x], -1); }
   if (g.x < N) { atomicStore(&A[NEXT_TO + g.x], i32(SEEK * FAR)); }
 }
+// on the way: where a point is halfway, see \`leg\`
+fn halfway(i: u32) -> vec3f { return at_(i) + select(vec3f(0), 0.5 * way(i), t.start == 1); }
 // what is larger than usual, or drawn out, is in a list of its own: so the boxes can be small, and still nothing is missed
 @compute @workgroup_size(64) fn sort(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x;
   if (i < F) {
-    let c = ids(FACES + 3 * i); let a = at_(c.x); let b = at_(c.y); let d = at_(c.z); let mid = (a + b + d) / 3;
+    let c = ids(FACES + 3 * i); let a = halfway(c.x); let b = halfway(c.y); let d = halfway(c.z); let mid = (a + b + d) / 3;
     let size = sqrt(max(dot(a - mid, a - mid), max(dot(b - mid, b - mid), dot(d - mid, d - mid))));
     let list = select(HEAD + box(cell(mid, FACE_CELL)), LONG, size + SEEK > FACE_CELL);
     K[BALL + i] = linked(mid, size, atomicExchange(&A[list], i32(i)));
   }
   if (i < E) {
-    let a = at_(S[EDGES + 2 * i]); let b = at_(S[EDGES + 2 * i + 1]); let mid = (a + b) / 2; let size = distance(a, b);
+    let a = halfway(S[EDGES + 2 * i]); let b = halfway(S[EDGES + 2 * i + 1]); let mid = (a + b) / 2; let size = distance(a, b);
     let list = select(HEAD + BOXES + box(cell(mid, EDGE_CELL)), LONG + 1, size + SEEK > EDGE_CELL);
     K[BALL + F + i] = linked(mid, size / 2, atomicExchange(&A[list], i32(i)));
   }
@@ -476,28 +558,28 @@ fn linked(mid: vec3f, size: f32, next: i32) -> vec4f { return vec4f(mid, f32(nex
 fn nextOf(ball: vec4f) -> i32 { return i32(ball.w) - 1; }
 fn beyond(a: vec3f, b: vec3f, far: f32) -> bool { let d = a - b; return dot(d, d) >= far * far; }
 fn closer(i: u32, far: f32) { atomicMin(&A[NEXT_TO + i], i32(far * FAR)); }
-// pairs up to here are written down: those that may touch, and on the way all that could meet
-fn listed() -> f32 { return select(3 * OWN, SEEK, t.start == 1); }
+// Pairs up to here are written down: those that may touch, and on the way all that could meet
+fn roomOf(i: u32) -> f32 { return select(1.5 * OWN, room(length(way(i) - hipsPiece(i))), t.start == 1); }
 fn findPoints(i: u32) {
-  let p = at_(i); let me = S[SAME + i]; let home = cell(p, FACE_CELL); var many = 0u; var nearest = SEEK;
-  var held: array<f32, VT_MOST>;
+  let p = halfway(i); let me = S[SAME + i]; let home = cell(p, FACE_CELL); var many = 0u; var nearest = SEEK; let on_way = t.start == 1; let goes = roomOf(i);
+  var held: array<f32, VT_MOST>; if (slips(i)) { C[MANY_VT + i] = 0; return; }
   for (var b = 0; b < 28; b++) {
     let c = home + vec3i(b % 3, b / 3 % 3, b / 9) - 1; var k = atomicLoad(&A[select(HEAD + box(c), LONG, b == 27)]); var steps = 0;
     while (k >= 0 && steps < 400) {
       steps++; let q = u32(k); let ball = K[BALL + q]; k = nextOf(ball);
       if (beyond(ball.xyz, p, fract(ball.w) + SEEK) || (b < 27 && any(cell(ball.xyz, FACE_CELL) != c))) { continue; }  // too far, or another place with the same number
-      let v = ids(FACES + 3 * q); let u = at_(v.x); let w = at_(v.y); let o = at_(v.z);
-      if (S[SAME + v.x] == me || S[SAME + v.y] == me || S[SAME + v.z] == me) { continue; }
+      let v = ids(FACES + 3 * q); let u = halfway(v.x); let w = halfway(v.y); let o = halfway(v.z);
+      if (S[SAME + v.x] == me || S[SAME + v.y] == me || S[SAME + v.z] == me || slips(v.x) || slips(v.y) || slips(v.z)) { continue; }
       if (any(max(min(u, min(w, o)) - p, p - max(u, max(w, o))) > vec3f(SEEK))) { continue; }
       let far = distance(p, closest(p, u, w, o).at); if (far >= SEEK) { continue; }
-      nearest = min(nearest, far); closer(v.x, far); closer(v.y, far); closer(v.z, far);
-      if (far > listed()) { continue; }
+      if (!on_way) { nearest = min(nearest, far); closer(v.x, far); closer(v.y, far); closer(v.z, far); }
+      if (far > goes + max(roomOf(v.x), max(roomOf(v.y), roomOf(v.z)))) { continue; }
       var slot = many;
       if (many == VT_MOST) { slot = 0u; for (var s = 1u; s < VT_MOST; s++) { if (held[s] > held[slot]) { slot = s; } } if (held[slot] <= far) { continue; } } else { many++; }
       held[slot] = far; C[VT + VT_MOST * i + slot] = q;
     }
   }
-  closer(i, nearest); C[MANY_VT + i] = many;
+  if (!on_way) { closer(i, nearest); } C[MANY_VT + i] = many;
 }
 struct Pair { s: f32, t: f32, apart: vec3f }
 fn between(a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> Pair {
@@ -509,9 +591,9 @@ fn between(a: vec3f, b: vec3f, c: vec3f, d: vec3f) -> Pair {
   return Pair(s, t_, a + u * s - c - v * t_);
 }
 fn findEdges(i: u32) {
-  let v = vec2u(S[EDGES + 2 * i], S[EDGES + 2 * i + 1]); let p = at_(v.x); let q = at_(v.y); let home = cell((p + q) / 2, EDGE_CELL);
+  let v = vec2u(S[EDGES + 2 * i], S[EDGES + 2 * i + 1]); let p = halfway(v.x); let q = halfway(v.y); let home = cell((p + q) / 2, EDGE_CELL); let on_way = t.start == 1; let goes = max(roomOf(v.x), roomOf(v.y));
   let lo = min(p, q) - SEEK; let hi = max(p, q) + SEEK; let a = S[SAME + v.x]; let b = S[SAME + v.y]; var many = 0u; var nearest = SEEK;
-  var held: array<f32, EE_MOST>;
+  var held: array<f32, EE_MOST>; if (slips(v.x) || slips(v.y)) { C[MANY_EE + i] = 0; return; }
   let way = q - p; let far_ = dot(way, way); let long = sqrt(far_) + SEEK > EDGE_CELL;
   // its own box and half of those around it: the others look for this one. Then the long ones, which look only for each other
   for (var n = select(13, 27, long); n < 28; n++) {
@@ -520,18 +602,18 @@ fn findEdges(i: u32) {
       steps++; let j = u32(k); let ball = K[BALL + F + j]; k = nextOf(ball); if ((n == 13 || long) && j <= i) { continue; }
       let on = p + way * clamp(dot(ball.xyz - p, way) / max(far_, 1e-20), 0, 1);
       if (beyond(ball.xyz, on, fract(ball.w) + SEEK) || (n < 27 && any(cell(ball.xyz, EDGE_CELL) != c))) { continue; }
-      let w = vec2u(S[EDGES + 2 * j], S[EDGES + 2 * j + 1]); let r = at_(w.x); let o = at_(w.y);
+      let w = vec2u(S[EDGES + 2 * j], S[EDGES + 2 * j + 1]); let r = halfway(w.x); let o = halfway(w.y);
       if (any(min(r, o) > hi) || any(max(r, o) < lo)) { continue; }
-      let e = S[SAME + w.x]; let h = S[SAME + w.y]; if (a == e || a == h || b == e || b == h) { continue; }
+      let e = S[SAME + w.x]; let h = S[SAME + w.y]; if (a == e || a == h || b == e || b == h || slips(w.x) || slips(w.y)) { continue; }
       let far = length(between(p, q, r, o).apart); if (far >= SEEK) { continue; }
-      nearest = min(nearest, far); closer(w.x, far); closer(w.y, far);
-      if (far > listed()) { continue; }
+      if (!on_way) { nearest = min(nearest, far); closer(w.x, far); closer(w.y, far); }
+      if (far > goes + max(roomOf(w.x), roomOf(w.y))) { continue; }
       var slot = many;
       if (many == EE_MOST) { slot = 0u; for (var s = 1u; s < EE_MOST; s++) { if (held[s] > held[slot]) { slot = s; } } if (held[slot] <= far) { continue; } } else { many++; }
       held[slot] = far; C[EE + EE_MOST * i + slot] = j;
     }
   }
-  closer(v.x, nearest); closer(v.y, nearest); C[MANY_EE + i] = many;
+  if (!on_way) { closer(v.x, nearest); closer(v.y, nearest); } C[MANY_EE + i] = many;
 }
 @compute @workgroup_size(16) fn find(@builtin(global_invocation_id) g: vec3u) { if (g.x < N) { findPoints(g.x); } else if (g.x < N + E) { findEdges(g.x - N); } }
 // from here no point may go further than this until everything is looked for again. As every point stays within less than half of its
@@ -753,7 +835,7 @@ fn jumped(p: vec3f, w: f32) -> vec4f { let q = vec4f(p, w); return vec4f(dot(f.j
 // into quite another pose: as if it stuck to the skin
 @compute @workgroup_size(64) fn carry(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; }
-  var p = stuck(i); p.y = max(p.y, 0); X[POS + i] = vec4f(p, 0); X[OLD + i] = X[POS + i]; X[VEL + i] = vec4f(0); X[WAY + i] = vec4f(0);
+  var p = sat(i); p.y = max(p.y, 0); X[POS + i] = vec4f(p, 0); X[OLD + i] = X[POS + i]; X[VEL + i] = vec4f(0); X[WAY + i] = vec4f(0);
 }
 
 // ---- what is drawn: place and direction of every point, 24 bytes each ----

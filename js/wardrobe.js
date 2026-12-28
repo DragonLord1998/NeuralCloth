@@ -13,6 +13,7 @@ import { createClothes } from './clothes.js';
 import { readSmall, whole } from './packet.js';
 
 const HERE = new URL('../', import.meta.url).href;
+const BACK = 0.35; // seconds in which clothes go back to their place
 
 // how much is done for one picture, see `work` in clothes.js, and the README for what it costs. light is for small graphics cards that have other
 // things to draw as well: threads are drawn out more in fast movements and on a seat, but nothing crosses
@@ -117,23 +118,25 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     tight = null;
   };
 
-  // After a leap from one pose into quite another, as when a tab was hidden for a while, fabric may have run through fabric; and in a wild fall a garment
-  // may slip off. Then the same clothes are put on once more out of sight, and those that are worn take over how they lie. Until then one sees the suit.
-  // In a pose without room for clothes, as when somebody gets up from the floor all folded up, the new ones may sit worse than the old. Then those stay,
-  // and it is tried again when they have been counted and are still off
+  // Where the clothes lay when they sat well, fabric may run through fabric in another pose. Then the same clothes are put on once more out of sight, in this
+  // pose, and those that are worn go to where these lie; in somebody's lap at once, for there is no way through it. If the new ones do not sit well either, as in a pose without room for clothes, all stays as it is
   async function mend() {
     const torn = clothes,
       pose = () => (clothes === torn ? last : null);
     mending = true;
-    torn.state.lost = false;
+    torn.state.tangled = false;
     try {
       const fresh = await createClothes(device, cut, torn.work);
       fresh.furnish(room);
       if (tight !== null) fresh.tighten(tight);
       let on = true;
-      do on = await fresh.putOn(pose);
-      while (on && fresh.state.lost);
-      if (on && pose() && fresh.state.off < Math.max(torn.state.off, 0.05)) torn.lieLike(fresh);
+      for (let tries = 3; tries && on && (tries === 3 || fresh.state.lost); tries--) on = await fresh.putOn(pose);
+      if (on && pose() && !torn.stands && fresh.state.off < Math.max(torn.state.off, 0.05)) torn.lieLike(fresh);
+      else if (on && pose() && torn.stands && fresh.state.off < 0.05) {
+        torn.aimAt(fresh);
+        torn.back(BACK);
+      }
+      await device.queue.onSubmittedWorkDone();
       fresh.destroy();
     } finally {
       mending = false;
@@ -197,12 +200,18 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     step(encoder, now, dt) {
       last = now;
       if (setting === 'auto' && clothes) watch(dt);
+      // After a leap from one pose into quite another, as when a tab was hidden for a while, fabric may have run through fabric; in a wild fall a garment may be
+      // drawn out or slip off, and after a jump it may stay up. Then it goes back to its place on the body while one looks on
       clothes?.step(encoder, now, dt);
-      if (clothes?.state.lost && !mending) mend().catch((e) => console.error(e));
+      if (clothes?.state.lost) {
+        clothes.back(BACK);
+        clothes.state.lost = false;
+      }
+      if (clothes?.state.tangled && !mending) mend().catch((e) => console.error(e));
     },
     // true while the clothes are put right after a leap
     get mending() {
-      return mending;
+      return mending || !!clothes?.homeward;
     },
     // percent; above 0 tighter than the recipe says. For what is worn now
     tighten(percent) {

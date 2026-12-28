@@ -1,6 +1,6 @@
 [
   { "id": "dress", "name": "Dress", "group": "Dresses", "garments": ["dress"] },
-  { "id": "tshirt_trousers", "name": "T-shirt and trousers", "for": [], "garments": ["trousers", "tshirt"] },
-  { "id": "shirt_skirt", "name": "Shirt and skirt", "for": [], "garments": ["skirt", "shirt"] },
-  { "id": "hoodie_shorts", "name": "Hoodie and shorts", "for": [], "garments": ["shorts", "hoodie"] }
+  { "id": "tshirt_trousers", "name": "T-shirt and trousers", "group": "Two pieces", "garments": ["trousers", "tshirt"] },
+  { "id": "shirt_skirt", "name": "Shirt and skirt", "group": "Two pieces", "garments": ["skirt", "shirt"] },
+  { "id": "hoodie_shorts", "name": "Hoodie and shorts", "group": "Two pieces", "for": ["sam"], "garments": ["shorts", "hoodie"] }
 ]
