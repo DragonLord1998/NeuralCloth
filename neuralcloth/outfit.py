@@ -260,6 +260,29 @@ class Clothes:
         for _ in range(max(1, round(seconds / dt))):
             self.go(*((turns, places) if turns is not None else self.body.fitting), dt, None)
 
+    def folded(self, spare=10, size=0.015, bottom=None, top=None):
+        """small folds where tight fabric has slid up, for a picture of somebody who stands upright: takes seconds, not for every picture of a
+        movement. spare: percent of fabric too much between the heights `bottom` and `top`, metres; usual is from the hips to below the bust.
+        size: metres from one fold to the next. -> points, triangles, and for each triangle the number of its garment; without zips and buttons"""
+        from .folds import fold, lift, smooth
+
+        S, L, k = self.sewn, self.body.level, self.body.k
+        x, f, y, layer = self.fabric, S.f, S.x[:, 1], S.layer[S.f[:, 0]]
+        apart = self.size
+        while apart > size / 3.5:
+            M, g = mesh.finer(len(x), f)
+            x, y, f, layer, apart = M @ x, M @ y, g, np.tile(layer, 4), apart / 2
+        if len(x) > 40 * MOST:
+            raise Problem("folds this small need too many points; take a larger size")
+        clear = lambda x, gap=np.full(len(x), 0.0015): self.cloth.clear(x, gap)
+        x = lift(x, f, clear)
+        bottom, top = L["hip"] if bottom is None else bottom, L["chest"] - 0.09 * k if top is None else top
+        if not top > bottom:
+            raise Problem("folded: `top` has to lie above `bottom`")
+        rise = min(0.13 * k, 0.6 * (top - bottom))
+        where = smooth(bottom, bottom + rise, y) * (1 - smooth(top, top + 0.04 * k, y))
+        return lift(fold(x, f, spare / 100 * where, size), f, clear), f.astype(np.int32), layer
+
     # ---- things one can do with it ----
     def open(self, i, how_far):
         """opens zip or row of buttons number i (see `zips`): 0 closed, 1 all the way"""

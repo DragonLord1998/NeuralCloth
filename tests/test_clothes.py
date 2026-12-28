@@ -408,6 +408,36 @@ def test_tighter():
     say(f"15 % tighter: {1e3 * (before - after):.1f} mm closer at the waist, presses in {1e3 * b:.1f} instead of {1e3 * a:.1f} mm")
 
 
+def test_small_folds():
+    from neuralcloth.folds import beside
+
+    for who in ("alex", "sam"):
+        k = Clothes(person(who), HERE / "garments/bodycon_dress.json", detail="coarse", hz=60)
+        k.tighten(12)
+        k.settle(0.5)
+        t = time.time()
+        x, f, layer = k.folded()
+        t = time.time() - t
+        flat = k.folded(spare=0)[0]
+        L, y = k.body.level, flat[:, 1]
+        high = np.linalg.norm(x - flat, axis=1)
+        waist, still = np.abs(y - L["waist"]) < 0.04, (y < L["hip"] - 0.02) | (y > L["chest"] - 0.04)
+        G, inner = beside(len(x), mesh.edges(f)), np.ones(len(x), bool)
+        inner[np.unique(mesh.border(f))] = False
+
+        def far(a):
+            b = a
+            for _ in range(30):
+                b = G @ b
+            return a - b
+
+        bumps = np.abs(far((far(x) * mesh.normals(x, f)).sum(1)))[inner & (y > L["chest"] - 0.04) & (y < L["armpit"])]  # what is round goes out with the second time
+        deep = np.linalg.norm(k.cloth.clear(x, np.zeros(len(x))) - x, axis=1).max()
+        assert np.quantile(high[waist], 0.95) > 0.001 and high.max() < 0.012 and high[still].max() < 1e-3, (who, np.quantile(high[waist], 0.95), high.max(), high[still].max())
+        assert np.quantile(bumps, 0.999) < 0.004 and deep < 1e-3 and len(layer) == len(f), (who, np.quantile(bumps, 0.999), deep)
+        say(f"small folds on {who}: {len(x)} points in {t:.0f} s, {1e3 * np.quantile(high[waist], 0.95):.1f} mm high at the waist, elsewhere {1e3 * high[still].max():.2f}, bumps {1e3 * np.quantile(bumps, 0.999):.1f} mm, {1e3 * deep:.2f} mm in the skin")
+
+
 def test_caught_threads_are_let_go():
     k = Clothes(person(), HERE / "garments/tshirt.json", detail="coarse", hz=60)
     k.settle(0.3)

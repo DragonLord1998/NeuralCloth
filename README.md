@@ -4,7 +4,7 @@ Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and el
 
 **Status: works.** Fifteen garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
-**Where it stands (28 December 2026):** works, online: six outfits for Alex and seven for Sam, which find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. Of three more dresses there are the recipes. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (28 December 2026):** works, online: six outfits for Alex and seven for Sam, which find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. Of three more dresses there are the recipes. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Try it
 
@@ -112,6 +112,14 @@ clothes.soak(1.0)  # water: heavier, spreads, dries
 ```
 
 The first `step` also puts the clothes on, which takes longer.
+
+**Small folds.** Tight fabric slides up a little and gathers at the waist in folds a finger wide. The points that are simulated lie too far apart for that. For a picture of somebody who stands upright, `folded` lays a much finer fabric over them that forms only these folds:
+
+```python
+points, faces, garment = clothes.folded(spare=10, size=0.015)  # 10 percent of fabric too much, a fold every 15 mm
+```
+
+For the bodycon dress on Alex and Sam that is about 50,000 points and takes some seconds on a processor. The idea is from "Wrinkle Meshes" by Müller and Chentanez (2010). How much fabric is too much, and where, is said by hand (`bottom`, `top`): it does not follow from the simulation yet, and it is not made for pictures of a movement or for the web page.
 
 ## What works
 
