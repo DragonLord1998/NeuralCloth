@@ -87,12 +87,14 @@ Everything here is also at `https://dragonlord1998.github.io/NeuralCloth/`, as i
 - The way over an NVIDIA card in Python (`--device cuda`) has never been run. Expect mistakes there.
 - In Python with only 60 steps a second (`--steps 60`), the hoodie on Alex comes apart when they fall on their back. With the usual 120 it stays whole, and in the page as well.
 - In fast movements single threads are drawn out to two or three times their length for a moment.
-- In a wild fall on a page, up to a sixth of the threads are drawn out for a while, and some fabric can run through fabric. In 11 of 15 falls tried with `light`, from a hard push, half of them onto furniture, a garment slipped so far that the wardrobe put it on anew; in all 15 every garment sat where it belongs in the end. One sees that as a jump of the fabric from one picture to the next. A few crossings without anything else being wrong are not noticed.
+- When both arms are thrown up, a spot of the skin comes through a sleeve on Alex for up to a tenth of a second, and the edge of a short sleeve looks torn for a moment. On Sam none was found.
+- A hood is worn up, and it does not know about hair: long hair comes through it. On Sam it slides back until the top of the head is bare.
+- In a wild fall on a page, up to a sixth of the threads are drawn out for a while, and some fabric can run through fabric. In 11 of 15 falls tried with `light`, from a hard push, half of them onto furniture, a garment slipped so far that the wardrobe put it on anew; in all 15 every garment sat where it belongs in the end. One sees that as a jump of the fabric from one picture to the next. While somebody gets up from the floor or out of a deep squat, trousers can stay tangled for a second or two until there is room to put them right.
 - In fast movements in Python up to 21 points of the fabric at once lay under the skin, the deepest 28 mm. What is drawn is lifted out of it, `clothes.check()` tells it. Under a belt single points dip in by a millimetre or two.
 - The page has been tried on one graphics card only, an Intel UHD 620, with Chromium. Cutting inside the page with Pyodide has not been tried.
 - On Alex, dungarees over a T-shirt, dungarees between shirt and hoodie, and a T-shirt and shirt together in trousers cross at 3 to 12 places as sewn. The other 15 of 18 combinations tried on Sam and Alex do not.
 - On a page clothes also lie on the boxes of a room; in Python they touch the body, other clothes and the floor only. Hair they touch nowhere.
-- Where a character sits on its own dress or skirt, a few threads are held from both sides and drawn out: to two or three times their length, with the `light` setting to three to five times. Single points dip up to 14 mm into the seat with `light`, up to 8 mm with `full`.
+- Where a character sits on its own dress or skirt, a few threads are held from both sides and drawn out: to two or three times their length, with the `light` setting to three to five times. Single points dip up to 27 mm into the seat with `light`, up to 12 mm with `full`; the character itself sits 2 to 3 cm deep in it.
 - On Alex, the hems of the hoodie and of the shorts are drawn out to almost twice their length for about a tenth of a second when a hand turns round right beside them.
 - The dents in the skin are in `clothes.skin` and on the page, but not in the exported .glb.
 
@@ -165,6 +167,7 @@ python tests/speed.py                   # how fast is this computer?
 npm install webgpu                      # the WebGPU of Chrome for Node, about 140 MB
 python tests/test_browser.py            # the simulation for pages against the one in Python
 python tests/test_browser.py stays_on   # a jump, sitting down, a fall and getting up, in every outfit; the fall needs: pip install mujoco
+python tests/test_browser.py no_suit    # no skin in front of the fabric that covers it; needs a NeuralBody folder beside this one
 ```
 
 They look for `sam.glb` and `alex.glb` in a NeuralCharacterEngine folder beside this one, or in the folder that `CHARACTERS` names.

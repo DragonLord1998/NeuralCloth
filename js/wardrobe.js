@@ -100,7 +100,9 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
   };
 
   // After a leap from one pose into quite another, as when a tab was hidden for a while, fabric may have run through fabric; and in a wild fall a garment
-  // may slip off. Then the same clothes are put on once more out of sight, and those that are worn take over how they lie. Until then one sees the suit
+  // may slip off. Then the same clothes are put on once more out of sight, and those that are worn take over how they lie. Until then one sees the suit.
+  // In a pose without room for clothes, as when somebody gets up from the floor all folded up, the new ones may sit worse than the old. Then those stay,
+  // and it is tried again when they have been counted and are still off
   async function mend() {
     const torn = clothes,
       pose = () => (clothes === torn ? last : null);
@@ -113,7 +115,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
       let on = true;
       do on = await fresh.putOn(pose);
       while (on && fresh.state.lost);
-      if (on && pose()) torn.lieLike(fresh);
+      if (on && pose() && fresh.state.off < Math.max(torn.state.off, 0.05)) torn.lieLike(fresh);
       fresh.destroy();
     } finally {
       mending = false;

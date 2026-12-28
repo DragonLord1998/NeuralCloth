@@ -17,9 +17,9 @@ ${list({ ...about.moves, ...about.solver, ...about.water }, '')}
 ${list(Object.fromEntries(Object.entries(about.press).map(([k, v]) => ['p_' + k, v])), '')}
 const POS = 0u; const OLD = N; const AIM = 2u * N; const VEL = 3u * N; const HELD = 4u * N; const ON = 5u * N; const WAY = 6u * N; const SLIDE = 7u * N; const SOAK = 8u * N; const PLACE_WAS = 9u * N; const PLACE = 10u * N; const AXIS = 11u * N; const HOME = 12u * N;
 const RAW = 0u; const OUT = B; const WAS = 2u * B; const NOW = 3u * B; const DENT = 4u * B; const FEEL_A = 5u * B; const FEEL_B = 6u * B; const LIMB_AT = 7u * B; const SCOUT_AT = LIMB_AT + L; const BALL = SCOUT_AT + SCOUTS_;
-const PUSH = 0u; const NEXT_TO = 9u * N; const LOAD = 10u * N; const LIES = LOAD + 5u * U; const HEAD = LIES + 1u; const LONG = HEAD + 2u * BOXES; const SAFE = LONG + 2u; const AIR_AT = SAFE + 1u; const PART_OF = AIR_AT + 4u * AIR_WIDE * AIR_WIDE * AIR_WIDE; const CHECKED = PART_OF + N;
+const PUSH = 0u; const NEXT_TO = 9u * N; const LOAD = 10u * N; const LIES = LOAD + 5u * U; const HEAD = LIES + 1u; const LONG = HEAD + 2u * BOXES; const SAFE = LONG + 2u; const AIR_AT = SAFE + 1u; const PART_OF = AIR_AT + 4u * AIR_WIDE * AIR_WIDE * AIR_WIDE; const COVERED = PART_OF + N; const CHECKED = COVERED + B;
 const NEAR_AT = 0u; const MANY_VT = N; const VT = 2u * N; const MANY_EE = VT + VT_MOST * N; const EE = MANY_EE + E;
-const GAP = 2e-5; const CLOSE = 0.001; const HARD = 2.0; const HOLDS = 6400.0; const ASIDE = 0.01; const ALONG = 0.06; const WRONG = 0.012; const LONG_ONE = 0.045; const ASTRAY = 0.04; const CATCHES = 12.0; const FORCE = 1e5; const STIFF = 64.0; const FAR = 1e6; const TINY = 1e9;
+const GAP = 2e-5; const CLOSE = 0.001; const HARD = 2.0; const HOLDS = 6400.0; const ASIDE = 0.01; const ALONG = 0.06; const WRONG = 0.012; const LONG_ONE = 0.045; const ASTRAY = 0.04; const WIDE = 0.03; const TUCKED = 0.007; const CATCHES = 12.0; const FORCE = 1e5; const STIFF = 64.0; const FAR = 1e6; const TINY = 1e9;
 struct Frame {
   dt: f32, whole: f32, from_: f32, to: f32,
   wind: vec3f, first: u32,
@@ -135,11 +135,18 @@ fn stuck(i: u32) -> vec3f {
 fn athome(i: u32) -> vec3f {
   var p = vec3f(0); for (var k = 0u; k < 6; k++) { p += num(HOME_SHARES + 6 * i + k) * bone(S[HOME_BONES + 6 * i + k], three(HOME_STILL + 3 * i)); } return p;
 }
+// A sleeve may slide and turn a little, but it stays around its arm. A point of it that is on the other side of the arm than it was put on has gone through:
+// 1 on its own side, 0 a quarter around, below that on the wrong side
+fn side(i: u32, p: vec3f) -> f32 {
+  var c = vec3f(0); for (var k = 0u; k < 6; k++) { c += num(HOME_SHARES + 6 * i + k) * bone(S[HOME_BONES + 6 * i + k], three(INSIDE + 3 * i)); }
+  let a = X[AXIS + i].xyz; var h = X[HOME + i].xyz - c; h -= a * dot(h, a); if (length(h) < 0.015) { return 1; }
+  var d = p - c; d -= a * dot(d, a); return dot(d, h) / max(length(d) * length(h), 1e-9);
+}
 @compute @workgroup_size(64) fn place(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; }
   let p = stuck(i); let was = X[PLACE + i]; let j = S[STILL_BONES + 6 * i]; let a = vec4f(three(LONG_WAY + 3 * i), 0);
   X[PLACE_WAS + i] = vec4f(select(was.xyz, p, f.first == 1), 0); X[PLACE + i] = vec4f(p, was.w);
-  X[HOME + i] = vec4f(athome(i), 0);
+  X[HOME + i] = vec4f(athome(i), X[HOME + i].w);
   X[AXIS + i] = vec4f(unit(vec3f(dot(M[3 * j], a), dot(M[3 * j + 1], a), dot(M[3 * j + 2], a))), 0);
 }
 // how far beyond that it is, to the side of the limb and along it
@@ -197,7 +204,7 @@ fn slide(from_: u32, p: vec3f, hops: i32, arm: bool) -> u32 {
   if (f.first == 0 && (i + f.turn) % f.slow != 0) { C[NEAR_AT + i] = slide(C[NEAR_AT + i], p, 4, arm); return; }
   for (var j = 0u; j < SCOUTS_; j++) { let d = K[SCOUT_AT + j].xyz - p; let q = dot(d, d); if (q < best && (arm || S[OF_HAND + S[SCOUTS + j]] == 0)) { best = q; k = j; } }
   let other = slide(S[SCOUTS + k], p, 12, arm);
-  if (f.first == 1) { C[NEAR_AT + i] = other; X[PLACE + i].w = distance(p, skinAt(other, f.to)); return; }
+  if (f.first == 1) { C[NEAR_AT + i] = other; X[PLACE + i].w = distance(p, skinAt(other, f.to)); X[HOME + i].w = f32(other); return; }
   let near = slide(C[NEAR_AT + i], p, 4, arm); let d = p - skinAt(near, f.to); let r = p - skinAt(other, f.to);
   let inside = dot(d, K[OUT + near].xyz) < 0 && dot(d, d) < 0.0016;
   C[NEAR_AT + i] = select(near, other, dot(r, r) < dot(d, d) && !inside);
@@ -229,7 +236,7 @@ fn pierced(i: u32, p: vec3f, near: u32) -> bool {
     }
   }
   // deep in the body the nearest way out may be the wrong one: an arm has gone past it. Then it goes to its own side, see \`hold_\`
-  let wrong = (inside && best > WRONG * WRONG) || pierced(i, p, near);
+  let wrong = (inside && best > WRONG * WRONG) || side(i, p) < 0 || pierced(i, p, near);
   X[ON + i] = vec4f(on, select(0.0, 1.0, best < 0.0025 && !wrong));
   X[WAY + i] = vec4f(way, X[WAY + i].w);
   X[SLIDE + i] = vec4f(slide, select(0.0, 1.0, wrong));
@@ -278,9 +285,9 @@ fn pierced(i: u32, p: vec3f, near: u32) -> bool {
   }
 }
 // Fabric that lies in folds may hardly move against itself, see \`hold\`, and would lose a fast arm. So first every point goes along with its place on
-// the body, so that a sleeve has the way of its arm and not that of the chest beside it; what is wide goes with the hips
+// the body, so that a sleeve has the way of its arm and not that of the chest beside it; what is wide or around both legs goes with the hips
 fn hipsWay(p: vec3f) -> vec3f { let q = vec4f(p, 1); return vec3f(dot(f.hips[0], q), dot(f.hips[1], q), dot(f.hips[2], q)); }
-fn limbWay(i: u32) -> vec3f { return mix((X[PLACE + i].xyz - X[PLACE_WAS + i].xyz) * (f.to - f.from_), hipsWay(at_(i)), smoothstep(0.05, 0.12, X[PLACE + i].w)); }
+fn limbWay(i: u32) -> vec3f { return mix((X[PLACE + i].xyz - X[PLACE_WAS + i].xyz) * (f.to - f.from_), hipsWay(at_(i)), max(num(WITH_HIPS + i), smoothstep(0.05, 0.12, X[PLACE + i].w))); }
 // What is left of its own way it shares with the air:
 // a field on a wide grid, each knot the mean of what is around it. It changes so slowly from place to place that nothing can cross in it
 fn corner(p: vec3f) -> vec3i { return vec3i(floor(p / AIR_CELL - 0.5)); }
@@ -297,11 +304,11 @@ fn share(p: vec3f, c: vec3i, k: u32) -> f32 {  // smooth, without kinks at the b
     let a = AIR_AT + 4 * air(c, k); let w = share(p, c, k); let many = f32(atomicLoad(&A[a + 3])) / 1e4;
     if (many > 1e-3) { u += w * vec3f(vec3i(atomicLoad(&A[a]), atomicLoad(&A[a + 1]), atomicLoad(&A[a + 2]))) / FAR / many; }
   }
+  // who is too far from its place on the body catches up on the way. Not a skirt: its place is on one leg, and in a squat that would pull it between the two
+  let late = astray(i, p, f.from_); u -= (late.side + late.along) * (1 - exp(-CATCHES * f.dt)) * (1 - num(WITH_HIPS + i));
   // the air does not blow into a chair: the closer, the less, so evenly that still nothing can cross in it
   for (var k = 0u; k < f.things; k++) { let q = out(k, p); if (q.w > AIR_CELL) { continue; }
     let c = out(k, middle(C[NEAR_AT + i])); if (c.w > 0 && dot(q.xyz, c.xyz) > -0.2) { u -= q.xyz * min(dot(u, q.xyz), 0) * clamp(1 - q.w / AIR_CELL, 0, 1) * min(c.w / 0.02, 1); } }
-  // who is too far from its place on the body catches up on the way
-  let q = astray(i, p, f.from_); u -= (q.side + q.along) * (1 - exp(-CATCHES * f.dt));
   X[SLIDE + i] = vec4f(p + u, 0);
 }
 // The next piece of the way there. No piece is longer than fabric looks around itself: what a sleeve could run into on its way has been seen before.
@@ -413,10 +420,29 @@ fn sureEdges(i: u32) {
 }
 
 // Is it still worn as it was put on? Counts the points that are further from their place on the body than fabric can hang, and the triangles that are drawn
-// out to more than twice their size, see \`look\` in clothes.js
+// out to more than twice their size, and how often an edge runs through a triangle, see \`look\` in clothes.js
+fn pierces(p: vec3f, way: vec3f, a: vec3f, b: vec3f, c: vec3f) -> bool {
+  let u = b - a; let v = c - a; let n = cross(way, v); let det = dot(u, n); if (abs(det) < 1e-15) { return false; }
+  let r = p - a; let s = dot(r, n) / det; let m = cross(r, u); let t_ = dot(way, m) / det; let on = dot(v, m) / det;
+  return s >= 0 && t_ >= 0 && s + t_ <= 1 && on >= 0 && on <= 1;
+}
+fn crossings(i: u32) -> i32 {
+  let v = vec2u(S[EDGES + 2 * i], S[EDGES + 2 * i + 1]); let p = at_(v.x); let way = at_(v.y) - p; let mid = p + way / 2; let a = S[SAME + v.x]; let b = S[SAME + v.y];
+  let home = cell(mid, FACE_CELL); let reach = length(way) / 2 + 0.01; var many = 0;
+  for (var n = 0; n < 28; n++) {
+    let c = home + vec3i(n % 3, n / 3 % 3, n / 9) - 1; var k = atomicLoad(&A[select(HEAD + box(c), LONG, n == 27)]); var steps = 0;
+    while (k >= 0 && steps < 400) {
+      steps++; let q = u32(k); let ball = K[BALL + q]; k = nextOf(ball);
+      if (beyond(ball.xyz, mid, fract(ball.w) + reach) || (n < 27 && any(cell(ball.xyz, FACE_CELL) != c))) { continue; }
+      let w = ids(FACES + 3 * q); let e = vec3u(S[SAME + w.x], S[SAME + w.y], S[SAME + w.z]); if (any(e == vec3u(a)) || any(e == vec3u(b))) { continue; }
+      if (pierces(p, way, at_(w.x), at_(w.y), at_(w.z))) { many++; }
+    }
+  }
+  return many;
+}
 @compute @workgroup_size(64) fn check(@builtin(global_invocation_id) g: vec3u) {
   if (g.x < N) { let q = astray(g.x, at_(g.x), f.to); if (length(q.side) + length(q.along) > ASTRAY) { atomicAdd(&A[CHECKED], 1); } return; }
-  let k = g.x - N; if (k >= F) { return; }
+  let k = g.x - N; if (k >= F) { if (k < F + E) { atomicAdd(&A[CHECKED + 2], crossings(k - F)); } return; }
   let c = ids(FACES + 3 * k); let D_ = three(REST + 4 * k); let a = at_(c.x); let f0 = (at_(c.y) - a) * D_.x; let f1 = (at_(c.y) - a) * D_.y + (at_(c.z) - a) * D_.z;
   if (!(max(dot(f0, f0), dot(f1, f1)) < 4)) { atomicAdd(&A[CHECKED + 1], 1); }
 }
@@ -695,7 +721,7 @@ fn loose(i: u32) -> f32 { return clamp(num(SOFT + i) / 0.4, 0.1, 1); }
   let q = me.x / P_FREE; out *= loose(i) / (1 + q * q);
   let tight = clamp((me.z - restLoad()) / P_HUG, 0, 1); let goal = b.x - P_SWELL * tanh(out / P_SWELL) + me.w * tight * loose(i);
   let k = 1 - exp(-f.since / P_LAG); let d = K[DENT + i];
-  K[DENT + i] = vec4f(d.x + (goal - d.x) * k, d.y + (tight - d.y) * k, d.z + (b.z - d.z) * k, 0);
+  K[DENT + i] = vec4f(d.x + (goal - d.x) * k, d.y + (tight - d.y) * k, d.z + (b.z - d.z) * k, d.w);
 }
 
 // ---- water ----
@@ -733,24 +759,29 @@ fn jumped(p: vec3f, w: f32) -> vec4f { let q = vec4f(p, w); return vec4f(dot(f.j
 // ---- what is drawn: place and direction of every point, 24 bytes each ----
 fn shown(i: u32) -> vec3f { return vec3f(D[6 * i], D[6 * i + 1], D[6 * i + 2]); }
 fn looks(i: u32) -> vec3f { return vec3f(D[6 * i + 3], D[6 * i + 4], D[6 * i + 5]); }
+// An arm that is thrown up can be faster than its sleeve, and for a moment runs through it. What is on the wrong side of the arm is on its way back, and is
+// drawn already where that way ends: so the sleeve is never seen beside the arm
+fn worn(j: u32) -> vec3f { let p = at_(j); return mix(X[HOME + j].xyz, p, smoothstep(0.0, 0.5, side(j, p))); }
 fn show(i: u32, p: vec3f) { D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p.z; }
 @compute @workgroup_size(64) fn drawPlace(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= SHOWN_FABRIC) { return; } var p = vec3f(0); var home = vec3f(0); var most = 0.0; var own = i; var wet = 0.0;
-  for (var k = S[FINER_START + i]; k < S[FINER_START + i + 1]; k++) { let w = num(FINER_SHARE + k); let j = S[FINER_FROM + k]; p += w * at_(j); home += w * X[HOME + j].xyz; wet += w * X[SOAK + j].x; if (w > most) { most = w; own = j; } }
-  let near = C[NEAR_AT + own]; let above = num(ABOVE + i); var best = 1e9; var on = vec3f(0); var way = vec3f(0); var look = near;
-  for (var hop = 0; hop < 3; hop++) {
+  for (var k = S[FINER_START + i]; k < S[FINER_START + i + 1]; k++) { let w = num(FINER_SHARE + k); let j = S[FINER_FROM + k]; p += w * worn(j); home += w * X[HOME + j].xyz; wet += w * X[SOAK + j].x; if (w > most) { most = w; own = j; } }
+  var near = C[NEAR_AT + own]; let first = u32(X[HOME + own].w); let above = num(ABOVE + i); var best = 1e9; var on = vec3f(0); var way = vec3f(0); var under = vec3u(0);
+  if (distance(bared(first), p) < distance(bared(near), p)) { near = first; } var look = near;
+  for (var hop = 0; hop < 16; hop++) {
     var d = bared(look) - p; var b = dot(d, d); let from_ = look;
     for (var k = S[SKIN_ROW + from_]; k < S[SKIN_ROW + from_ + 1]; k++) { let c = after(from_, ids(SKIN_FACES + 3 * S[SKIN_OF + k])); d = bared(c) - p; if (dot(d, d) < b) { b = dot(d, d); look = c; } }
     if (look == from_) { break; }
   }
   for (var k = S[SKIN_ROW + look]; k < S[SKIN_ROW + look + 1]; k++) {
     let c = ids(SKIN_FACES + 3 * S[SKIN_OF + k]); let a = bared(c.x); let b = bared(c.y); let e = bared(c.z); let s = closest(p, a, b, e); let far = distance(p, s.at);
-    if (far < best) { best = far; on = s.at; way = unit(K[OUT + c.x].xyz * s.share.x + K[OUT + c.y].xyz * s.share.y + K[OUT + c.z].xyz * s.share.z); }
+    if (far < best) { best = far; on = s.at; under = c; way = unit(K[OUT + c.x].xyz * s.share.x + K[OUT + c.y].xyz * s.share.y + K[OUT + c.z].xyz * s.share.z); }
   }
   // lifted out of the skin. What has gone deep into a limb is drawn at its place on it, where it will be in a moment: else the arm would show through
   let d = p - on; let side = sign(dot(d, way));
   if (best * side < above && best < 0.08) { p = mix(on + select(way, unit(d) * side, best > 1e-4) * above, home, smoothstep(0.012, 0.025, best)); }
   show(i, p); D[WETS + i] = wet;
+  if (best < WIDE) { for (var k = 0; k < 3; k++) { atomicStore(&A[COVERED + under[k]], i32(i) + 1); } }
 }
 @compute @workgroup_size(64) fn drawLook(@builtin(global_invocation_id) g: vec3u) {
   let i = t.start + g.x; if (g.x >= t.many) { return; } var n = vec3f(0);
@@ -762,9 +793,25 @@ fn show(i: u32, p: vec3f) { D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p
   let along = unit(shown(b) - shown(a)); var n = mix(looks(a), looks(b), w); n = unit(n - along * dot(n, along));
   show(SHOWN_FABRIC + i, mix(shown(a), shown(b), w) + along * o.x + cross(n, along) * o.y + n * o.z);
 }
-// how far the clothes press every point of the character in, in the numbers of its file
+// How far the clothes press every point of the character in, in the numbers of its file. Skin with fabric close to it is drawn a little deeper: between two
+// points of the fabric it would look through. Skin can be much finer than fabric, so not every point of it is told by a point of the fabric. Those between
+// ask their neighbours, picture after picture, until all know which one is near
 @compute @workgroup_size(64) fn drawDents(@builtin(global_invocation_id) g: vec3u) {
-  let i = g.x; if (i >= B) { return; } let d = -three(SKIN_LOOK + 3 * i) * K[DENT + i].x;
+  let i = g.x; if (i >= B) { return; } let p = bared(i); var best = 1.0; var who = 0;
+  for (var k = S[SKIN_ROW + i]; k < S[SKIN_ROW + i + 1]; k++) {
+    let c = ids(SKIN_FACES + 3 * S[SKIN_OF + k]);
+    for (var j = 0; j < 3; j++) { let q = atomicLoad(&A[COVERED + c[j]]); if (q > 0 && q != who) { let far = distance(shown(u32(q - 1)), p); if (far < best) { best = far; who = q; } } }
+  }
+  for (var hop = 0; hop < 3 && who > 0 && best < 3 * WIDE; hop++) {  // and the fabric slides: is one beside it nearer by now?
+    let q = u32(who - 1); let from_ = who;
+    for (var k = S[SHOWN_ROW + q]; k < S[SHOWN_ROW + q + 1]; k++) { let c = ids(SHOWN + 3 * S[SHOWN_OF + k]); for (var j = 0; j < 3; j++) { let far = distance(shown(c[j]), p); if (far < best) { best = far; who = i32(c[j]) + 1; } } }
+    if (who == from_) { break; }
+  }
+  atomicStore(&A[COVERED + i], who);
+  // quickly in when fabric comes down on it, slowly out again
+  let goal = TUCKED * (1 - smoothstep(0.6 * WIDE, WIDE, best)); let had = K[DENT + i].w; let deep = mix(had, goal, select(0.15, 0.7, goal > had)); K[DENT + i].w = deep;
+  // skin that swells up beside what presses it would come through the fabric, so there it does not
+  let press = K[DENT + i].x; let d = -three(SKIN_LOOK + 3 * i) * (mix(press, max(press, 0), deep / TUCKED) + deep);
   for (var k = S[OWN_ROW + i]; k < S[OWN_ROW + i + 1]; k++) {
     let j = S[OWN_OF + k]; let o = DENTS + 3 * j; D[o] = d.x; D[o + 1] = d.y; D[o + 2] = d.z; D[PRESSURE + j] = K[FEEL_A + i].z;
   }
