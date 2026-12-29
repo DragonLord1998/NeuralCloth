@@ -129,9 +129,10 @@ export class Figure {
     if (this.wide) this.pose = { ...this.pose, lower: this.pose.lower.map((v) => v - this.wide * Math.max(0, Math.min(1, v))) };
     let open = 0;
     if (this.spin) {
-      const long = this.spin.slow ? 4 : 2.6, // at full speed a jacket over other clothes flies off to the side
+      // In two fast rounds a jacket stays behind the body by up to 30 cm and gets caught in what is under it. So whoever wears one turns round once, calmly
+      const [rounds, long] = this.spin.slow ? [1, 3.4] : [2, 2.6],
         s = Math.min(1, (this.spin.since += dt) / long);
-      this.facing = this.spin.from + TAU * 2 * (s - Math.sin(TAU * s) / TAU); // two rounds, soft at both ends
+      this.facing = this.spin.from + TAU * rounds * (s - Math.sin(TAU * s) / TAU); // soft at both ends
       open = Math.sin(Math.PI * s) ** 2;
       if (s === 1) (this.facing = this.spin.from), (this.spin = null);
     }

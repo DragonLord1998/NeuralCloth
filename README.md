@@ -2,13 +2,13 @@
 
 Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and elastic.
 
-**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 18 outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
+**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 24 outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
 
 [![The cloth designer: Alex twirls in a sundress, the fabric turns blue, then an evening gown is chosen and twirls too](docs/demo.gif)](https://dragonlord1998.github.io/NeuralCloth/)
 
 **Status: works.** 34 garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
-**Where it stands (29 December 2026):** works, online: a cloth designer in the browser, and 18 outfits for Alex and 19 for Sam, from a sundress to shirt and jeans. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New: on fast devices [NeDO with DAT](#nedo-with-dat-on-a-page) moves the clothes, with sleeves too. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (29 December 2026):** works, online: a cloth designer in the browser, and 24 outfits for Alex and 25 for Sam, from a sundress to a trench coat over jeans. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New: on fast devices [NeDO with DAT](#nedo-with-dat-on-a-page) moves the clothes, with sleeves too. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Try it
 
@@ -32,7 +32,7 @@ Several garments are named from the inside to the outside: `wear garments/trouse
 
 ### In a page, without a server
 
-For Alex and Sam outfits lie here ready-sewn: six dresses and a jumpsuit, eleven outfits of two pieces, such as shirt and jeans, tank top and mini skirt or jumper and chinos, and for Sam also hoodie and shorts. A page loads them while it runs:
+For Alex and Sam outfits lie here ready-sewn: six dresses and a jumpsuit, eleven outfits of two pieces, such as shirt and jeans, tank top and mini skirt or jumper and chinos, six with a jacket, coat or waistcoat over them, and for Sam also hoodie and shorts. A page loads them while it runs:
 
 ```js
 import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';
@@ -142,8 +142,8 @@ For the bodycon dress on Alex and Sam that is about 50,000 points and takes some
 - [x] The same in a web page with WebGPU, in real time ([docs/browser.md](docs/browser.md))
 - [x] Outfits that lie here ready-sewn for the characters of the series, and a wardrobe that changes them while the page goes on drawing
 - [x] On a page, clothes that stay on in a jump, in a fall and when getting up again. After a jump or a fall they go back to where they sat well, in a third of a second, as soon as somebody stands
-- [x] 19 more garments: jeans, chinos, joggers, leggings, denim shorts, suit trousers, four skirts, a sports top, a corset top, a jumper, a waistcoat, four jackets and a trench coat; nine new outfits of them
-- [x] On a page, a top and what is worn below it stay apart when the pose changes: what is caught is put on anew in that pose, out of sight, instead of going back through the other layer
+- [x] 19 more garments: jeans, chinos, joggers, leggings, denim shorts, suit trousers, four skirts, a sports top, a corset top, a jumper, a waistcoat, four jackets and a trench coat; 15 new outfits of them
+- [x] On a page, several layers, up to a jacket over a shirt and trousers, stay apart when the pose changes: what is caught is put on anew in that pose, out of sight, instead of going back through the others
 - [x] On a page, clothes that lie on chairs, sofas and beds: the boxes of a home, as NeuralHome gives them
 - [x] Cutting and sewing with nothing but NumPy and SciPy, so that they can run in a page as well
 - [x] [NeDO](https://github.com/zhojyu/nedo) with DAT on a page, for fast graphics cards, by way of [NeDO-Web-Sim](https://github.com/scottstts/NeDO-Web-Sim): [below](#nedo-with-dat-on-a-page)
@@ -159,7 +159,6 @@ In progress:
 Next:
 
 - [ ] Draw and sew garments of your own in the browser
-- [ ] Jackets, a trench coat and a waistcoat worn over other clothes: they are cut and sewn, but still get caught in a twirl
 - [ ] Skirts and dresses that stay down while somebody sits
 - [ ] Small folds in the web page
 - [ ] The cloth designer tried on a real iPhone and iPad, and in Firefox
@@ -194,7 +193,7 @@ A page can have its clothes moved by [NeDO](https://github.com/zhojyu/nedo), a s
 - While somebody lies on the floor on a page, fabric that is jammed under them or in an armpit is drawn out: up to 300 of 4982 threads by more than 3 cm, single ones by up to 47 cm, folds run through each other in up to 1500 places, and arms come out through the fabric. In a jump with both arms up single threads are drawn out by up to 28 cm. As soon as they stand everything goes back to where it sat well. This was measured with `light`, 30 and 10 pictures a second and every outfit: 6 falls in 40 runs, 2 jumps in 28, all of it twice. In 38 and 37 of the falls and in all jumps no thread was more than 3 cm too long later than 0.2 s after they stood; one fall of Sam in T-shirt and trousers took 1.0 s each time. The tests allow 1.5 s. On this way of 0.35 s fabric runs through fabric. If some of it is crossed afterwards, the wardrobe puts the clothes on once more out of sight and lets them go there. Of falls with furniture one is tried: between a sofa and a low table, with a leg on the table and the table in the skirt. On a page that draws only 6 pictures a second the dress of Sam used to hang 11 cm too high two seconds after that, now it is 2 cm. Two seconds after somebody has got up, a skirt that is put right once more may swing up by 4 to 6 cm for less than half a second. After one fall at 8 pictures a second a corner of Alex' dress did so for 0.75 s; the test knows this one case and allows 5 cm for half a second everywhere else.
 - When somebody sits down, clothes can stay out of shape in the lap, and on Alex an upper arm often comes through the side of the T-shirt or the dress. In a walk as well, because the movement pushes the arm into the chest itself, with or without clothes, and it takes fabric along on its way out: in the first 33 pictures of a walk an arm was outside of the T-shirt in 10 and of the shirt in 25, of the dress in none. After sitting they go back when that somebody stands still again, up to 1.6 s after they have got up. The tests allow 2 s.
 - While Alex sits, a few triangles of a skirt beside a hand or under the thighs can be drawn as a long strip that stands off the leg. As cut it is worst: in the skirt up to 14 cm for about four seconds, in the dress 6 cm for one second while they sit down. At the tight end it came in some runs only, up to 9 cm for a third of a second at most. To make it happen again: Alex, `light`, 30 pictures a second, slider at 0. Let them stand for 45 pictures in the first pose of `sofa_sit.motion.json` from NeuralMotion, then play it, with a box for the seat as `seat_under` in `tests/test_browser.py` makes it. The dress shows it in about pictures 100 to 136 while they sit down, up to 17 cm long. The shirt and skirt show it from picture 100 on, and in some runs again between 241 and 354, up to 36 cm long. Counted were edges of drawn triangles above the seat that are longer than 10 cm and more than 5 cm off the skin. Shirt dress and wrap dress did not show it.
-- After a movement up to 8 points of the shirt on Alex can lie on the wrong side of the waist of a skirt, plain or pleated, and up to 10 points of their arms show in front of the dress. That was so in the plain skirt and the dress before clothes went back by themselves as well. In the sports top, the corset top and the tank top up to 9 points of Alex's arms lie over the edge of the armholes, and up to 5 points of the jumper's hem lie under the pencil skirt. The tests allow 3 points for every other outfit, and these numbers for these alone.
+- After a movement up to 8 points of the shirt on Alex can lie on the wrong side of the waist of a skirt, plain or pleated, and up to 10 points of their arms show in front of the dress. That was so in the plain skirt and the dress before clothes went back by themselves as well. In the sports top, the corset top and the tank top up to 9 points of Alex's arms lie over the edge of the armholes, under a jacket up to 46 of 1900 points of the shirt or top come out on the wrong side, the closed front of the trench coat opens by up to 3 mm at one spot while Alex walks, and up to 5 points of the jumper's hem lie under the pencil skirt. The tests allow 3 points for every other outfit, and these numbers for these alone.
 - When the hoodie of Sam is pushed aside so far that an arm sticks in it, it comes back to within 19 mm on the laptop. On a fast card, an RTX 3090, 37 to 39 mm were left, and the test, which allows 30, fails there.
 - On the first step of a walk Alex' knee comes into the hem of the dress for a tenth of a second; points of the hem lie up to 4 cm under the skin then.
 - Friction only holds what moves, so what hangs on a waistband slides down until it rests on the hips. In a minute of standing the trousers of Sam settle by 5 cm and their shorts by 3.4 cm, most of it in the first ten seconds, trousers and skirt of Alex and the skirt of Sam by 1.5 to 2.4 cm. After a fall the pleated skirt of Sam hangs 6 cm lower than before. Dresses and shirts stay where they are.

@@ -17,5 +17,11 @@
   { "id": "tshirt_shorts", "name": "T-shirt and denim shorts", "group": "Two pieces", "loosest": 0, "tightest": 10, "garments": ["denim_shorts", "tshirt"] },
   { "id": "pleated_skirt", "name": "Shirt and pleated skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "garments": ["pleated_skirt", "shirt"] },
   { "id": "joggers", "name": "Tank top and joggers", "group": "Two pieces", "loosest": 0, "tightest": 10, "garments": ["joggers", "tank_top"] },
-  { "id": "jumper_chinos", "name": "Jumper and chinos", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["chinos", "jumper"] }
+  { "id": "jumper_chinos", "name": "Jumper and chinos", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["chinos", "jumper"] },
+  { "id": "suit_shirt", "name": "Suit and shirt", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["suit_trousers", "shirt", "suit_jacket"] },
+  { "id": "waistcoat", "name": "Waistcoat and suit trousers", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["suit_trousers", "shirt", "waistcoat"] },
+  { "id": "trench_coat", "name": "Trench coat and jeans", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["jeans", "tank_top", "trench_coat"] },
+  { "id": "biker_jacket", "name": "Biker jacket and jeans", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["jeans", "tank_top", "biker_jacket"] },
+  { "id": "denim_jacket", "name": "Denim jacket and mini skirt", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["mini_skirt", "tank_top", "denim_jacket"] },
+  { "id": "blazer", "name": "Blazer and jeans", "group": "With a jacket", "loosest": 0, "tightest": 5, "arms": 10, "garments": ["jeans", "tank_top", "blazer"] }
 ]

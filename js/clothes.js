@@ -910,9 +910,8 @@ export async function createClothes(device, prepared, options = {}) {
           tries++;
           // Where it lay well fabric may cross in this pose: several layers around a bent elbow run through each other there. So whoever stands still gets the
           // same clothes put on anew in this pose, and what is worn goes there only if they lie better. Going back is for what is still far off after that.
-          // For somebody who moves it is the other way round, but not with a jacket over other clothes: three layers cross there in every pose but the first.
-          // Only in a twirl nothing else is fast enough
-          if ((about.garments.length > 2 && !whirls) || (still ? tries !== 2 || seen < 1 : tries > 1 && (state.through || (seen < 1 && state.crossed)))) {
+          // For somebody who moves it is the other way round, but not with a jacket over other clothes: three layers cross there in every pose but the first
+          if (about.garments.length > 2 || (still ? tries !== 2 || seen < 1 : tries > 1 && (state.through || (seen < 1 && state.crossed)))) {
             state.tangled = true;
             if (tries > 1) patience = Math.max(16, patience);
           } else state.lost = true;
