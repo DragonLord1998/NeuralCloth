@@ -15,7 +15,7 @@ Alex wears the suit that belongs to the model. Under clothes it gives way to ski
 
 ## How it is made
 
-There is no server. The page loads its parts from their own repos while it runs: Alex from [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine), skin, hair and fabric from [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders), and the clothes from `js/wardrobe.js` of this one. From copies: put the three folders side by side, start `python -m http.server` in the folder above, and open `/NeuralCloth/designer/`.
+There is no server. The page loads its parts from their own repos while it runs: Alex from [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine), skin, hair and fabric from [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders), and the clothes from `js/wardrobe.js` of this one. What Alex is made of, 4K skin included, is said in `src/people.js` of NeuralShaders for all pages of the series, so a change there is seen here as well. From copies: put the three folders side by side, start `python -m http.server` in the folder above, and open `/NeuralCloth/designer/`.
 
 | File | What it does |
 | --- | --- |

@@ -1,9 +1,7 @@
 // Alex: how they stand, walk, turn and look at whoever looks at them. Clothes hang the better the smoother this is, so one pose always flows into the next.
-import { createCharacter, readCharacter } from '../../NeuralShaders/src/index.js';
+import { createCharacter, readPerson } from '../../NeuralShaders/src/index.js';
 
-const ENGINE = new URL('../../NeuralCharacterEngine/', import.meta.url),
-  SHADERS = new URL('../../NeuralShaders/', import.meta.url),
-  TAU = 2 * Math.PI;
+const TAU = 2 * Math.PI;
 
 const times = (a, b) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => a[3 * i] * b[j] + a[3 * i + 1] * b[3 + j] + a[3 * i + 2] * b[6 + j]));
 const turned = (m, v) => [0, 1, 2].map((i) => m[3 * i] * v[0] + m[3 * i + 1] * v[1] + m[3 * i + 2] * v[2]);
@@ -71,8 +69,8 @@ export class Figure {
       if (!r.ok) throw Error(`${new URL(at).pathname.split('/').pop()} could not be loaded`);
       return r.arrayBuffer();
     };
-    const [file, shape] = await Promise.all([bytes(new URL('examples/alex.glb', ENGINE)), bytes(new URL('shapes/alex.shape', SHADERS)).catch(() => null)]);
-    const mesh = readCharacter(file, { shape }),
+    // what Alex is made of is said in NeuralShaders, for every page of the series
+    const { mesh, file } = await readPerson('alex', bytes),
       drawing = await createCharacter(device, options, mesh),
       it = Object.assign(new Figure(), { file, mesh, drawing });
     it.know();
