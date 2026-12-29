@@ -9,6 +9,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Garments from small recipes that fit any character, with zips, buttons, belts, straps and elastic
 - [x] Clothes in a web page with WebGPU, in real time even on a laptop from 2018 while movements are calm
 - [x] A wardrobe for pages, with a light setting for small graphics cards that it chooses by itself
+- [x] In the designer Alex looks as in NeuralShaders, 4K skin included, and every change to Alex there comes here by itself
 - [x] Clothes stay on in jumps, falls and getting up, and get wet
 - [x] Outfits for several shapes of a character: a page takes the ones that were sewn for the body it draws
 - [x] After a fall, a jump or sitting, clothes go back in a third of a second to where they sat well, and an arm that sticks through a garment is noticed
