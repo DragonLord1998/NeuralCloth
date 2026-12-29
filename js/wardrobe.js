@@ -180,7 +180,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
   };
 
   // Where the clothes lay when they sat well, fabric may run through fabric in another pose. Then the same clothes are put on once more out of sight, in this
-  // pose, and those that are worn go to where these lie; in somebody's lap at once, for there is no way through it. If the new ones do not sit well either, as in a pose without room for clothes, all stays as it is
+  // pose, and those that are worn go to where these lie; in somebody's lap, in movement and with several layers at once. If the new ones do not sit well either, as in a pose without room for clothes, all stays as it is
   async function mend() {
     const torn = clothes,
       pose = () => (clothes === torn ? last : null);
@@ -192,8 +192,11 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
       if (tight !== null) fresh.tighten(tight);
       let on = true;
       for (let tries = 3; tries && on && (tries === 3 || fresh.state.lost); tries--) on = await fresh.putOn(pose);
-      if (on && pose() && !torn.stands && fresh.state.off < Math.max(torn.state.off, 0.05)) torn.lieLike(fresh);
-      else if (on && pose() && torn.stands && fresh.state.off < 0.05) {
+      // Whoever stands still sees them glide there. Whoever has moved on would see them glide to where they lay in another pose, and cross on the way.
+      // Several layers do so already if the pose changes just then
+      const glides = torn.stands && torn.rests && torn.sewn.garments.length < 2;
+      if (on && pose() && !glides && fresh.state.off < Math.max(torn.state.off, 0.05)) torn.lieLike(fresh);
+      else if (on && pose() && glides && fresh.state.off < 0.05) {
         torn.aimAt(fresh);
         torn.back(BACK);
       }
@@ -257,7 +260,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
 
   return {
     character,
-    outfits: own.wear.map(({ id, name, group, colour, picture, loosest = -15, tightest = 30 }) => ({ id, name, group, colour, picture: address(picture), loosest, tightest })),
+    outfits: own.wear.map(({ id, name, group, colour, picture, loosest = -15, tightest = 30, arms = 0 }) => ({ id, name, group, colour, picture: address(picture), loosest, tightest, arms })),
     picture: address(own.picture), // of the suit alone
     wear,
     // all fabrics by name: { cotton: { about, colour, ... }, ... }

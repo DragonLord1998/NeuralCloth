@@ -12,6 +12,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Clothes stay on in jumps, falls and getting up, and get wet
 - [x] Outfits for several shapes of a character: a page takes the ones that were sewn for the body it draws
 - [x] After a fall, a jump or sitting, clothes go back in a third of a second to where they sat well, and an arm that sticks through a garment is noticed
+- [x] What is caught in a pose is put on anew in that pose, out of sight, instead of going back through other layers: outfits of two pieces come through all poses of the cloth designer without a crossing
 - [x] T-shirt with trousers, shirt with skirt, and for Sam hoodie with shorts are in the list again, for all shapes
 - [x] Shirt dress, wrap dress and jumpsuit for Alex and Sam, with prints, belts, buttons, a zip and seams that go from place to place; recipes also know ruffles, crystals, ribbon, a hidden zip and more necklines
 - [x] A tightness slider that glides, up to 30 percent tighter and 15 looser, with limits of its own for each outfit. Necklines, armholes, belts and elastic stay as they were cut, so that straps stay in place and nothing opens

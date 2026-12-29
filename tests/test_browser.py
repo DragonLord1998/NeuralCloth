@@ -295,8 +295,8 @@ def test_wardrobe():
     for who in ("sam", "alex"):
         shapes = [q["shape"] for q in (list_[who], *list_[who].get("also", ()))]  # each is dressed once, with its own files
         said, places = dressed(who, shapes=shapes)
-        limits = {q["id"]: (q.get("loosest", -15), q.get("tightest", 30)) for q in listed(who)["wear"]}
-        assert {q["id"]: (q["loosest"], q["tightest"]) for q in said["listed"]} == limits, (who, said["listed"])
+        limits = {q["id"]: (q.get("loosest", -15), q.get("tightest", 30), q.get("arms", 0)) for q in listed(who)["wear"]}
+        assert {q["id"]: (q["loosest"], q["tightest"], q["arms"]) for q in said["listed"]} == limits, (who, said["listed"])
         assert said["fits"] == [[s, True] for s in shapes] and "another version" in said["moved"], (who, said["fits"], said["moved"])
         assert "another version" in said["wrong"] and "no clothes for nobody" in said["stranger"] and "no outfit" in said["unknown"], said
         assert said["suit"] == [None, None, 0, True, False] and said["off"] == [False, None, None], (said["suit"], said["off"])
@@ -473,7 +473,8 @@ def test_arm_in_the_chest():
             for limb, top, below in (("arm", "upper_arm", "forearm"), ("arm", "forearm", "hand"), ("leg", "thigh", "shin"), ("leg", "shin", "foot")):
                 for s in "lr":
                     a, b = c.roles[f"{top}_{s}"], c.roles[f"{below}_{s}"]
-                    start, end = (B[a] @ np.append(c.joints[a] + w * (c.joints[b] - c.joints[a]), 1) for w in (0.15, 1))
+                    last = 0.85 if top in ("forearm", "shin") else 1  # a cuff that slips over a bent wrist lies across the bone and is worn well
+                    start, end = (B[a] @ np.append(c.joints[a] + w * (c.joints[b] - c.joints[a]), 1) for w in (0.15, last))
                     along = (end - start) / np.linalg.norm(end - start)
                     for on in pierced(start, end, p[faces]):
                         spots = start + on * (end - start) + 0.04 * np.array([-1, 0, 1])[:, None] * along
@@ -672,8 +673,9 @@ def test_covered_at_both_ends():
         bones = np.concatenate([np.repeat(walk[:1], 45, axis=0), walk, walk])
         for wear in listed(who)["wear"]:
             faces, seen = sewn(who, wear["id"])[1]["faces"], {}
-            for percent in (wear.get("loosest", -15), wear.get("tightest", 30), 0):
-                if percent or max(seen.values()) > 2:
+            ends = (wear.get("loosest", -15), wear.get("tightest", 30))
+            for percent in sorted({*ends, 0}, key=lambda q: (not q, q)):  # 0 comes last, and always if it is an end itself
+                if percent or 0 in ends or max(seen.values()) > 2:
                     looks = []
                     for tight in [percent] if percent else [-0.5, 0, 0.5]:
                         x = dressed(who, bones, [wear["id"]], setting="light", once=1, rate=30, tight=tight)[1][wear["id"]]

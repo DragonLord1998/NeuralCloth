@@ -86,7 +86,7 @@ export class Figure {
     this.place = (j) => [places[3 * j], places[3 * j + 1], places[3 * j + 2]];
     let top = 0;
     for (let i = 1; i < points.length; i += 3) top = Math.max(top, points[i]);
-    Object.assign(this, { tall: top, pose: full(POSES.Relaxed), from: null, to: full(POSES.Relaxed), u: 1, name: 'Relaxed', walk: 0, stride: 0, spin: null, facing: 0, time: 0 });
+    Object.assign(this, { tall: top, pose: full(POSES.Relaxed), from: null, to: full(POSES.Relaxed), u: 1, name: 'Relaxed', walk: 0, stride: 0, spin: null, facing: 0, time: 0, room: 0, wide: 0 });
     this.looks = { eye_l: [0, 0], eye_r: [0, 0], head: [0, 0] };
     this.soles = ['l', 'r'].flatMap((s) => {
       const a = this.place(this.at[`foot_${s}`]),
@@ -101,7 +101,7 @@ export class Figure {
 
   // one of POSE_NAMES or 'Walk'; 'Twirl' happens once, whatever else they do
   does(name) {
-    if (name === 'Twirl') return void (this.spin ||= { since: 0, from: this.facing });
+    if (name === 'Twirl') return void (this.spin ||= { since: 0, from: this.facing, slow: this.room > 0 });
     this.around = AROUND[name] ? { ...AROUND[name], there: true } : AROUND[this.name];
     this.name = name;
     this.from = this.pose;
@@ -124,9 +124,12 @@ export class Figure {
       const far = Math.sin(Math.PI * (this.around.there ? u : 1 - u) ** 2);
       for (const k of ['lower', 'elbow', 'swing']) this.pose[k] = this.pose[k].map((v) => v + far * this.around[k]);
     }
+    // under a jacket there is less room between arm and body: so many radians the lowered arms hang further out
+    this.wide += near(this.room - this.wide, dt * 0.2);
+    if (this.wide) this.pose = { ...this.pose, lower: this.pose.lower.map((v) => v - this.wide * Math.max(0, Math.min(1, v))) };
     let open = 0;
     if (this.spin) {
-      const long = 2.6,
+      const long = this.spin.slow ? 4 : 2.6, // at full speed a jacket over other clothes flies off to the side
         s = Math.min(1, (this.spin.since += dt) / long);
       this.facing = this.spin.from + TAU * 2 * (s - Math.sin(TAU * s) / TAU); // two rounds, soft at both ends
       open = Math.sin(Math.PI * s) ** 2;

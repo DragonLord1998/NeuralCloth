@@ -142,6 +142,7 @@ For the bodycon dress on Alex and Sam that is about 50,000 points and takes some
 - [x] The same in a web page with WebGPU, in real time ([docs/browser.md](docs/browser.md))
 - [x] Outfits that lie here ready-sewn for the characters of the series, and a wardrobe that changes them while the page goes on drawing
 - [x] On a page, clothes that stay on in a jump, in a fall and when getting up again. After a jump or a fall they go back to where they sat well, in a third of a second, as soon as somebody stands
+- [x] On a page, a top and what is worn below it stay apart when the pose changes: what is caught is put on anew in that pose, out of sight, instead of going back through the other layer
 - [x] On a page, clothes that lie on chairs, sofas and beds: the boxes of a home, as NeuralHome gives them
 - [x] Cutting and sewing with nothing but NumPy and SciPy, so that they can run in a page as well
 - [x] [NeDO](https://github.com/zhojyu/nedo) with DAT on a page, for fast graphics cards, by way of [NeDO-Web-Sim](https://github.com/scottstts/NeDO-Web-Sim): [below](#nedo-with-dat-on-a-page)

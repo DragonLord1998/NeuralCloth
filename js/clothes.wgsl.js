@@ -522,10 +522,11 @@ fn crossings(i: u32) -> i32 {
   let long = drawnOut(k); if (!(long < 2)) { atomicAdd(&A[CHECKED + 1], select(10, 1, long < 4)); }  // a few that stand out like spikes are seen as well
   let c = ids(FACES + 3 * k); if (drawn(k, sat(c.x), sat(c.y), sat(c.z)) > 2) { atomicAdd(&A[CHECKED + 1], 65536); }
   // fabric lies on the skin, so none can lie across a bone: if it does, an arm sticks through the side of a shirt
+  // Forearm and shin end before the wrist and the ankle: a cuff that slips over a bent wrist lies across it and is worn well
   var ends = ROD_ENDS;  // not every browser looks things up in a constant
   for (var l = 0; l < RODS; l++) {
     let a = ends[2 * l]; let b = ends[2 * l + 1]; let p = bone(u32(a.w), mix(a.xyz, b.xyz, 0.15));
-    let way = bone(u32(b.w), b.xyz) - p; let on = where_(p, way, at_(c.x), at_(c.y), at_(c.z)); if (on < 0) { continue; }
+    let way = bone(u32(b.w), mix(a.xyz, b.xyz, select(1.0, 0.85, l % 2 == 1))) - p; let on = where_(p, way, at_(c.x), at_(c.y), at_(c.z)); if (on < 0) { continue; }
     if (l >= ARMS_ || !inTrunk(p + on * way, 0.04 * unit(way))) { atomicAdd(&A[CHECKED + 2], 65536); }
   }
 }

@@ -164,10 +164,10 @@ def known(who=None):
 
 def shown(outfit, who):
     """what a page can show in a list: the heading it stands under, if it has one, the colour of its outermost garment, and between how many percent it may be
-    made looser and tighter, if it has limits of its own. A limit is a number, or one for each character: {"alex": 15, "sam": 30}. And a picture of it, if
-    there is one"""
+    made looser and tighter, if it has limits of its own. A limit is a number, or one for each character: {"alex": 15, "sam": 30}. How many degrees the arms
+    have to hang further out, if it is a jacket over other clothes. And a picture of it, if there is one"""
     outer = json.loads((HERE / f"garments/{outfit['garments'][-1]}.json").read_text(encoding="utf-8"))
-    limits = {k: v.get(who) if isinstance(v, dict) else v for k, v in outfit.items() if k in ("loosest", "tightest")}
+    limits = {k: v.get(who) if isinstance(v, dict) else v for k, v in outfit.items() if k in ("loosest", "tightest", "arms")}
     row = {k: outfit[k] for k in ("id", "name", "group") if k in outfit} | {k: v for k, v in limits.items() if v is not None}
     return row | ({"colour": outer["colour"]} if "colour" in outer else {}) | picture(who, outfit["id"])
 

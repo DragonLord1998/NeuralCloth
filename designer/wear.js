@@ -96,6 +96,7 @@ export class Wear {
     const old = this.fabric;
     Object.assign(this, { id, look, fabric: made, tight: 0, sewn: wardrobe.clothes?.sewn || null });
     figure.drawing.dents(wardrobe.dents);
+    figure.room = ((this.outfits.find((o) => o.id === id)?.arms || 0) * Math.PI) / 180;
     if (id) {
       this.tighten(tight);
       if (this.wet) wardrobe.clothes.soak(this.wet);
