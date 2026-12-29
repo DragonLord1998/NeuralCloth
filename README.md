@@ -304,6 +304,12 @@ The cloth designer has a test of its own, with real touches, in the sizes of iPh
 PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs
 ```
 
+The pictures in the list of outfits and `designer/cover.webp` are saved, so they do not change by themselves when Alex or a garment does. This makes them again, in the same surroundings; names of outfits, or `cover`, make only those:
+
+```
+PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tools/pictures.mjs
+```
+
 ## The Neural series
 
 Seven repos that fit together. Each one is meant to work alone, and all of them will share one character format and one motion format.

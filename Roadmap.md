@@ -27,6 +27,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] The address of this repo opens the cloth designer
 - [x] [NeDO](https://github.com/zhojyu/nedo) with DAT moves the clothes in the cloth designer, with sleeves too, by way of [NeDO-Web-Sim](https://github.com/scottstts/NeDO-Web-Sim): by itself where the graphics card is fast enough, or chosen in the menu
 - [x] Every ready outfit has a picture that a page can show in its list, for Alex and for Sam (`wardrobe.outfits[…].picture`)
+- [x] Those of Alex show the new skin and hair, and `tools/pictures.mjs` makes them again whenever Alex changes
 - [x] Cloth designer: with hands on hips the hands lie on the hips. They were 8 cm inside, and pulled the dress up
 
 ## In progress
