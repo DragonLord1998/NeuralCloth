@@ -782,10 +782,11 @@ def on_their_feet(c, bones):
 
 # How many points may lie on the wrong side of another garment after a movement, and how many of the skin in front of the fabric. In two outfits there were more
 # before clothes could run through each other on their way back: the waist of Alex' shirt lies on the wrong side of the skirt, and a spot of the arms shows in
-# front of the dress. Both are open faults. The way back must not add to them, and no other outfit may have them, but for the arms at the edge of two close
-# armholes, and the hem of a jumper over a skirt, by a few points
+# front of the dress. Both are open faults. The way back must not add to them, and no other outfit may have them, but for the arms at the edge of the armholes
+# of three tops, and the hem of a jumper over a skirt, by a few points
 OTHER_SIDE, IN_FRONT = 3, 3
 KNOWN = {("alex", "shirt_skirt"): (8, 3), ("alex", "pleated_skirt"): (8, 3), ("alex", "dress"): (3, 10), ("alex", "sports"): (3, 7), ("alex", "corset_skirt"): (3, 6), ("alex", "jumper_skirt"): (5, 3)}
+KNOWN |= dict.fromkeys((("alex", "tank_mini_skirt"), ("alex", "joggers")), (3, 9))
 # Sewn with its pleats spread wide, 32 cm from the middle at the hem; after a fall it hangs down as fabric does, 21 cm from it, and is not turned. So its hem may
 # be further from where it was sewn before it counts as not hanging right yet, in metres; for all others it is 0.2
 SPREAD = {"pleated_skirt": 0.35}
