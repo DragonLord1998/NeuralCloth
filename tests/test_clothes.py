@@ -29,6 +29,9 @@ from neuralcloth.touch import crossings_of  # noqa: E402
 COARSE = 0.032
 OPENINGS = dict(tshirt=4, tank_top=4, shirt=4, trousers=3, shorts=3, skirt=2, dress=4, hoodie=4, dungarees=5)
 OPENINGS |= dict(sundress=4, bodycon_dress=4, evening_gown=4, shirt_dress=4, wrap_dress=4, jumpsuit=5)
+OPENINGS |= dict.fromkeys(("jeans", "chinos", "joggers", "leggings", "denim_shorts", "suit_trousers"), 3)
+OPENINGS |= dict.fromkeys(("mini_skirt", "pencil_skirt", "pleated_skirt", "leather_skirt"), 2)
+OPENINGS |= dict.fromkeys(("sports_top", "corset_top", "jumper", "waistcoat", "denim_jacket", "suit_jacket", "blazer", "biker_jacket", "trench_coat"), 4)
 SAID = []
 
 

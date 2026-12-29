@@ -1,0 +1,16 @@
+{
+  "garment": 1,
+  "name": "Denim jacket",
+  "fabric": "denim",
+  "colour": "#4f7196",
+  "covers": { "from": "neck", "to": "hip - 3 cm", "sleeves": "forearm 92%" },
+  "cut": "straight",
+  "neckline": { "collar": 3 },
+  "room": { "chest": 2.2, "waist": 2.2, "hem": 1.8, "sleeves": 2.2, "cuffs": 1 },
+  "sewn": [
+    { "kind": "buttons", "at": "front", "every": 8, "colour": "#b0623a" },
+    { "kind": "seam", "at": "chest + 5 cm", "on": "front", "colour": "#d08a3c" },
+    { "kind": "seam", "at": "shoulder - 5 cm", "on": "back", "colour": "#d08a3c" },
+    { "kind": "seam", "at": "hem", "colour": "#d08a3c" }
+  ]
+}

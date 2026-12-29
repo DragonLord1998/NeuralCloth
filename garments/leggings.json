@@ -1,0 +1,13 @@
+{
+  "garment": 1,
+  "name": "Leggings",
+  "fabric": "jersey",
+  "colour": "#1b1d22",
+  "covers": { "from": "waist - 1 cm", "legs": "ankle + 2 cm" },
+  "room": 0.3,
+  "snug": 6,
+  "sewn": [
+    { "kind": "elastic", "at": "waist - 3 cm", "width": 3, "draw": 10 },
+    { "kind": "seam", "at": "sides", "colour": "#4a515e" }
+  ]
+}

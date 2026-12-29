@@ -1,6 +1,6 @@
 # Roadmap of NeuralCloth
 
-**Status on 29 December 2026:** works, online: a cloth designer in the browser, and nine outfits for Alex and ten for Sam, six of them dresses. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New in Python: small folds for tight fabric on somebody who stands still.
+**Status on 29 December 2026:** works, online: a cloth designer in the browser, and 16 outfits for Alex and 17 for Sam, from a sundress to shirt and jeans. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New in Python: small folds for tight fabric on somebody who stands still.
 
 This list is brought up to date whenever something of it goes online. "Done" means: tested and online.
 
@@ -12,6 +12,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Clothes stay on in jumps, falls and getting up, and get wet
 - [x] Outfits for several shapes of a character: a page takes the ones that were sewn for the body it draws
 - [x] After a fall, a jump or sitting, clothes go back in a third of a second to where they sat well, and an arm that sticks through a garment is noticed
+- [x] 19 more garments and seven new outfits of two pieces, for Alex and Sam: shirt and jeans, sports top and leggings, corset top and leather skirt, jumper with pencil skirt or chinos, T-shirt and denim shorts, shirt and pleated skirt
 - [x] What is caught in a pose is put on anew in that pose, out of sight, instead of going back through other layers: outfits of two pieces come through all poses of the cloth designer without a crossing
 - [x] T-shirt with trousers, shirt with skirt, and for Sam hoodie with shorts are in the list again, for all shapes
 - [x] Shirt dress, wrap dress and jumpsuit for Alex and Sam, with prints, belts, buttons, a zip and seams that go from place to place; recipes also know ruffles, crystals, ribbon, a hidden zip and more necklines
@@ -28,6 +29,8 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 
 ## In progress
 
+- [ ] Jackets, a trench coat and a waistcoat over other clothes: cut and sewn, but they still get caught in a twirl
+- [ ] Tank top with mini skirt or joggers: cut and sewn; how wide the armholes are to be is still open
 - [ ] Waistbands that hold where they sit: trousers slide down by up to 5 cm now until they rest on the hips
 - [ ] Sundress, bodycon dress and evening gown: measure how loose and how tight each can be worn; until then the slider goes from 0 to 10 percent
 - [ ] The new dresses on a full body: in a deep squat the suit comes through at the seat of five of them, the hem of the evening gown gets caught between the shins while walking, and its corner beside the slit folds over now and then
@@ -37,7 +40,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 
 ## Next
 
-- [ ] Cloth designer: draw and sew garments of your own in the browser; nineteen more presets
+- [ ] Cloth designer: draw and sew garments of your own in the browser
 - [ ] Cloth designer: tried on a real iPhone and iPad, and in Firefox
 - [ ] Small folds in the web page, and folds that come from how far the fabric has slid instead of from a number
 - [ ] Skirts and knee-length dresses that stay down while somebody sits. Now they slide up, more so when tight, and the plain suit then shows between the thighs

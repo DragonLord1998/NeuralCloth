@@ -1,0 +1,14 @@
+{
+  "garment": 1,
+  "name": "Waistcoat",
+  "fabric": "wool",
+  "colour": "#6f6251",
+  "covers": { "from": "neck", "to": "hip - 4 cm" },
+  "neckline": { "shape": "v", "front": 15, "back": 3, "side": 8 },
+  "straps": { "width": 6, "armhole": 0 },
+  "room": { "chest": 1.8, "waist": 1.2, "hem": 1 },
+  "sewn": [
+    { "kind": "buttons", "at": "front", "every": 6.5, "colour": "#3a2a1c" },
+    { "kind": "seam", "at": "sides", "colour": "#b7a684" }
+  ]
+}

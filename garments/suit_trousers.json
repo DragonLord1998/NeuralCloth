@@ -1,0 +1,13 @@
+{
+  "garment": 1,
+  "name": "Suit trousers",
+  "fabric": "wool",
+  "colour": "#262b36",
+  "covers": { "from": "waist - 2 cm", "legs": "ankle + 2 cm" },
+  "print": { "pattern": "stripes", "colour": "#3f485b", "size": 1.6 },
+  "room": { "waist": 0.3, "hip": 0.8, "thigh": 1.5, "knee": 2.2, "ankle": 2.6 },
+  "sewn": [
+    { "kind": "elastic", "at": "waist - 4 cm", "width": 2.5, "draw": 7 },
+    { "kind": "seam", "at": "sides" }
+  ]
+}

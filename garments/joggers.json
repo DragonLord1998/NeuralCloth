@@ -1,0 +1,13 @@
+{
+  "garment": 1,
+  "name": "Joggers",
+  "fabric": "fleece",
+  "colour": "#6f7680",
+  "covers": { "from": "waist - 2 cm", "legs": "ankle + 1 cm" },
+  "room": { "waist": 0.6, "hip": 1.4, "thigh": 2.2, "knee": 2.6, "ankle": 2.4 },
+  "sewn": [
+    { "kind": "drawstring", "at": "waist - 4 cm", "draw": 15, "colour": "#e8ebee" },
+    { "kind": "elastic", "at": "ankle + 2.6 cm", "width": 3, "draw": 22 },
+    { "kind": "seam", "at": "sides", "colour": "#f1efe8" }
+  ]
+}

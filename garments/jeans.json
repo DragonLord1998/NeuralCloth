@@ -1,0 +1,13 @@
+{
+  "garment": 1,
+  "name": "Jeans",
+  "fabric": "denim",
+  "colour": "#1c2f4a",
+  "covers": { "from": "waist - 3 cm", "legs": "ankle + 3 cm" },
+  "room": { "waist": 0.3, "hip": 0.6, "thigh": 1.2, "knee": 1.8, "ankle": 2.5 },
+  "sewn": [
+    { "kind": "elastic", "at": "waist - 4.6 cm", "width": 3, "draw": 6 },
+    { "kind": "buttons", "at": "front", "to": "hip", "every": 9, "fixed": true, "size": 0.9, "colour": "#b0623a" },
+    { "kind": "seam", "at": "sides", "colour": "#d08a3c" }
+  ]
+}

@@ -116,7 +116,8 @@ def cut(body, recipe, size=FINE, below=()):
     big = np.bincount(part, mesh.areas(v, f)) if len(f) else np.zeros(1)
     if big.max() < 0.01 * body.k**2:
         raise Problem(f"{recipe.get('name', 'This garment')} covers nothing of this body")
-    v, f, q, limbs = mesh.compact(v, f[big[part] > 0.05 * big.max()], q, limbs)
+    # above a round neckline a scrap is left on each shoulder: 1 percent of a dress, 7 of a short top
+    v, f, q, limbs = mesh.compact(v, f[big[part] > 0.15 * big.max()], q, limbs)
     tags, lines = np.zeros((0, 3), int), []
     for item in recipe.get("sewn", []):
         for c, where in area.lines(item):

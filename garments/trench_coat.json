@@ -1,0 +1,16 @@
+{
+  "garment": 1,
+  "name": "Trench coat",
+  "fabric": "canvas",
+  "colour": "#c4ab7d",
+  "covers": { "from": "neck", "to": "knee - 2 cm", "sleeves": "forearm 95%", "widens": "crotch + 2.7 cm" },
+  "flare": 9,
+  "neckline": { "collar": 3 },
+  "room": { "chest": 2.2, "waist": 1.6, "hip": 2, "hem": 2.5, "sleeves": 2.2, "cuffs": 1.2 },
+  "sewn": [
+    { "kind": "belt", "at": "waist", "width": 4, "draw": 12, "colour": "#8a6238" },
+    { "kind": "buttons", "at": "front", "every": 9, "colour": "#4a3420", "size": 1.35 },
+    { "kind": "seam", "at": "shoulder - 5 cm", "on": "back", "colour": "#a58c5f" },
+    { "kind": "seam", "at": "cuffs", "colour": "#a58c5f" }
+  ]
+}

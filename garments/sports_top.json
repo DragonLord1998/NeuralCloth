@@ -1,0 +1,14 @@
+{
+  "garment": 1,
+  "name": "Sports top",
+  "fabric": "jersey",
+  "colour": "#1f6f78",
+  "covers": { "from": "neck", "to": "waist + 0.5 cm" },
+  "neckline": { "shape": "round", "front": 9, "back": 7, "side": 8 },
+  "straps": { "width": 4.5, "armhole": 2, "reach": 6 },
+  "room": 0.3,
+  "snug": 4,
+  "sewn": [
+    { "kind": "elastic", "at": "hem", "width": 3, "draw": 12, "colour": "#8fd0cd" }
+  ]
+}

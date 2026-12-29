@@ -1,0 +1,13 @@
+{
+  "garment": 1,
+  "name": "Mini skirt",
+  "fabric": "canvas",
+  "colour": "#5f3820",
+  "covers": { "from": "waist - 2 cm", "to": "thigh 33%" },
+  "flare": 11,
+  "room": { "waist": 0.3, "hip": 0.8, "hem": 1.5 },
+  "sewn": [
+    { "kind": "elastic", "at": "waist - 4 cm", "width": 3, "draw": 8 },
+    { "kind": "buttons", "at": "front", "every": 6, "fixed": true, "colour": "#d2b15c" }
+  ]
+}

@@ -12,7 +12,7 @@
     "wardrobe": "js/wardrobe.js"
   },
   "files": {
-    "garments": ["garments/bodycon_dress.json", "garments/dress.json", "garments/dungarees.json", "garments/evening_gown.json", "garments/hoodie.json", "garments/jumpsuit.json", "garments/shirt.json", "garments/shirt_dress.json", "garments/shorts.json", "garments/skirt.json", "garments/sundress.json", "garments/tank_top.json", "garments/trousers.json", "garments/tshirt.json", "garments/wrap_dress.json"]
+    "garments": ["garments/biker_jacket.json", "garments/blazer.json", "garments/bodycon_dress.json", "garments/chinos.json", "garments/corset_top.json", "garments/denim_jacket.json", "garments/denim_shorts.json", "garments/dress.json", "garments/dungarees.json", "garments/evening_gown.json", "garments/hoodie.json", "garments/jeans.json", "garments/joggers.json", "garments/jumper.json", "garments/jumpsuit.json", "garments/leather_skirt.json", "garments/leggings.json", "garments/mini_skirt.json", "garments/pencil_skirt.json", "garments/pleated_skirt.json", "garments/shirt.json", "garments/shirt_dress.json", "garments/shorts.json", "garments/skirt.json", "garments/sports_top.json", "garments/suit_jacket.json", "garments/suit_trousers.json", "garments/sundress.json", "garments/tank_top.json", "garments/trench_coat.json", "garments/trousers.json", "garments/tshirt.json", "garments/waistcoat.json", "garments/wrap_dress.json"]
   },
   "outfits": {
     "alex": {
@@ -43,7 +43,14 @@
             {"id": "wrap_dress", "name": "Wrap dress", "group": "Dresses", "loosest": -10, "tightest": 30, "colour": "#24473f", "picture": "outfits/pictures/alex/wrap_dress.webp", "file": "outfits/alex-4e1e2b4c/wrap_dress.cloth", "sum": "c210de081ef3"},
             {"id": "jumpsuit", "name": "Jumpsuit", "group": "Dresses", "loosest": -6, "tightest": 30, "colour": "#66714e", "picture": "outfits/pictures/alex/jumpsuit.webp", "file": "outfits/alex-4e1e2b4c/jumpsuit.cloth", "sum": "c9080bb0c9ab"},
             {"id": "tshirt_trousers", "name": "T-shirt and trousers", "group": "Two pieces", "loosest": -4, "tightest": 30, "colour": "#c9553d", "picture": "outfits/pictures/alex/tshirt_trousers.webp", "file": "outfits/alex-4e1e2b4c/tshirt_trousers.cloth", "sum": "817200c04d5b"},
-            {"id": "shirt_skirt", "name": "Shirt and skirt", "group": "Two pieces", "loosest": -15, "tightest": 30, "colour": "#7f9fc4", "picture": "outfits/pictures/alex/shirt_skirt.webp", "file": "outfits/alex-4e1e2b4c/shirt_skirt.cloth", "sum": "adc43b423506"}
+            {"id": "shirt_skirt", "name": "Shirt and skirt", "group": "Two pieces", "loosest": -15, "tightest": 30, "colour": "#7f9fc4", "picture": "outfits/pictures/alex/shirt_skirt.webp", "file": "outfits/alex-4e1e2b4c/shirt_skirt.cloth", "sum": "adc43b423506"},
+            {"id": "shirt_jeans", "name": "Shirt and jeans", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#7f9fc4", "picture": "outfits/pictures/alex/shirt_jeans.webp", "file": "outfits/alex-4e1e2b4c/shirt_jeans.cloth", "sum": "cac15afe8b09"},
+            {"id": "sports", "name": "Sports top and leggings", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#1f6f78", "picture": "outfits/pictures/alex/sports.webp", "file": "outfits/alex-4e1e2b4c/sports.cloth", "sum": "4eb5dba22670"},
+            {"id": "corset_skirt", "name": "Corset top and leather skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#4a1c2b", "picture": "outfits/pictures/alex/corset_skirt.webp", "file": "outfits/alex-4e1e2b4c/corset_skirt.cloth", "sum": "586c80024c6c"},
+            {"id": "jumper_skirt", "name": "Jumper and pencil skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#e9dfc9", "picture": "outfits/pictures/alex/jumper_skirt.webp", "file": "outfits/alex-4e1e2b4c/jumper_skirt.cloth", "sum": "ce810c7c7d80"},
+            {"id": "tshirt_shorts", "name": "T-shirt and denim shorts", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#c9553d", "picture": "outfits/pictures/alex/tshirt_shorts.webp", "file": "outfits/alex-4e1e2b4c/tshirt_shorts.cloth", "sum": "2dbdae8243ce"},
+            {"id": "pleated_skirt", "name": "Shirt and pleated skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#7f9fc4", "picture": "outfits/pictures/alex/pleated_skirt.webp", "file": "outfits/alex-4e1e2b4c/pleated_skirt.cloth", "sum": "2395c2d58693"},
+            {"id": "jumper_chinos", "name": "Jumper and chinos", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#e9dfc9", "picture": "outfits/pictures/alex/jumper_chinos.webp", "file": "outfits/alex-4e1e2b4c/jumper_chinos.cloth", "sum": "6ecc0ec293e3"}
           ]
         }
       ]
@@ -65,7 +72,14 @@
         {"id": "jumpsuit", "name": "Jumpsuit", "group": "Dresses", "loosest": -6, "tightest": 30, "colour": "#66714e", "picture": "outfits/pictures/sam/jumpsuit.webp", "file": "outfits/sam/jumpsuit.cloth", "sum": "7282a8a85242"},
         {"id": "tshirt_trousers", "name": "T-shirt and trousers", "group": "Two pieces", "loosest": -4, "tightest": 30, "colour": "#c9553d", "picture": "outfits/pictures/sam/tshirt_trousers.webp", "file": "outfits/sam/tshirt_trousers.cloth", "sum": "6e57908b92a7"},
         {"id": "shirt_skirt", "name": "Shirt and skirt", "group": "Two pieces", "loosest": -15, "tightest": 30, "colour": "#7f9fc4", "picture": "outfits/pictures/sam/shirt_skirt.webp", "file": "outfits/sam/shirt_skirt.cloth", "sum": "3a2c9e077a83"},
-        {"id": "hoodie_shorts", "name": "Hoodie and shorts", "group": "Two pieces", "loosest": -15, "tightest": 30, "colour": "#8a8f98", "picture": "outfits/pictures/sam/hoodie_shorts.webp", "file": "outfits/sam/hoodie_shorts.cloth", "sum": "a54bb9dfb566"}
+        {"id": "hoodie_shorts", "name": "Hoodie and shorts", "group": "Two pieces", "loosest": -15, "tightest": 30, "colour": "#8a8f98", "picture": "outfits/pictures/sam/hoodie_shorts.webp", "file": "outfits/sam/hoodie_shorts.cloth", "sum": "a54bb9dfb566"},
+        {"id": "shirt_jeans", "name": "Shirt and jeans", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#7f9fc4", "picture": "outfits/pictures/sam/shirt_jeans.webp", "file": "outfits/sam/shirt_jeans.cloth", "sum": "f0e40c4dbb86"},
+        {"id": "sports", "name": "Sports top and leggings", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#1f6f78", "picture": "outfits/pictures/sam/sports.webp", "file": "outfits/sam/sports.cloth", "sum": "cc87aa235304"},
+        {"id": "corset_skirt", "name": "Corset top and leather skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#4a1c2b", "picture": "outfits/pictures/sam/corset_skirt.webp", "file": "outfits/sam/corset_skirt.cloth", "sum": "b7988ff23011"},
+        {"id": "jumper_skirt", "name": "Jumper and pencil skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#e9dfc9", "picture": "outfits/pictures/sam/jumper_skirt.webp", "file": "outfits/sam/jumper_skirt.cloth", "sum": "6d0c79dbd4ab"},
+        {"id": "tshirt_shorts", "name": "T-shirt and denim shorts", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#c9553d", "picture": "outfits/pictures/sam/tshirt_shorts.webp", "file": "outfits/sam/tshirt_shorts.cloth", "sum": "32000911a322"},
+        {"id": "pleated_skirt", "name": "Shirt and pleated skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#7f9fc4", "picture": "outfits/pictures/sam/pleated_skirt.webp", "file": "outfits/sam/pleated_skirt.cloth", "sum": "3fdb6dc84a96"},
+        {"id": "jumper_chinos", "name": "Jumper and chinos", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#e9dfc9", "picture": "outfits/pictures/sam/jumper_chinos.webp", "file": "outfits/sam/jumper_chinos.cloth", "sum": "ea30f990d4c4"}
       ]
     }
   }

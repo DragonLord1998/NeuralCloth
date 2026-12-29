@@ -1,0 +1,13 @@
+{
+  "garment": 1,
+  "name": "Pleated skirt",
+  "fabric": "flannel",
+  "colour": "#8a2529",
+  "covers": { "from": "waist", "to": "thigh 85%" },
+  "print": { "pattern": "stripes", "colour": "#1d3a34", "size": 5 },
+  "flare": 19,
+  "room": { "waist": 0.3, "hip": 1, "hem": 2 },
+  "sewn": [
+    { "kind": "belt", "at": "waist - 2 cm", "width": 2.4, "draw": 7, "colour": "#3a2418", "metal": "#e0ba68" }
+  ]
+}

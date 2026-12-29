@@ -1,0 +1,15 @@
+{
+  "garment": 1,
+  "name": "Biker jacket",
+  "fabric": "leather",
+  "colour": "#1b1a1c",
+  "covers": { "from": "neck", "to": "hip - 5 cm", "sleeves": "forearm 95%" },
+  "neckline": { "collar": 3 },
+  "room": { "chest": 2.2, "waist": 1.8, "hem": 1.6, "sleeves": 2.2, "cuffs": 1.2 },
+  "sewn": [
+    { "kind": "zip", "at": "front", "colour": "#c9c9cf" },
+    { "kind": "belt", "at": "hem", "width": 3, "draw": 5, "colour": "#2b2624", "metal": "#c9c9cf" },
+    { "kind": "seam", "at": "shoulder - 5 cm", "on": "back", "colour": "#4c4745" },
+    { "kind": "seam", "at": "cuffs", "colour": "#4c4745" }
+  ]
+}

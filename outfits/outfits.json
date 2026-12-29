@@ -8,5 +8,12 @@
   { "id": "jumpsuit", "name": "Jumpsuit", "group": "Dresses", "loosest": -6, "tightest": 30, "garments": ["jumpsuit"] },
   { "id": "tshirt_trousers", "name": "T-shirt and trousers", "group": "Two pieces", "loosest": -4, "tightest": 30, "garments": ["trousers", "tshirt"] },
   { "id": "shirt_skirt", "name": "Shirt and skirt", "group": "Two pieces", "loosest": -15, "tightest": 30, "garments": ["skirt", "shirt"] },
-  { "id": "hoodie_shorts", "name": "Hoodie and shorts", "group": "Two pieces", "for": ["sam"], "loosest": -15, "tightest": 30, "garments": ["shorts", "hoodie"] }
+  { "id": "hoodie_shorts", "name": "Hoodie and shorts", "group": "Two pieces", "for": ["sam"], "loosest": -15, "tightest": 30, "garments": ["shorts", "hoodie"] },
+  { "id": "shirt_jeans", "name": "Shirt and jeans", "group": "Two pieces", "loosest": 0, "tightest": 10, "garments": ["jeans", "shirt"] },
+  { "id": "sports", "name": "Sports top and leggings", "group": "Two pieces", "loosest": 0, "tightest": 10, "garments": ["leggings", "sports_top"] },
+  { "id": "corset_skirt", "name": "Corset top and leather skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "garments": ["leather_skirt", "corset_top"] },
+  { "id": "jumper_skirt", "name": "Jumper and pencil skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["pencil_skirt", "jumper"] },
+  { "id": "tshirt_shorts", "name": "T-shirt and denim shorts", "group": "Two pieces", "loosest": 0, "tightest": 10, "garments": ["denim_shorts", "tshirt"] },
+  { "id": "pleated_skirt", "name": "Shirt and pleated skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "garments": ["pleated_skirt", "shirt"] },
+  { "id": "jumper_chinos", "name": "Jumper and chinos", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["chinos", "jumper"] }
 ]
