@@ -67,7 +67,7 @@ async function visit(width, height, touch) {
   const settled = (more = 0, most = 20000) =>
     p
       .waitForFunction(() => designer.wear.id === designer.design.wear && !designer.wear.busy && !designer.wear.wardrobe.mending, null, { timeout: most * patience })
-      .then(() => p.waitForTimeout(more));
+      .then(() => p.waitForTimeout(more * patience));
   const now = () =>
     p.evaluate(() => {
       const c = designer.wear.wardrobe.clothes;
@@ -139,6 +139,7 @@ try {
       await send('touchStart', [beside, 300]);
       for (let k = 1; k < 7; k++) await send('touchMove', [beside + 14 * k, 300]);
       await send('touchEnd');
+      await p.waitForFunction((yaw) => Math.abs(designer.room.eye.yaw - yaw) > 0.3, was.yaw, { timeout: 2000 * patience, polling: 100 }).catch(() => {});
       const turned = (await now()).eye;
       say(Math.abs(turned.yaw - was.yaw) > 0.3 && turned.far === was.far, `${device}: one finger beside them turns`);
       const holds = () => p.evaluate(() => designer.wear.wardrobe.clothes.held);
@@ -155,8 +156,12 @@ try {
       await send('touchStart', [cx, cy]);
       await p.waitForFunction(() => designer.wear.wardrobe.clothes.held, null, { timeout: 20000 * patience, polling: 300 }).catch(() => {});
       for (let k = 1; k < 5; k++) await send('touchMove', [cx + 10 * k, cy]);
+      await p
+        .waitForFunction(() => ((h) => h && Math.hypot(...h.to.map((q, i) => q - h.from[i])) > 0.02)(designer.wear.wardrobe.clothes.held), null, { timeout: 2000 * patience, polling: 100 })
+        .catch(() => {});
       const held = await holds();
       await send('touchEnd');
+      await p.waitForFunction(() => !designer.wear.wardrobe.clothes.held, null, { timeout: 2000 * patience, polling: 100 }).catch(() => {});
       say(held && Math.hypot(...held.to.map((q, i) => q - held.from[i])) > 0.02 && !(await holds()), `${device}: one finger on the clothes pulls at them, and lets go`);
       await send('touchStart', [x - 30, 300], [x + 30, 300]);
       for (let k = 1; k < 7; k++) await send('touchMove', [x - 30 - 9 * k, 300], [x + 30 + 9 * k, 300]);

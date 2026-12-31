@@ -348,14 +348,17 @@ function hands() {
     canvas.style.cursor = '';
   };
   const take = async (e) => {
-    const mine = (pull = { id: e.pointerId }),
+    const mine = (pull = { id: e.pointerId, from: [e.clientX, e.clientY], to: null }),
       box = canvas.getBoundingClientRect(),
       { from, way } = room.ray(e.clientX - box.left, e.clientY - box.top),
       worn = clothes(),
       at = await worn.grab(from, way).catch(() => null);
+    // there is no fabric: what the finger did meanwhile turns the picture, also if it has gone again by now
+    if (!at && mine.to && down.size < 2) room.turn(mine.to[0] - mine.from[0], mine.to[1] - mine.from[1]);
     if (pull !== mine || clothes() !== worn) return worn.lets(); // the finger has gone meanwhile, or a second one has come
     if (!at) return void (pull = null);
     mine.deep = at.reduce((s, v, i) => s + (v - from[i]) * room.last.ahead[i], 0);
+    if (mine.to) reach({ clientX: mine.to[0], clientY: mine.to[1] });
     canvas.style.cursor = 'grabbing';
     hint(false);
   };
@@ -373,8 +376,8 @@ function hands() {
     const was = down.get(e.pointerId);
     if (!was) return;
     if (pull?.id === e.pointerId) {
-      if (!pull.deep) return; // in a moment it is known whether there is fabric; until then the picture waits
       down.set(e.pointerId, [e.clientX, e.clientY, was[2]]);
+      if (!pull.deep) return void (pull.to = [e.clientX, e.clientY]); // in a moment it is known whether there is fabric; until then the picture waits
       return reach(e);
     }
     const before = down.size === 2 && pair();
