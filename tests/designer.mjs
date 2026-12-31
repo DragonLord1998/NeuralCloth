@@ -188,6 +188,7 @@ try {
     if ((await p.locator('#page').isVisible()) === false) await press('Clothes');
     await p.locator('.tile', { hasText: 'Suit only' }).click();
     await settled(200);
+    await p.waitForFunction(() => designer.wear.bare === 0, null, { timeout: 2000 * patience, polling: 100 }).catch(() => {}); // from the next picture on
     a = await now();
     say(a.id === '' && a.bare === 0, `${device}: without clothes Alex wears the whole suit`);
     await p.locator('#file').setInputFiles({ name: 'design.json', mimeType: 'application/json', buffer: saved });
