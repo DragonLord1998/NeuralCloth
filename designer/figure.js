@@ -2,6 +2,8 @@
 import { createCharacter, readPerson } from '../../NeuralShaders/src/index.js';
 
 const TAU = 2 * Math.PI;
+const BEHIND = 0.045; // seconds that the flesh is drawn behind the newest moment: so its worker has time
+const OFTEN = 1 / 32; // and between two moments
 
 const times = (a, b) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => a[3 * i] * b[j] + a[3 * i + 1] * b[3 + j] + a[3 * i + 2] * b[6 + j]));
 const turned = (m, v) => [0, 1, 2].map((i) => m[3 * i] * v[0] + m[3 * i + 1] * v[1] + m[3 * i + 2] * v[2]);
@@ -97,6 +99,13 @@ export class Figure {
     });
   }
 
+  // Flesh that hangs, swings and gives way to arms, hands and tight clothes. Without NeuralBody beside this folder Alex is as firm as the file has them
+  async soften() {
+    const { createFlesh } = await import('../../NeuralBody/js/flesh.js');
+    const { points, normals, faces, joints } = this.mesh;
+    this.flesh = await createFlesh({ character: new URL('../../NeuralBody/flesh/alex.flesh', import.meta.url), points, normals, faces, names: joints });
+  }
+
   // one of POSE_NAMES or 'Walk'; 'Twirl' happens once, whatever else they do
   does(name) {
     if (name === 'Twirl') return void (this.spin ||= { since: 0, from: this.facing, slow: this.room > 0 });
@@ -137,7 +146,19 @@ export class Figure {
     const breath = 0.006 * Math.sin(1.5 * this.time);
     this.bones = this.stand(open ? mixed(this.pose, { ...this.pose, lower: this.pose.lower.map((v) => Math.min(v, 0.75)) }, open) : this.pose, breath, eye);
     this.drawing.pose(this.bones);
+    this.softly();
     this.drawing.eyes({ blink: true });
+  }
+
+  softly() {
+    const { flesh, time } = this;
+    if (!flesh) return;
+    if (!(time - this.told < OFTEN)) {
+      this.told = time;
+      flesh.moment({ time, bones: this.bones.slice(), air: 0.25 + 0.25 * Math.sin(1.5 * time), arms: true });
+    }
+    const skin = flesh.at(time - BEHIND);
+    if (skin) this.drawing.offset((this.by = skin.offset), skin.normals);
   }
 
   // the bones, J x 12, with the lower foot on the podium

@@ -35,6 +35,7 @@ struct Frame {
   hands: array<vec4f, 4>,  // each a rounded rod: its ends, and how thick it is
   slack: vec4f,  // while somebody lies on the floor: fabric that is jammed and drawn out more than this may slip, see \`letSlip\`; 1e9: none may. Then: 1 while they stand or walk, see \`room\`
   goes: vec4f,  // how fast the hips go, metres a second, without their turning
+  grab: vec4f,  // where a finger pulls the fabric that it holds, and how hard, newtons a metre; 0: nobody pulls
 }
 struct Turn { start: u32, many: u32, more: vec2u }
 @group(0) @binding(0) var<uniform> f: Frame;
@@ -723,6 +724,7 @@ fn feel(s: ptr<function, Sum>, q: Touch) { (*s).g -= q.force; (*s).d += vec3f(q.
   if (on.w > 0) { let n = X[WAY + i].xyz; let deep = RADIUS - dot(p - on.xyz, n); if (deep > 0) { feel(&s, press(n, deep, go - X[SLIDE + i].xyz, RADIUS, FIRM, num(ON_SKIN + i))); } }
   let low = RADIUS - (p.y + GROUND); if (low > 0) { feel(&s, press(vec3f(0, 1, 0), low, go, RADIUS, FIRM, num(ON_SKIN + i))); }
   for (var k = 0; k < 4; k++) { let b = f.balls[k]; if (b.w > 0) { let d = p - b.xyz; let deep = RADIUS - (length(d) - b.w); if (deep > 0) { feel(&s, press(unit(d), deep, vec3f(0), RADIUS, FIRM, 0)); } } }
+  if (f.grab.w > 0) { let w = num(GRAB + 4 * i) * f.grab.w; if (w > 0) { s.g += w * (p - f.grab.xyz - three(GRAB + 4 * i + 1)); s.d += vec3f(w); } }
   hold_(&s, i, p);
   // a hand pushes a skirt towards the body, never away from it: it does not get caught in it
   if (S[OF_ARM + i] == 0) { for (var k = 0; k < 4; k += 2) {
@@ -873,7 +875,7 @@ fn show(i: u32, p: vec3f) { D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p
   // lifted out of the skin. What has gone deep into a limb is drawn at its place on it, where it will be in a moment: else the arm would show through
   let d = p - on; let side = sign(dot(d, way));
   if (best * side < above && best < 0.08) { p = mix(on + select(way, unit(d) * side, best > 1e-4) * above, home, smoothstep(0.012, 0.025, best)); }
-  show(i, p); D[WETS + i] = wet;
+  show(i, p); D[WETS + i] = wet; D[GAPS + i] = select(0.05, max(best * side, above), best < 0.05);
   if (best < WIDE) { for (var k = 0; k < 3; k++) { atomicStore(&A[COVERED + under[k]], i32(i) + 1); } }
 }
 @compute @workgroup_size(64) fn drawLook(@builtin(global_invocation_id) g: vec3u) {

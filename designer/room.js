@@ -160,6 +160,14 @@ export class Room {
     };
   }
 
+  // from the eye through a pixel of the page: { from, way }, the way 1 long
+  ray(x, y) {
+    const { canvas, last: v } = this,
+      a = ((2 * x) / canvas.clientWidth - 1 - v.cx) * v.t * v.wide,
+      b = (1 - (2 * y) / canvas.clientHeight - v.cy) * v.t;
+    return { from: v.eye, way: unit(v.ahead.map((q, i) => q + a * v.right[i] + b * v.up[i])) };
+  }
+
   turn(dx, dy) {
     this.goal = null;
     this.eye.yaw -= dx * 0.0075;

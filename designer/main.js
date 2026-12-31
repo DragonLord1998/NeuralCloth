@@ -323,9 +323,33 @@ function buttons() {
   });
 }
 
-// One finger or the mouse turns, two fingers come closer and move the picture, as in the character creator. Nothing here touches the body
+// One finger or the mouse turns, two fingers come closer and move the picture, as in the character creator. Whoever begins on the clothes
+// pulls at them
 function hands() {
   const down = new Map();
+  let pull = null; // { id, at: the place of the fabric that is held, far: how far it is from the eye }, or only { id } until it is known whether there is fabric
+  const clothes = () => wear?.wardrobe.clothes;
+  const reach = (e) => {
+    const { from, way } = room.ray(e.clientX - canvas.getBoundingClientRect().left, e.clientY - canvas.getBoundingClientRect().top),
+      far = pull.deep / way.reduce((s, v, i) => s + v * room.last.ahead[i], 0);
+    clothes()?.pulls(from.map((v, i) => v + far * way[i]));
+  };
+  const lets = () => {
+    clothes()?.lets();
+    pull = null;
+    canvas.style.cursor = '';
+  };
+  const take = async (e) => {
+    const mine = (pull = { id: e.pointerId }),
+      box = canvas.getBoundingClientRect(),
+      { from, way } = room.ray(e.clientX - box.left, e.clientY - box.top),
+      worn = clothes(),
+      at = await worn.grab(from, way).catch(() => null);
+    if (pull !== mine || clothes() !== worn) return worn.lets(); // the finger has gone meanwhile, or a second one has come
+    if (!at) return void (pull = null);
+    mine.deep = at.reduce((s, v, i) => s + (v - from[i]) * room.last.ahead[i], 0);
+    canvas.style.cursor = 'grabbing';
+  };
   const pair = () => {
     const [a, b] = [...down.values()];
     return { gap: Math.hypot(a[0] - b[0], a[1] - b[1]), at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
@@ -333,10 +357,17 @@ function hands() {
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
     down.set(e.pointerId, [e.clientX, e.clientY, e.button === 2 || e.shiftKey]);
+    if (down.size > 1) lets();
+    else if (e.button !== 2 && !e.shiftKey && clothes() && room.last) take(e);
   };
   canvas.onpointermove = (e) => {
     const was = down.get(e.pointerId);
     if (!was) return;
+    if (pull?.id === e.pointerId) {
+      if (!pull.deep) return; // in a moment it is known whether there is fabric; until then the picture waits
+      down.set(e.pointerId, [e.clientX, e.clientY, was[2]]);
+      return reach(e);
+    }
     const before = down.size === 2 && pair();
     down.set(e.pointerId, [e.clientX, e.clientY, was[2]]);
     for (const b of $('#near').children) b.ariaPressed = 'false';
@@ -346,7 +377,10 @@ function hands() {
       room.slide(now.at[0] - before.at[0], now.at[1] - before.at[1]);
     } else if (down.size === 1) was[2] ? room.slide(e.clientX - was[0], e.clientY - was[1]) : room.turn(e.clientX - was[0], e.clientY - was[1]);
   };
-  canvas.onpointerup = canvas.onpointercancel = (e) => down.delete(e.pointerId);
+  canvas.onpointerup = canvas.onpointercancel = (e) => {
+    down.delete(e.pointerId);
+    if (pull?.id === e.pointerId) lets();
+  };
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.addEventListener('wheel', (e) => (e.preventDefault(), room.closer(Math.exp(-e.deltaY * (e.deltaMode ? 0.03 : 0.0012)))), { passive: false });
 }
@@ -372,6 +406,7 @@ async function start() {
   const opened = await Wear.open(room, figure);
   step(0.8);
   wear = opened;
+  figure.soften().catch((e) => console.warn('without soft flesh:', e.message)); // it comes when it is there, nobody waits for it
   let how = null;
   try {
     how = localStorage.getItem(SOLVER);
