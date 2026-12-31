@@ -163,6 +163,7 @@ export class Wear {
   presses(dt, worn) {
     const { wardrobe, figure } = this;
     if (!figure.flesh?.wears) return;
+    wardrobe.gives(figure.flesh.felt);
     if (!worn) return void (this.pressed && (figure.flesh.wears(null), (this.pressed = false)));
     this.since = (this.since ?? 0) + dt;
     if (this.since < FEELS) return;

@@ -637,6 +637,7 @@ function* tablesOf(p, snug) {
     trim_b: p.trim_b || [],
     trim_w: p.trim_w || new Float32Array(0),
     trim_off: p.trim_off || new Float32Array(0),
+    given: new Float32Array(p.soft.length), // see `gives`
     grab: new Float32Array(4 * n), // see `grab`: how much a finger holds each point, and where that lies beside the finger
   };
   const at = {};
@@ -1466,6 +1467,11 @@ export async function createClothes(device, prepared, options = {}) {
     },
     lets() {
       held = null;
+    },
+    // share: for every point of the character, 0 to 1, how much of the pressure of clothes the body itself gives way to, as `flesh.felt` of NeuralBody says.
+    // There the dents are smaller, or it would give way twice. null: nowhere
+    gives(share) {
+      device.queue.writeBuffer(S, 4 * where.given, Float32Array.from(p.pick.subarray(0, p.soft.length), (i) => (share ? share[i] : 0)));
     },
     get held() {
       return held;

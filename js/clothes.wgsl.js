@@ -815,13 +815,13 @@ fn loose(i: u32) -> f32 { return clamp(num(SOFT + i) / 0.4, 0.1, 1); }
   w *= P_BROAD + (1 - P_BROAD) * min(room / P_ROOM, 1.0);
   K[FEEL_B + i].x = w; K[FEEL_B + i].y = P_BESIDE * w / max(room, 0.2);
 }
-// Very soft flesh is not pressed in point by point, that would leave lumps between the points of the fabric: there the body itself gives way as a whole, see
-// presses in wardrobe.js
+// Where the body itself gives way to clothes as a whole, see presses in wardrobe.js, it is not pressed in point by point as well: that would leave lumps between
+// the points of the fabric
 @compute @workgroup_size(16) fn pressThree(@builtin(global_invocation_id) g: vec3u) {
   let u = g.x; if (u >= U) { return; } let i = S[UNDER + u]; let me = K[FEEL_A + i]; let b = K[FEEL_B + i]; var out = 0.0;
   for (var k = 0u; k < FELT; k++) { out += K[FEEL_B + S[FEELS + FELT * u + k]].y * num(FELT_BROAD + FELT * u + k); }
   let q = me.x / P_FREE; out *= loose(i) / (1 + q * q);
-  let tight = clamp((me.z - restLoad()) / P_HUG, 0, 1); let mine = 1 - 0.75 * smoothstep(0.45, 0.75, num(SOFT + i));
+  let tight = clamp((me.z - restLoad()) / P_HUG, 0, 1); let mine = 1 - 0.75 * num(GIVEN + i) * smoothstep(0.45, 0.75, num(SOFT + i));
   let goal = mine * b.x - mine * P_SWELL * tanh(out / P_SWELL) + me.w * tight * loose(i);
   let k = 1 - exp(-f.since / P_LAG); let d = K[DENT + i];
   K[DENT + i] = vec4f(d.x + (goal - d.x) * k, d.y + (tight - d.y) * k, d.z + (b.z - d.z) * k, d.w);
