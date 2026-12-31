@@ -289,7 +289,8 @@ const OFF = { astray: 0.04, drawn: 0.03, crossed: 10, stretched: 0.015, spikes: 
 const TAU = 2 * Math.PI;
 const RIDES = { astray: 3, trouble: 0.5 }; // NeDO lets fabric lie where it comes to lie, without a thread running through anything: so many times as much of it may be far
 // from its place, and it is off by so much before that counts in the long run; 0.05 without it
-const WHIRLS = { from: 2.5, after: 0.8 }; // radians a second from which on a skirt flies out, and seconds until it has come down again
+const WHIRLS = { from: 2.5, after: 0.8, far: 0.6 }; // radians a second from which on a skirt flies out, and seconds until it has come down again.
+// far: radians that they have to turn on in one direction before what is tight is held harder. A slow page lets the pose leap, and that is no whirl
 const GLIDES = 0.3; // seconds in which clothes get tighter
 const LOOSENS = 0.3; // so much wider do they get in a second at most: fabric that grows faster than it can spread crumples, and the hem turns in
 // How the fabric goes along with the bones, see `place` in clothes.wgsl.js. In the file every point goes with the skin that is nearest to it. Between
@@ -905,6 +906,8 @@ export async function createClothes(device, prepared, options = {}) {
     highWas = 0,
     facedWas = 0,
     whirls = 0, // for so many seconds they still count as whirling round
+    turned = 0, // so far they have whirled in one direction, radians
+    firmly = 0, // for so many seconds what is tight is held harder for it
     rises = false, // they are getting up, or have come up and not gone down again
     tall = 0, // for so many seconds they have stood quite upright
     alone = 0, // for so many seconds of that they are left to fall down by themselves
@@ -922,7 +925,11 @@ export async function createClothes(device, prepared, options = {}) {
     if (Math.abs(high - highWas) > 0.1 * dt) rises = high > highWas;
     const faced = bones ? Math.atan2(bones[12 * about.hips + 2], bones[12 * about.hips + 10]) : 0,
       round = Math.abs(faced - facedWas);
-    whirls = Math.min(round, TAU - round) > WHIRLS.from * dt ? WHIRLS.after : Math.max(0, whirls - dt);
+    const fast = Math.min(round, TAU - round) > WHIRLS.from * dt,
+      by = Math.atan2(Math.sin(faced - facedWas), Math.cos(faced - facedWas));
+    whirls = fast ? WHIRLS.after : Math.max(0, whirls - dt);
+    turned = fast ? (turned * by < 0 ? 0 : turned) + by : 0;
+    firmly = Math.abs(turned) > WHIRLS.far ? WHIRLS.after : Math.max(0, firmly - dt);
     facedWas = faced;
     highWas = high;
     upright = high > UP && straight > 0.9;
@@ -1112,7 +1119,7 @@ export async function createClothes(device, prepared, options = {}) {
       f32[o + 143] = goesBack;
       f32[o + 172] = fallen ? 3 : 1e9; // so far drawn out, jammed fabric may slip: only under somebody who lies there
       f32[o + 173] = upright ? 1 : 0;
-      f32[o + 174] = whirls > 0 ? 1 : 0;
+      f32[o + 174] = firmly > 0 ? 1 : 0;
       f32.set(
         now.map((v, k) => (v - middle[k]) / dt),
         o + 176,

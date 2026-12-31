@@ -150,7 +150,7 @@ What it does not do: the folds do not touch each other or push the body, a fold 
 
 **A pull goes on through the fabric.** Real threads hardly give way: whoever pulls a shirt at one place pulls the rest of it along, and its sides draw in. The numbers for stretch are soft here, so with them alone a finger drew out one place like rubber. Now every fabric gives by its share and is taut after that: 2 % for denim and satin, 2.5 % for other woven ones, 12 % for jersey, 22 % for rib. It gets longer beyond that only as far as it gets narrower. These shares are set by judgement, not measured. Only the solver of this page does it: the one in Python and NeDO still have the soft numbers alone.
 
-**In a fast turn** what lies close to the body goes round with it, and a skirt flies out. Before, leggings wound themselves round the legs, and a dress jumped back to its place in the middle of the turn. At the end of two fast rounds up to 6 % of the triangles of a skirt are drawn out to twice their size for a moment.
+**In a fast turn** what lies close to the body goes round with it, and a skirt flies out. Before, leggings wound themselves round the legs, and a dress jumped back to its place in the middle of the turn. At the end of two fast rounds up to 6 % of the triangles of a skirt are drawn out to twice their size for a moment. What is tight is held harder only once somebody has turned on by 34° in one direction: a page that stalls lets the pose leap, which looks like a turn for one picture. In the clean first dressings of `blouse_jeans` counted before and after that rule, 1 of 3 became 5 of 5. A page that leaves out 15 pictures at a time can still catch a sleeve, as it could before.
 
 ## Completed
 
