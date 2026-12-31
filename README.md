@@ -2,13 +2,13 @@
 
 Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and elastic.
 
-**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 24 outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
+**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 27 outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
 
 [![The cloth designer: Alex twirls in a sundress, the fabric turns blue, then an evening gown is chosen and twirls too](docs/demo.gif)](https://dragonlord1998.github.io/NeuralCloth/)
 
-**Status: works.** 34 garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
+**Status: works.** 37 garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
-**Where it stands (29 December 2026):** works, online: a cloth designer in the browser, and 24 outfits for Alex and 25 for Sam, from a sundress to a trench coat over jeans. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New: on fast devices [NeDO with DAT](#nedo-with-dat-on-a-page) moves the clothes, with sleeves too. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (29 December 2026):** works, online: a cloth designer in the browser, and 27 outfits for Alex and 28 for Sam, from a sundress to a trench coat over jeans. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New: on fast devices [NeDO with DAT](#nedo-with-dat-on-a-page) moves the clothes, with sleeves too. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Try it
 
@@ -32,7 +32,7 @@ Several garments are named from the inside to the outside: `wear garments/trouse
 
 ### In a page, without a server
 
-For Alex and Sam outfits lie here ready-sewn: six dresses and a jumpsuit, eleven outfits of two pieces, such as shirt and jeans, tank top and mini skirt or jumper and chinos, six with a jacket, coat or waistcoat over them, and for Sam also hoodie and shorts. A page loads them while it runs:
+For Alex and Sam outfits lie here ready-sewn: six dresses and a jumpsuit, fourteen outfits of two pieces, such as shirt and jeans, tank top and mini skirt or jumper and chinos, six with a jacket, coat or waistcoat over them, and for Sam also hoodie and shorts. A page loads them while it runs:
 
 ```js
 import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';
@@ -103,6 +103,20 @@ How far the slider goes was measured for each outfit on Alex and Sam: standing, 
 The tank top is cut with wide armholes and stays as it was cut: the plain suit shows in them at the side of the chest, on Sam more than on Alex. The dress has the narrowest limits because it has a deep V and no sleeves: looser, its armholes gape, and tighter, the V opens on Alex. The short, wide sleeves of the T-shirt also let one look in soon when it gets looser. Shirt dress, wrap dress and jumpsuit are cut loose already, by 6, 5 and 9 percent, and together with that the end is at 15.
 
 **Sitting is not part of that rule.** Skirts and knee-length dresses slide up while somebody sits, more so when they are tight, and then the plain suit shows between the thighs from the front. In the dress on Alex that is on average 290 of the 1287 points at hips and seat at 0, and 395 at 20 percent; on Sam 20 of 477 at 0, and 40 at 30 percent. Keeping them down is a task of its own, see [Roadmap.md](Roadmap.md).
+
+### How close clothes sit
+
+Three pieces are cut after pictures of clothes on a dress form (`ribbed_jeans`, `fitted_trousers`, `blouse_jeans`), so that they follow the waist instead of hanging from the bust like a box. How far the fabric is from the skin at the sides, in cm:
+
+| | waist: picture | waist: ours | hip: picture | hip: ours |
+|---|---|---|---|---|
+| Ribbed jumper | 0.1 | 0.7 | 0.5 | 0.6 |
+| Fitted shirt | 1.9 | 1.3 | 1.9 | 1.3 |
+| Satin blouse | 1.6 | 1.3 | 0.9 | 0.9 |
+
+Ours are medians in the page, with Alex standing. Those of the pictures are estimates, 0.5 cm either way at best: the pictures are made by an image generator, their edges were read by eye, the tight top in one of them stands for the body under all, and the form is taken to be 35 cm wide. How far fabric is from the belly in front cannot be seen in them.
+
+Fabric that hangs freely keeps some length to spare for its folds. It has that only across the way it is pulled, and where nothing pulls the folds hang down: with length to spare in all directions the fabric was covered in dents. The folds of the pictures are still sharper, above all at the buttons of the shirt and at the waist of the jumper.
 
 ### In Python
 

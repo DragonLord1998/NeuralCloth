@@ -2,6 +2,7 @@
 // The repos NeuralShaders and NeuralCharacterEngine have to lie next to this one.
 //
 //   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | turn | nedo] [a folder for pictures]
+//   SLOW=1 without a graphics card
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -42,8 +43,21 @@ async function visit(width, height, touch) {
     wrong = [];
   p.on('pageerror', (e) => wrong.push(e.message));
   p.on('console', (m) => m.type() === 'error' && wrong.push(m.text()));
+  // a computer without a graphics card: the next picture begins once the last one is done, or hundreds wait in line and the page never starts
+  if (process.env.SLOW)
+    await p.addInitScript(() => {
+      const ask = GPUAdapter.prototype.requestDevice,
+        soon = window.requestAnimationFrame.bind(window),
+        cards = [];
+      GPUAdapter.prototype.requestDevice = async function (...a) {
+        const d = await ask.apply(this, a);
+        cards.push(d.queue);
+        return d;
+      };
+      window.requestAnimationFrame = (f) => soon(() => Promise.all(cards.map((q) => q.onSubmittedWorkDone())).then(() => f(performance.now())));
+    });
   await p.goto(`http://127.0.0.1:${server.address().port}${page}`);
-  await p.waitForFunction(() => window.designer, null, { timeout: 45000 });
+  await p.waitForFunction(() => window.designer, null, { timeout: process.env.SLOW ? 180000 : 45000, polling: 200 });
   const press = async (text) => {
     const q = p.locator('button:visible', { hasText: new RegExp(`^${text}$`) }).first();
     await (touch ? q.tap({ timeout: 5000 }) : q.click({ timeout: 5000 }));

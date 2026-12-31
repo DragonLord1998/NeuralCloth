@@ -17,12 +17,12 @@ const FINE = 0.0044, // metres between two points of it
 const like = (far, gives, most, bends, small) => [{ far, gives, most, bends }, { far: small[0], gives: small[1], most: small[2], bends: small[3] }];
 const FOLDS = {
   silk: like(2, -0.02, 0.03, 0.2, [3, 0.02, 0.004, 0.38]),
-  satin: like(2, -0.015, 0.03, 0.22, [4, 0.03, 0.004, 0.38]),
-  cotton: like(2, -0.008, 0.028, 0.16, [4, 0.035, 0.003, 0.38]),
+  satin: like(2, -0.1, 0.038, 0.1, [4, 0.03, 0.004, 0.36]),
+  cotton: like(2, -0.08, 0.036, 0.06, [4, 0.025, 0.004, 0.32]),
   linen: like(2, -0.01, 0.025, 0.1, [3, 0.02, 0.005, 0.28]),
   nylon: like(2, -0.005, 0.02, 0.1, [3, 0.015, 0.004, 0.28]),
   jersey: like(2, 0.005, 0.022, 0.2, [4, 0.05, 0.003, 0.38]),
-  rib: like(2, 0.02, 0.012, 0.26, [4, 0.08, 0.003, 0.38]),
+  rib: like(2, 0.0, 0.015, 0.18, [4, 0.08, 0.003, 0.38]),
   velvet: like(2, 0.005, 0.022, 0.24, [4, 0.05, 0.003, 0.38]),
   flannel: like(2, 0.003, 0.022, 0.2, [4, 0.04, 0.004, 0.36]),
   wool: like(2, 0.005, 0.022, 0.24, [4, 0.05, 0.003, 0.38]),
@@ -374,23 +374,26 @@ fn around(i: u32, was: u32, to: u32) {
 @compute @workgroup_size(64) fn calm(@builtin(global_invocation_id) g: vec3u) { if (g.x < N) { around(g.x, MINE, CALM); } }
 @compute @workgroup_size(64) fn calmer(@builtin(global_invocation_id) g: vec3u) { if (g.x < N) { around(g.x, CALM, MINE); } }
 // A thread that has less room than it is long goes up and down. Folds run the way the fabric is pulled, or pushed together least: along that it stays as high as
-// it is, so they get long. What is pushed together from all sides alike gives way, else it would look like crumpled paper
+// it is, so they get long; where nothing pulls they hang down. What is pushed together from all sides alike gives way, else it would look like crumpled paper.
+// Fabric that is cut with some to spare (gives below 0) has it only across the folds, or it would be covered in dents
+const HANGS = 0.03;
 @compute @workgroup_size(64) fn rise(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; }
   let w = T[4 * i + 3]; let like = now.fabrics[(w >> 8) & 255]; let p = B[2 * i].xyz; let h = H[i]; let o = MINE + 6 * i;
   let on = vec3f(G_[o], G_[o + 1], G_[o + 2]); let off = vec3f(G_[o + 3], G_[o + 4], G_[o + 5]);
-  var e: array<f32, 6>; var l: array<f32, 6>; var most = -1.0; var least = 1.0; var many = 0u;
+  var e: array<f32, 6>; var l: array<f32, 6>; var f: array<f32, 6>; var most = -1.0; var least = 1.0; var low = 1.0; var many = 0u;
   for (var s = 0u; s < 6; s++) {
     let j = T[REACH + 6 * i + s]; if (j == NONE) { break; } let d = p - B[2 * j].xyz; l[s] = max(dot(d, d), 1e-9);
-    e[s] = (dot(d * d, on) + 2 * (d.x * d.y * off.x + d.y * d.z * off.y + d.z * d.x * off.z)) / l[s]; most = max(most, e[s]); least = min(least, e[s]); many++;
+    e[s] = (dot(d * d, on) + 2 * (d.x * d.y * off.x + d.y * d.z * off.y + d.z * d.x * off.z)) / l[s]; f[s] = e[s] - HANGS * d.y * d.y / l[s];
+    most = max(most, f[s]); least = min(least, f[s]); low = min(low, e[s]); many++;
   }
-  var sum = 0.0; var along = 0.0; var weighs = 1e-6; let spare = 2 * like.gives + max(least, 0); let apart = max(most - least, 0.01);
+  var sum = 0.0; var along = 0.0; var weighs = 1e-6; let spare = 2 * max(like.gives, 0) + max(low, 0); let apart = max(most - least, 0.01);
   for (var s = 0u; s < many; s++) {
-    let j = T[REACH + 6 * i + s]; let step = h - H[j]; let more = clamp(e[s] - spare, 0, 0.25) * l[s];
+    let j = T[REACH + 6 * i + s]; let step = h - H[j]; let side = (f[s] - least) / apart; let more = clamp(e[s] - spare + 2 * max(-like.gives, 0) * side * side * side * side, 0, 0.25) * l[s];
     sum += tanh((step + crease(i) - crease(j)) / 2e-4) * sqrt(more) - step;
-    var pull = clamp((most - e[s]) / apart, 0, 1); pull *= pull; pull *= pull; along -= pull * step; weighs += pull;
+    var pull = clamp((most - f[s]) / apart, 0, 1); pull *= pull; pull *= pull; along -= pull * step; weighs += pull;
   }
-  H[N + i] = h + 0.5 * mix(sum / max(f32(many), 1), along / weighs, 0.55);
+  H[N + i] = h + 0.5 * mix(sum / max(f32(many), 1), along / weighs, 0.8);
 }
 fn bent(i: u32, o: u32) -> f32 {
   let many = (T[4 * i + 3] >> 16) & 255; var sum = 0.0; for (var s = 0u; s < many; s++) { sum += H[o + T[RING_AT + ${RING} * i + s]]; }
