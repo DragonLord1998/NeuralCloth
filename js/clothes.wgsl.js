@@ -172,7 +172,7 @@ fn whirled(i: u32) -> f32 { return f.slack.z * (1 - smoothstep(0.03, 0.10, X[PLA
 fn astray(i: u32, p: vec3f, u: f32) -> Astray {
   if (X[SLIDE + i].w == 1) { return Astray(p - X[HOME + i].xyz, vec3f(0)); }
   let d = p - mix(X[PLACE_WAS + i].xyz, X[PLACE + i].xyz, u); let wide = X[PLACE + i].w; let a = X[AXIS + i].xyz; let l = dot(d, a); let r = d - a * l; let far = length(r);
-  let over = far - (ASIDE + 2 * wide); let more = abs(l) - (mix(ALONG, ASIDE, whirled(i)) + 2 * wide);
+  let over = far - mix(ASIDE + 2 * wide, 0.004, whirled(i)); let more = abs(l) - mix(ALONG + 2 * wide, 0.006, whirled(i));
   return Astray(r / max(far, 1e-9) * max(over, 0), a * sign(l) * max(more, 0));
 }
 fn hold_(s: ptr<function, Sum>, i: u32, p: vec3f) {

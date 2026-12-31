@@ -1,0 +1,14 @@
+{
+  "garment": 1,
+  "name": "Ribbed jumper",
+  "fabric": "rib",
+  "colour": "#b39c82",
+  "covers": { "from": "neck", "to": "hip - 4 cm", "sleeves": "forearm 97%" },
+  "cut": "close",
+  "neckline": { "shape": "round", "front": 3, "back": 1, "side": 7 },
+  "room": { "chest": 0.8, "waist": 0.8, "hem": 0.4, "sleeves": 0.8, "cuffs": 0.5 },
+  "sewn": [
+    { "kind": "elastic", "at": "hem", "width": 4, "draw": 6 },
+    { "kind": "elastic", "at": "cuffs", "width": 4, "draw": 8 }
+  ]
+}

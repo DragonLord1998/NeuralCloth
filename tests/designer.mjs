@@ -1,7 +1,7 @@
 // The cloth designer on iPhone, iPad and with a mouse: every tab, undo, a file, two fingers, and that clothes of other fabrics still sit.
 // The repos NeuralShaders and NeuralCharacterEngine have to lie next to this one.
 //
-//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | nedo] [a folder for pictures]
+//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | turn | nedo] [a folder for pictures]
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -184,6 +184,43 @@ try {
       await settled(1800);
       const a = await now();
       say(a.made[0] === fabric && sits(a), `a sundress of ${fabric} sits: ${(100 * a.state.off).toFixed(1)} % off, ${a.state.crossed} crossed`);
+    }
+    say(!wrong.length, `no error${wrong.length ? `: ${wrong[0]}` : ''}`);
+    await context.close();
+  }
+  if (!only || only === 'turn') {
+    // Two fast rounds, 60 pictures for a second however slow the card is: leggings stay where they are, a skirt flies out and comes back, nobody puts them back
+    const { context, p, wrong, settled } = await visit(400, 520, false);
+    await settled(500);
+    await p.evaluate(() => {
+      const real = requestAnimationFrame.bind(window);
+      let next = null,
+        at = performance.now() + 1e5;
+      window.requestAnimationFrame = (f) => ((next = f), 1);
+      window.pictures = async (many) => {
+        while (!next) await new Promise(real);
+        const { state } = designer.wear.wardrobe.clothes,
+          most = { off: 0, lost: false };
+        designer.room.draw = () => {};
+        for (let k = 0; k < many; k++) {
+          const f = next;
+          next = null;
+          f((at += 1000 / 60));
+          await designer.room.device.queue.onSubmittedWorkDone();
+          await new Promise((go) => setTimeout(go));
+          most.off = Math.max(most.off, state.off);
+          most.lost ||= state.lost;
+        }
+        return { ...most, now: state.off };
+      };
+    });
+    for (const [wear, name, far] of [['sports', 'leggings', 0.4], ['sundress', 'a skirt', Infinity]]) {
+      await p.evaluate((wear) => designer.on.wear(wear), wear);
+      await p.waitForFunction((wear) => designer.wear.id === wear && !designer.wear.busy, wear, { polling: 200, timeout: 60000 });
+      await p.evaluate(() => pictures(20));
+      const a = await p.evaluate(() => (designer.on.does('Twirl'), pictures(160))),
+        b = await p.evaluate(() => pictures(90));
+      say(a.off < far && !a.lost && !b.lost && b.now < 0.1, `${name} in two fast rounds: ${a.off.toFixed(2)} off at most, ${b.now.toFixed(2)} afterwards`);
     }
     say(!wrong.length, `no error${wrong.length ? `: ${wrong[0]}` : ''}`);
     await context.close();

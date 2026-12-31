@@ -1538,7 +1538,7 @@ export async function createClothes(device, prepared, options = {}) {
     get rests() {
       return calm >= RESTS;
     },
-    inside: { X, K, C, sewn: p, pose: () => [before, were, hipsWere] },
+    inside: { X, K, C, D, sewn: p, pose: () => [before, were, hipsWere] },
     get other() {
       return nedo;
     },
