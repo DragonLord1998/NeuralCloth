@@ -27,6 +27,7 @@ const server = createServer(async (q, r) => {
 }).listen(0, '127.0.0.1');
 await new Promise((go) => server.on('listening', go));
 
+const patience = process.env.SLOW ? 8 : 1;
 let bad = 0;
 const say = (ok, text) => {
   if (!ok) bad++;
@@ -57,15 +58,15 @@ async function visit(width, height, touch) {
       window.requestAnimationFrame = (f) => soon(() => Promise.all(cards.map((q) => q.onSubmittedWorkDone())).then(() => f(performance.now())));
     });
   await p.goto(`http://127.0.0.1:${server.address().port}${page}`);
-  await p.waitForFunction(() => window.designer, null, { timeout: process.env.SLOW ? 180000 : 45000, polling: 200 });
+  await p.waitForFunction(() => window.designer, null, { timeout: 45000 * patience, polling: 200 });
   const press = async (text) => {
     const q = p.locator('button:visible', { hasText: new RegExp(`^${text}$`) }).first();
-    await (touch ? q.tap({ timeout: 5000 }) : q.click({ timeout: 5000 }));
+    await (touch ? q.tap({ timeout: 5000 * patience }) : q.click({ timeout: 5000 * patience }));
   };
   // the clothes that the design names are on, and nobody works on them
   const settled = (more = 0, most = 20000) =>
     p
-      .waitForFunction(() => designer.wear.id === designer.design.wear && !designer.wear.busy && !designer.wear.wardrobe.mending, null, { timeout: most })
+      .waitForFunction(() => designer.wear.id === designer.design.wear && !designer.wear.busy && !designer.wear.wardrobe.mending, null, { timeout: most * patience })
       .then(() => p.waitForTimeout(more));
   const now = () =>
     p.evaluate(() => {
@@ -152,7 +153,7 @@ try {
         return [box.left + (((along(v.right) / deep / v.t / v.wide + v.cx + 1) / 2) * box.width), box.top + (((1 - along(v.up) / deep / v.t - v.cy) / 2) * box.height)];
       });
       await send('touchStart', [cx, cy]);
-      await p.waitForFunction(() => designer.wear.wardrobe.clothes.held, null, { timeout: 20000, polling: 300 }).catch(() => {});
+      await p.waitForFunction(() => designer.wear.wardrobe.clothes.held, null, { timeout: 20000 * patience, polling: 300 }).catch(() => {});
       for (let k = 1; k < 5; k++) await send('touchMove', [cx + 10 * k, cy]);
       const held = await holds();
       await send('touchEnd');
@@ -230,7 +231,7 @@ try {
     });
     for (const [wear, name, far] of [['sports', 'leggings', 0.4], ['sundress', 'a skirt', Infinity]]) {
       await p.evaluate((wear) => designer.on.wear(wear), wear);
-      await p.waitForFunction((wear) => designer.wear.id === wear && !designer.wear.busy, wear, { polling: 200, timeout: 60000 });
+      await p.waitForFunction((wear) => designer.wear.id === wear && !designer.wear.busy, wear, { polling: 200, timeout: 60000 * patience });
       await p.evaluate(() => pictures(20));
       const a = await p.evaluate(() => (designer.on.does('Twirl'), pictures(160))),
         b = await p.evaluate(() => pictures(90));
@@ -245,7 +246,7 @@ try {
     const { context, p, wrong, settled, now } = await visit(560, 640, false),
       shot = (name) => folder && p.screenshot({ path: path.join(folder, `nedo_${name}.png`) }),
       works = () => p.evaluate(() => designer.wear.wardrobe.works),
-      takes = (what) => p.waitForFunction((what) => designer.wear.wardrobe.works === what, what, { timeout: 60000, polling: 100 }).then(() => true, () => false), // prettier-ignore
+      takes = (what) => p.waitForFunction((what) => designer.wear.wardrobe.works === what, what, { timeout: 60000 * patience, polling: 100 }).then(() => true, () => false), // prettier-ignore
       pictures = (n) => p.evaluate((n) => new Promise((go) => (function next(k) { k ? requestAnimationFrame(() => next(k - 1)) : go(); })(n)), n); // prettier-ignore
     await settled(500);
     say((await works()) !== 'nedo', 'NeDO: not at once');
