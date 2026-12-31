@@ -28,7 +28,7 @@ await new Promise((go) => server.on('listening', go));
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
-  args: ['--headless=new', '--no-sandbox', '--disable-accelerated-2d-canvas', '--enable-unsafe-webgpu', '--enable-features=Vulkan', ...(process.env.FLAGS?.split(' ') || [])],
+  args: ['--headless=new', '--no-sandbox', '--disable-accelerated-2d-canvas', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--disable-gpu-watchdog', ...(process.env.FLAGS?.split(' ') || [])],
 });
 try {
   const cover = asked === 'cover',
