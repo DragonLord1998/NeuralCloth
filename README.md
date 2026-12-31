@@ -130,6 +130,14 @@ points, faces, garment = clothes.folded(spare=10, size=0.015)  # 10 percent of f
 
 For the bodycon dress on Alex and Sam that is about 50,000 points and takes some seconds on a processor. The idea is from "Wrinkle Meshes" by Müller and Chentanez (2010). How much fabric is too much, and where, is said by hand (`bottom`, `top`): it does not follow from the simulation yet, and it is not made for pictures of a movement or for the web page.
 
+**Folds in the web page.** What is simulated there has a point about every 3 cm, 1,000 to 3,000 in an outfit, so it can only be squeezed where real fabric would fold: around the hips of loose trousers by up to 10 percent. [`js/folds.js`](js/folds.js) turns what is squeezed into folds. It lays a finer fabric over the simulated one, with a point about every 4 mm: 65,000 in the dress, 123,000 in shirt and jeans. It does so in two layers, first wide folds, then small ones on top. Every fine point has one number, how high it stands above the smooth fabric, so nothing can get tangled, and folds stay where they are from picture to picture. Folds run the way the fabric is pulled. How wide and deep they get, and how much squeezing a fabric takes before it folds, is set for each of the 17 fabrics by eye, against pictures; it is not measured. The idea is again from "Wrinkle Meshes", the round surface from "Curved PN Triangles" by Vlachos and others (2001).
+
+What it does not do: the folds do not touch each other or push the body, a fold stands up at most 3 cm, and where one garment lies over another, the lower one gets no folds that stand up and the upper one none that go down, so that nothing comes through. How long it takes on a phone has not been measured yet.
+
+**A pull goes on through the fabric.** Real threads hardly give way: whoever pulls a shirt at one place pulls the rest of it along, and its sides draw in. The numbers for stretch are soft here, so with them alone a finger drew out one place like rubber. Now every fabric gives by its share and is taut after that: 2 % for denim and satin, 2.5 % for other woven ones, 12 % for jersey, 22 % for rib. It gets longer beyond that only as far as it gets narrower. These shares are set by judgement, not measured. Only the solver of this page does it: the one in Python and NeDO still have the soft numbers alone.
+
+**In a fast turn** what lies close to the body goes round with it, and a skirt flies out. Before, leggings wound themselves round the legs, and a dress jumped back to its place in the middle of the turn. At the end of two fast rounds up to 6 % of the triangles of a skirt are drawn out to twice their size for a moment.
+
 ## Completed
 
 - [x] Recipes that name places on the body instead of centimetres, so that one file fits everybody: T-shirt, tank top, shirt, trousers, shorts, skirt, dress, hoodie, dungarees, and the six of the picture below. How to write one: [docs/recipes.md](docs/recipes.md)
@@ -160,7 +168,9 @@ Next:
 
 - [ ] Draw and sew garments of your own in the browser
 - [ ] Skirts and dresses that stay down while somebody sits
-- [ ] Small folds in the web page
+- [x] Small folds in the web page
+- [x] Threads that go taut: a pull at one place draws in the rest
+- [x] In the cloth designer: fabric to grab and pull, and a body whose flesh moves under the clothes
 - [ ] The cloth designer tried on a real iPhone and iPad, and in Firefox
 
 The full list, brought up to date with every change: [Roadmap.md](Roadmap.md).

@@ -119,12 +119,30 @@ try {
       const wire = await context.newCDPSession(p),
         send = (type, ...at) => wire.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) }),
         x = device === 'iPhone' ? 200 : 380,
+        beside = 24,
         was = (await now()).eye;
-      await send('touchStart', [x, 300]);
-      for (let k = 1; k < 7; k++) await send('touchMove', [x + 14 * k, 300]);
+      await send('touchStart', [beside, 300]);
+      for (let k = 1; k < 7; k++) await send('touchMove', [beside + 14 * k, 300]);
       await send('touchEnd');
       const turned = (await now()).eye;
-      say(Math.abs(turned.yaw - was.yaw) > 0.3 && turned.far === was.far, `${device}: one finger turns`);
+      say(Math.abs(turned.yaw - was.yaw) > 0.3 && turned.far === was.far, `${device}: one finger beside them turns`);
+      const holds = () => p.evaluate(() => designer.wear.wardrobe.clothes.held);
+      const [cx, cy] = await p.evaluate(() => {
+        // where the middle of the clothes is on the page
+        const { room, wear, figure } = designer,
+          v = room.last,
+          at = figure.where('hips').map((q, i) => q + [0, 0.12, 0][i] - v.eye[i]),
+          along = (w) => at.reduce((s, q, i) => s + q * w[i], 0),
+          deep = along(v.ahead),
+          box = room.canvas.getBoundingClientRect();
+        return [box.left + (((along(v.right) / deep / v.t / v.wide + v.cx + 1) / 2) * box.width), box.top + (((1 - along(v.up) / deep / v.t - v.cy) / 2) * box.height)];
+      });
+      await send('touchStart', [cx, cy]);
+      await p.waitForFunction(() => designer.wear.wardrobe.clothes.held, null, { timeout: 20000, polling: 300 }).catch(() => {});
+      for (let k = 1; k < 5; k++) await send('touchMove', [cx + 10 * k, cy]);
+      const held = await holds();
+      await send('touchEnd');
+      say(held && Math.hypot(...held.to.map((q, i) => q - held.from[i])) > 0.02 && !(await holds()), `${device}: one finger on the clothes pulls at them, and lets go`);
       await send('touchStart', [x - 30, 300], [x + 30, 300]);
       for (let k = 1; k < 7; k++) await send('touchMove', [x - 30 - 9 * k, 300], [x + 30 + 9 * k, 300]);
       await send('touchEnd');

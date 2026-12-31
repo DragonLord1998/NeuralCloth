@@ -325,6 +325,14 @@ function buttons() {
 
 // One finger or the mouse turns, two fingers come closer and move the picture, as in the character creator. Whoever begins on the clothes
 // pulls at them
+function hint(shown) {
+  const had = 'neuralcloth.pulled';
+  try {
+    if (!shown) localStorage.setItem(had, '1');
+    else if (localStorage.getItem(had)) return;
+  } catch {}
+  $('#hint').hidden = !shown;
+}
 function hands() {
   const down = new Map();
   let pull = null; // { id, at: the place of the fabric that is held, far: how far it is from the eye }, or only { id } until it is known whether there is fabric
@@ -349,6 +357,7 @@ function hands() {
     if (!at) return void (pull = null);
     mine.deep = at.reduce((s, v, i) => s + (v - from[i]) * room.last.ahead[i], 0);
     canvas.style.cursor = 'grabbing';
+    hint(false);
   };
   const pair = () => {
     const [a, b] = [...down.values()];
@@ -425,6 +434,7 @@ async function start() {
   layout();
   await show();
   say('');
+  hint(true); // until they have pulled once
   window.designer = { room, figure, wear, panel, on, get design() { return design; }, nearTo }; // for the tests
 }
 start().catch((e) => {

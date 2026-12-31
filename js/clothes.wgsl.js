@@ -19,7 +19,7 @@ const POS = 0u; const OLD = N; const AIM = 2u * N; const VEL = 3u * N; const HEL
 const RAW = 0u; const OUT = B; const WAS = 2u * B; const NOW = 3u * B; const DENT = 4u * B; const FEEL_A = 5u * B; const FEEL_B = 6u * B; const LIMB_AT = 7u * B; const SCOUT_AT = LIMB_AT + L; const BALL = SCOUT_AT + SCOUTS_;
 const PUSH = 0u; const NEXT_TO = 9u * N; const LOAD = 10u * N; const LIES = LOAD + 5u * U; const HEAD = LIES + 1u; const LONG = HEAD + 2u * BOXES; const SAFE = LONG + 2u; const AIR_AT = SAFE + 1u; const PART_OF = AIR_AT + 4u * AIR_WIDE * AIR_WIDE * AIR_WIDE; const COVERED = PART_OF + N; const CHECKED = COVERED + B; const WAITED = CHECKED + 3u; const TO_GO = WAITED + 1u; const SLIPS = TO_GO + 1u;
 const NEAR_AT = 0u; const MANY_VT = N; const VT = 2u * N; const MANY_EE = VT + VT_MOST * N; const EE = MANY_EE + E;
-const GAP = 2e-5; const CLOSE = 0.001; const HARD = 2.0; const HOLDS = 6400.0; const ASIDE = 0.01; const ALONG = 0.06; const WRONG = 0.012; const LONG_ONE = 0.045; const ASTRAY = 0.04; const WIDE = 0.03; const TUCKED = 0.007; const CATCHES = 12.0; const FORCE = 1e5; const STIFF = 64.0; const FAR = 1e6; const TINY = 1e9;
+const GAP = 2e-5; const CLOSE = 0.001; const HARD = 2.0; const HOLDS = 6400.0; const ASIDE = 0.01; const ALONG = 0.06; const WRONG = 0.012; const LONG_ONE = 0.045; const ASTRAY = 0.04; const WIDE = 0.03; const TUCKED = 0.007; const TAUTENS = 30.0; const NARROWS = 0.6; const SLIM = 0.8; const CATCHES = 12.0; const FORCE = 1e5; const STIFF = 64.0; const FAR = 1e6; const TINY = 1e9;
 struct Frame {
   dt: f32, whole: f32, from_: f32, to: f32,
   wind: vec3f, first: u32,
@@ -167,14 +167,16 @@ fn side(i: u32, p: vec3f) -> f32 {
 }
 // how far beyond that it is, to the side of the limb and along it
 struct Astray { side: vec3f, along: vec3f }
+// 1 for what lies close to somebody who whirls round, 0 for a skirt that hangs free, and for everybody else
+fn whirled(i: u32) -> f32 { return f.slack.z * (1 - smoothstep(0.03, 0.10, X[PLACE + i].w)); }
 fn astray(i: u32, p: vec3f, u: f32) -> Astray {
   if (X[SLIDE + i].w == 1) { return Astray(p - X[HOME + i].xyz, vec3f(0)); }
   let d = p - mix(X[PLACE_WAS + i].xyz, X[PLACE + i].xyz, u); let wide = X[PLACE + i].w; let a = X[AXIS + i].xyz; let l = dot(d, a); let r = d - a * l; let far = length(r);
-  let over = far - (ASIDE + 2 * wide); let more = abs(l) - (ALONG + 2 * wide);
+  let over = far - (ASIDE + 2 * wide); let more = abs(l) - (mix(ALONG, ASIDE, whirled(i)) + 2 * wide);
   return Astray(r / max(far, 1e-9) * max(over, 0), a * sign(l) * max(more, 0));
 }
 fn hold_(s: ptr<function, Sum>, i: u32, p: vec3f) {
-  let q = astray(i, p, f.to); let k = HOLDS * mass(i);
+  let q = astray(i, p, f.to); let k = HOLDS * (1 + 60 * whirled(i)) * mass(i);
   if (any(q.side != vec3f(0))) { (*s).g += k * q.side; add(s, unit(q.side), k); }
   if (any(q.along != vec3f(0))) { (*s).g += k * q.along; add(s, unit(q.along), k); }
 }
@@ -264,6 +266,8 @@ fn pierced(i: u32, p: vec3f, near: u32) -> bool {
   let p = X[POS + i].xyz; var v = X[VEL + i].xyz;
   let tight = X[WAY + i].w;  // belts, elastic and snug fabric hold on to the skin
   v = mix(v, X[SLIDE + i].xyz / f.dt, tight * (1 - exp(-CLING * f.dt)));
+  // Whoever whirls round takes along what lies on them, or trousers would wind themselves round the legs; a skirt that hangs free flies out
+  v = mix(v, limbWay(i) / f.dt, whirled(i));
   let z = S[ZIP_OF + i];  // an open zip falls apart, a closed point that gapes is pressed open
   if (z > 0) {
     let q = (z - 1) / 2; let side = (z - 1) % 2; let other = S[PAIR + 2 * q + 1 - side];
@@ -698,6 +702,14 @@ fn stretch(s: ptr<function, Sum>, k: u32) {
   // drawn out, it also resists being bent out of its plane
   let out = f1 * w.x - f0 * w.y;
   if (p > 0) { add(s, m, area * p * dot(out, out) / r); }
+  // drawn out so far that its threads are taut, and only by getting narrower does it get any longer: see tautOf in clothes.js
+  let half_ = (dot(f0, f0) + dot(f1, f1)) / 2; let diff = (dot(f0, f0) - dot(f1, f1)) / 2 + 1e-9; let both = dot(f0, f1); let apart = sqrt(diff * diff + both * both);
+  let long_ = sqrt(half_ + apart); let wide_ = sqrt(max(half_ - apart, 0)); let over = long_ + NARROWS * max(wide_, SLIM) - num(TAUT + face);
+  if (over > 0) {
+    let turn = 0.5 * atan2(both, diff); let e = vec2f(cos(turn), sin(turn)); let o = vec2f(-e.y, e.x);  // the pull and across it, in the fabric
+    let d = dot(w, e) * (f0 * e.x + f1 * e.y) / long_ + select(0.0, NARROWS, wide_ > SLIM) * dot(w, o) * (f0 * o.x + f1 * o.y) / max(wide_, SLIM);
+    let k = TAUTENS * mu; (*s).g += area * k * over * d; add(s, d, area * k); (*s).d += vec3f(area * k * over * dot(w, w));
+  }
 }
 fn fold(s: ptr<function, Sum>, k: u32) {
   let q = S[HINGE_OF + k]; let h = q / 4; let corner = q % 4; let o = HINGE + 4 * h; let weight = num(FOLD + h);
@@ -803,11 +815,14 @@ fn loose(i: u32) -> f32 { return clamp(num(SOFT + i) / 0.4, 0.1, 1); }
   w *= P_BROAD + (1 - P_BROAD) * min(room / P_ROOM, 1.0);
   K[FEEL_B + i].x = w; K[FEEL_B + i].y = P_BESIDE * w / max(room, 0.2);
 }
+// Very soft flesh is not pressed in point by point, that would leave lumps between the points of the fabric: there the body itself gives way as a whole, see
+// presses in wardrobe.js
 @compute @workgroup_size(16) fn pressThree(@builtin(global_invocation_id) g: vec3u) {
   let u = g.x; if (u >= U) { return; } let i = S[UNDER + u]; let me = K[FEEL_A + i]; let b = K[FEEL_B + i]; var out = 0.0;
   for (var k = 0u; k < FELT; k++) { out += K[FEEL_B + S[FEELS + FELT * u + k]].y * num(FELT_BROAD + FELT * u + k); }
   let q = me.x / P_FREE; out *= loose(i) / (1 + q * q);
-  let tight = clamp((me.z - restLoad()) / P_HUG, 0, 1); let goal = b.x - P_SWELL * tanh(out / P_SWELL) + me.w * tight * loose(i);
+  let tight = clamp((me.z - restLoad()) / P_HUG, 0, 1); let mine = 1 - 0.75 * smoothstep(0.45, 0.75, num(SOFT + i));
+  let goal = mine * b.x - mine * P_SWELL * tanh(out / P_SWELL) + me.w * tight * loose(i);
   let k = 1 - exp(-f.since / P_LAG); let d = K[DENT + i];
   K[DENT + i] = vec4f(d.x + (goal - d.x) * k, d.y + (tight - d.y) * k, d.z + (b.z - d.z) * k, d.w);
 }

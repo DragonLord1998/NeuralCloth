@@ -252,6 +252,36 @@ function restOf(p, own, tighter, share) {
   return out;
 }
 
+// Threads hardly give way. The numbers for stretch are soft, so that folds come easily and a few sweeps are enough, and with them alone a pull would draw one
+// place out like rubber and leave the rest alone. So every fabric gives by this share, and then it is taut: whoever pulls on, pulls the rest along
+const GIVES = { jersey: 0.12, rib: 0.22, knit: 0.18, fleece: 0.12, neoprene: 0.12, velvet: 0.06, leather: 0.02, canvas: 0.015, denim: 0.02, satin: 0.02, felt: 0.03 };
+const WOVEN = 0.025,
+  NARROWS = 0.6, // and it can get longer by as much more as it gets narrower, times this: fabric that is pulled draws in at its sides
+  SLIM = 0.8, // but no more once it is so narrow
+  SITS_SO = 0.01; // where it is drawn out more as it is worn, it is taut from there on
+function tautOf(p, rest) {
+  const { x, faces, layer, about } = p,
+    of = {},
+    out = new Float32Array(faces.length / 3);
+  for (const [name, , a] of about.parts) {
+    const v = p.shown[3 * a],
+      i = p.finer_start ? p.finer_from[p.finer_start[v]] : v;
+    if (layer[i] !== undefined) of[layer[i]] ??= GIVES[name] ?? WOVEN;
+  }
+  for (let k = 0; k < out.length; k++) {
+    const [a, b, c] = [0, 1, 2].map((q) => 3 * faces[3 * k + q]),
+      [d, s, e] = rest.subarray(4 * k, 4 * k + 3),
+      u = [0, 1, 2].map((q) => x[b + q] - x[a + q]),
+      f = u.map((v) => v * d),
+      g = u.map((v, q) => v * s + (x[c + q] - x[a + q]) * e),
+      half = (dot(f, f) + dot(g, g)) / 2,
+      apart = Math.hypot((dot(f, f) - dot(g, g)) / 2, dot(f, g));
+    const now = Math.sqrt(half + apart) + NARROWS * Math.max(Math.sqrt(Math.max(half - apart, 0)), SLIM);
+    out[k] = Math.max(1 + NARROWS + (of[layer[faces[3 * k]]] ?? WOVEN), now + SITS_SO);
+  }
+  return out;
+}
+
 // a garment is off when more than this share of its points is far from their place, or of its triangles drawn out to twice their size, or when threads run
 // through fabric more than this often
 const OFF = { astray: 0.04, drawn: 0.03, crossed: 10, stretched: 0.015, spikes: 0.002, there: 0.01 }; // the last three: drawn out in movement, at rest, and
@@ -581,6 +611,7 @@ function* tablesOf(p, snug) {
     ),
     area: p.area.map((a, k) => a + p.stretch[k]),
     rest,
+    taut: tautOf(p, rest),
     ...limbsOf(p, about.hands || []),
     free_skin: p.free,
     face_row: faceRow,
@@ -815,6 +846,24 @@ export async function createClothes(device, prepared, options = {}) {
     if (keep) were = are;
     return far;
   }
+  // the same for soft flesh, which swings on when the bones have come to rest: how far it has gone on them since the last picture
+  const swings = Uint32Array.from({ length: b }, (_, i) => i).filter((i) => p.soft[i] > 0.45).map((i) => 3 * p.pick[i]);
+  let swung = null;
+  function sways(offset) {
+    if (!(offset instanceof Float32Array)) return (swung = null) || 0;
+    const now = new Float32Array(3 * swings.length);
+    let far = 0;
+    for (let k = 0; k < swings.length; k++) {
+      let d = 0;
+      for (let q = 0; q < 3; q++) {
+        now[3 * k + q] = offset[swings[k] + q];
+        if (swung) d += (now[3 * k + q] - swung[3 * k + q]) ** 2;
+      }
+      far = Math.max(far, d);
+    }
+    swung = now;
+    return Math.sqrt(far);
+  }
   let hipsWere = null;
   const rods = (about.hands || []).map((h) => rodOf(p, h)),
     rodEnds = (bones) => rods.map(({ bone, from, to }) => [from, to].map((a) => [0, 1, 2].map((r) => dot4(bones, 12 * bone + 4 * r, a, 0)))); // both ends of both hands
@@ -909,7 +958,7 @@ export async function createClothes(device, prepared, options = {}) {
             return;
           }
           // With both arms up there may be no better place to go to, and in a twirl a skirt is meant to be somewhere else. Without NeDO it would tangle there
-          if (there >= OFF.there || lands || high > 1.04 || (rides && whirls > 0)) return;
+          if (there >= OFF.there || lands || high > 1.04 || whirls > 0) return;
           if (over) {
             shaken = sat = false;
             [trouble, patience, tries] = [0, 1, 0];
@@ -942,6 +991,7 @@ export async function createClothes(device, prepared, options = {}) {
     tighter = now;
     const rest = restOf(p, own, tighter, share);
     device.queue.writeBuffer(S, 4 * at.rest, rest);
+    device.queue.writeBuffer(S, 4 * at.taut, tautOf(p, rest));
     if (nedo && !nedo.gone) nedo.cut(rest);
     folds?.fits(now);
   }
@@ -1024,7 +1074,8 @@ export async function createClothes(device, prepared, options = {}) {
     before = now;
     if (!onCard) hipsWere = hipBone(bones);
     // fast movements need more steps, and in each step everything that is near is looked for twice
-    const far = onCard ? 0 : travels(bones, hipsGo),
+    const sway = sways(offset),
+      far = onCard ? 0 : travels(bones, hipsGo) + sway,
       looks = Math.ceil(far / work.stride);
     const steps = Math.min(STEPS, Math.max(1, Math.round(dt * work.hz), Math.min(looks, Math.round(dt * work.finest))));
     const rounds = work.rounds || (onCard || looks > Math.round(dt * work.hz) ? 2 : 1);
@@ -1060,6 +1111,7 @@ export async function createClothes(device, prepared, options = {}) {
       f32[o + 143] = goesBack;
       f32[o + 172] = fallen ? 3 : 1e9; // so far drawn out, jammed fabric may slip: only under somebody who lies there
       f32[o + 173] = upright ? 1 : 0;
+      f32[o + 174] = whirls > 0 ? 1 : 0;
       f32.set(
         now.map((v, k) => (v - middle[k]) / dt),
         o + 176,

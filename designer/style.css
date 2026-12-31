@@ -137,3 +137,19 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 #notice.brief b { font-size: 16px; font-weight: 560; }
 #notice.brief p { margin: 2px 0 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+#hint {
+  position: fixed;
+  left: 0;
+  right: var(--beside, 0);
+  top: calc(env(safe-area-inset-top) + 56px);
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #2b3038;
+  opacity: 0.75;
+  pointer-events: none;
+}
+#hint[hidden] {
+  display: none;
+}
