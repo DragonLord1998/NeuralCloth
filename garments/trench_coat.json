@@ -8,6 +8,9 @@
   "neckline": { "collar": 3 },
   "spans": 40,
   "room": {"chest": 1.4, "waist": 1.2, "hip": 1.4, "hem": 2, "sleeves": 1.6, "cuffs": 1},
+  "drawn": [
+    {"kind": "seam", "along": [[9, "hip + 5 cm"], [13, "hip - 9 cm"]], "on": "front", "both": true}
+  ],
   "sewn": [
     { "kind": "belt", "at": "waist", "width": 4, "draw": 12, "colour": "#8a6238" },
     { "kind": "buttons", "at": "front", "every": 9, "colour": "#4a3420", "size": 1.35 },

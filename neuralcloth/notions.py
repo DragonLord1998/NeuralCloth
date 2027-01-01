@@ -38,7 +38,7 @@ def notion(item):
         q["left"] = 1 - float(item["draw"]) / 100
         if not 0.4 <= q["left"] <= 1.05:
             raise Problem(f"{kind}: draw is how many percent it is drawn in, 0 to 60")
-    q.update({k: item[k] for k in ("colour", "every", "metal", "hidden", "size") if k in item})
+    q.update({k: item[k] for k in ("colour", "every", "metal", "hidden", "size", "loops") if k in item})
     q["fixed"] = bool(item.get("fixed"))  # buttons that are only sewn on
     q["opens"] = q["opens"] and not q["fixed"]
     if kind == "elastic":
@@ -273,10 +273,13 @@ def dress_up(trims, q, x, path, twin, whole, spots_at):
         trims.band("cotton", q["colour"], a, 0.0022, 0.003)
     elif kind == "ribbon":
         trims.band("satin", q["colour"], a, q["half"], 0.0016)
-    elif kind in ("seam", "stitch") and "colour" in q:  # thread or piping that is meant to be seen
+    elif q.get("piped"):  # a cord in the seam; thread is drawn from the lines of threads.py
         trims.band("cotton", q["colour"], a, min(q["half"], 0.0012), 0.0016)
     elif kind == "crystals":
         s = spots(a.long, q["every"] / 100)
         trims.add("metal", q["colour"], a, s, disc(0.0026, 0.0024, 6), (0, 0.012 if "edge" in q else 0, 0.0008))
     elif kind == "ruffle":
         trims.ruffle(q["fabric"], q["colour"], a, q["wide"])
+    if "loops" in q:  # for a belt, of the fabric itself: [how many, how high in cm]
+        many, high = q["loops"]
+        trims.add(*q["look"], a, (np.arange(many) + 0.5) / many * a.long, box(0.0055, high / 200, 0.0032, 0.0008), (0, 0, 0.0004))

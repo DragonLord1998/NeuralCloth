@@ -8,6 +8,10 @@
   "neckline": { "collar": 3 },
   "spans": true,
   "room": {"chest": 0.8, "waist": 0.9, "hem": 0.9, "sleeves": 1.2, "cuffs": 0.7},
+  "drawn": [
+    {"kind": "stitch", "at": "front + 1.6 cm"},
+    {"kind": "stitch", "at": "front - 1.6 cm"}
+  ],
   "sewn": [
     {"kind": "stitch", "at": "forearm 77%"},
     { "kind": "buttons", "at": "front", "every": 8 },

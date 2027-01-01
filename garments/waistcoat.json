@@ -8,6 +8,10 @@
   "straps": { "width": 6, "armhole": 0 },
   "spans": 40,
   "room": {"chest": 1.4, "waist": 1.1, "hem": 0.6},
+  "drawn": [
+    {"kind": "seam", "along": [[10.5, "chest - 2 cm"], [9, "waist"], [9.6, "hip + 3 cm"]], "on": "front", "both": true},
+    {"kind": "seam", "along": [[6, "waist - 3 cm"], [14, "waist - 2 cm"]], "on": "front", "both": true}
+  ],
   "sewn": [
     { "kind": "buttons", "at": "front", "every": 6.5, "colour": "#3a2a1c" },
     { "kind": "seam", "at": "sides", "colour": "#b7a684" }

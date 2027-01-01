@@ -8,6 +8,10 @@
   "neckline": { "shape": "v", "front": 17, "back": 2, "side": 8 },
   "spans": 40,
   "room": {"chest": 1.4, "waist": 1.1, "hem": 1.2, "sleeves": 1.5, "cuffs": 1.1},
+  "drawn": [
+    {"kind": "seam", "along": [[7, "hip + 3 cm"], [7, "hip - 2 cm"], [16, "hip - 1.6 cm"], [16, "hip + 3.4 cm"], [7, "hip + 3 cm"]], "on": "front", "both": true},
+    {"kind": "seam", "along": [[10.5, "chest - 2 cm"], [9, "waist"], [9.6, "hip + 3 cm"]], "on": "front", "both": true}
+  ],
   "sewn": [
     { "kind": "buttons", "at": "front", "every": 9, "colour": "#17191d", "size": 1.15 },
     { "kind": "seam", "at": "sides" }

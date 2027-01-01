@@ -189,6 +189,7 @@ What it does not do: the folds do not touch each other or push the body, a fold 
 
 - [x] Recipes that name places on the body instead of centimetres, so that one file fits everybody: T-shirt, tank top, shirt, trousers, shorts, skirt, dress, hoodie, dungarees, and the six of the picture below. How to write one: [docs/recipes.md](docs/recipes.md)
 - [x] Cutting and sewing on the body: necklines, sleeves, legs, hoods, straps, hems, seams
+- [x] Seams where real clothes have them, pockets, yokes, flies and darts, belt loops: every garment hands over where it was sewn, and [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders) draws crease, stitches, thick hems and the grain of denim from it. That changes nothing in how the fabric moves. Corners of pockets are a little uneven, because the points of the fabric are 3 cm apart
 - [x] 17 fabrics, from silk to leather, that weigh, stretch, fold and rub differently
 - [x] Zips, buttons and hooks that open and close; belts, leather straps, elastic and drawstrings that press into the skin
 - [x] Several garments on top of each other, loose ones also tucked into close ones
