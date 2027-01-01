@@ -18,7 +18,7 @@ const like = (far, gives, most, bends, small) => [{ far, gives, most, bends }, {
 const FOLDS = {
   silk: like(2, -0.02, 0.03, 0.2, [3, 0.02, 0.004, 0.38]),
   satin: like(2, -0.1, 0.038, 0.1, [4, 0.03, 0.004, 0.36]),
-  cotton: like(2, -0.08, 0.036, 0.06, [4, 0.025, 0.004, 0.32]),
+  cotton: like(2, -0.08, 0.036, 0.1, [4, 0.025, 0.004, 0.32]),
   linen: like(2, -0.01, 0.025, 0.1, [3, 0.02, 0.005, 0.28]),
   nylon: like(2, -0.005, 0.02, 0.1, [3, 0.015, 0.004, 0.28]),
   jersey: like(2, 0.005, 0.022, 0.2, [4, 0.05, 0.003, 0.38]),
@@ -28,7 +28,7 @@ const FOLDS = {
   wool: like(2, 0.005, 0.022, 0.24, [4, 0.05, 0.003, 0.38]),
   fleece: like(2, 0.015, 0.02, 0.28, [4, 0.08, 0.003, 0.4]),
   knit: like(2, 0.015, 0.02, 0.26, [4, 0.08, 0.003, 0.4]),
-  denim: like(2, 0.01, 0.02, 0.16, [4, 0.05, 0.003, 0.34]),
+  denim: like(2, 0.01, 0.03, 0.14, [4, 0.03, 0.004, 0.34]),
   canvas: like(2, 0.01, 0.02, 0.16, [4, 0.05, 0.003, 0.36]),
   leather: like(2, 0.015, 0.018, 0.2, [4, 0.05, 0.003, 0.36]),
   felt: like(2, 0.04, 0.015, 0.3, [4, 0.1, 0.002, 0.4]),
@@ -298,6 +298,23 @@ function* tables(clothes, cuts, layer) {
     for (const i of list) under[i] = small ? whole : (fabricNear(place(i)) ?? 0);
     yield;
   }
+  // how the fabric is bent as it was cut, over the same distance as `press` looks: metres from a point to the middle of those around it, along its direction
+  const bentAsCut = new Float32Array(n);
+  for (let i = 0; i < n && !layer; i++) {
+    const p = at.subarray(3 * i, 3 * i + 3),
+      from = (j) => [0, 1, 2].map((q) => at[3 * j + q] - p[q]),
+      others = [...reach.subarray(6 * i, 6 * i + 6)].filter((j) => j !== NONE),
+      mid = [0, 0, 0],
+      out = [0, 0, 0];
+    for (const j of others) from(j).forEach((v, q) => (mid[q] += v / others.length));
+    for (let s = 0; s < sizes[i] - (closed[i] ? 0 : 1); s++) {
+      const a = from(ring[RING * i + s]),
+        b = from(ring[RING * i + ((s + 1) % sizes[i])]);
+      for (let q = 0; q < 3; q++) out[q] += a[(q + 1) % 3] * b[(q + 2) % 3] - a[(q + 2) % 3] * b[(q + 1) % 3];
+    }
+    bentAsCut[i] = mid.reduce((sum, v, q) => sum + v * out[q], 0) / (Math.hypot(...out) || 1);
+    if (i % 2000 === 0) yield;
+  }
   const trims = all.subarray(3 * f).map((v) => v - fabric + n),
     out = new Uint32Array(made.length + trims.length);
   out.set(made);
@@ -312,6 +329,7 @@ function* tables(clothes, cuts, layer) {
     rooms,
     twin,
     under,
+    bentAsCut,
     ways,
     faces: out,
     home: at,
@@ -330,12 +348,16 @@ struct Now { fabrics: array<Fabric, ${garments}> }
 @group(0) @binding(5) var<storage, read_write> H: array<f32>;       // how high it stands, twice; and how that bends
 @group(0) @binding(6) var<storage, read_write> D: array<f32>;       // what is drawn
 @group(0) @binding(7) var<storage, read_write> G_: array<f32>;      // as wetness, for its own points
-const N = ${n}u; const RING_AT = 4u * N; const REACH = ${4 + RING}u * N; const LONG = ${10 + RING}u * N; const ROOM = ${16 + RING}u * N; const TWIN = ${18 + RING}u * N; const UNDER = ${19 + RING}u * N; const NONE = ${NONE}u;
+const N = ${n}u; const RING_AT = 4u * N; const REACH = ${4 + RING}u * N; const LONG = ${10 + RING}u * N; const ROOM = ${16 + RING}u * N; const TWIN = ${18 + RING}u * N; const UNDER = ${19 + RING}u * N; const CUT = UNDER + ${trims}u; const NONE = ${NONE}u;
 const FABRIC = ${fabric}u; const TRIMS = ${trims}u; const CUTS = ${cuts}.0; const GAPS = ${fabric + trims}u; const PRESSED = ${2 * fabric + trims}u; const MINE = ${2 * n + trims}u; const CALM = MINE + 6u * N;
 const CREASE = 0.0003;  // metres: threads always give way a little at the same places
 fn unit(v: vec3f) -> vec3f { return v / max(length(v), 1e-9); }
 fn at_(i: u32) -> vec3f { return vec3f(from_[6 * i], from_[6 * i + 1], from_[6 * i + 2]); }
 fn looks(i: u32) -> vec3f { return vec3f(from_[6 * i + 3], from_[6 * i + 4], from_[6 * i + 5]); }
+// 1 where there is room for folds, 0 on the skin: what lies close has none, however much fabric there is, unless it is creased, see press
+fn free(i: u32) -> f32 { return smoothstep(0.018, 0.05, B[2 * i].w); }
+// 1 in a crease of tight fabric: there the fabric bends sharper
+fn creased(i: u32) -> f32 { let o = MINE + 6 * i; return smoothstep(0.03, 0.12, G_[o] + G_[o + 1] + G_[o + 2]) * (1 - free(i)); }
 fn crease(i: u32) -> f32 { return CREASE * (fract(sin(f32(i % 65521u) * 12.9898) * 43758.547) - 0.5); }
 fn hold(a: vec3f, b: vec3f, n: vec3f) -> vec3f { return (2 * a + b - dot(b - a, n) * n) / 3; }
 // round, not in facets: as "Curved PN Triangles" by Vlachos and others, 2001
@@ -353,16 +375,19 @@ fn hold(a: vec3f, b: vec3f, n: vec3f) -> vec3f { return (2 * a + b - dot(b - a, 
   G_[i] = u * wetness[a] + v * wetness[b] + z * wetness[c];
 }
 // Which way the simulated fabric is pushed together, and how much: a tensor E, so that a thread of length d along it has d E d less room (squared) than it is
-// long. As a mean over what lies around, or folds would show the triangles that are simulated and not the pull of the fabric
+// long. As a mean over what lies around, or folds would show the triangles that are simulated and not the pull of the fabric.
+// Tight fabric stays smooth, but not in the hollow of a knee or at a raised thigh. There the simulated fabric is bent other than it was cut, by 4 to 9 mm over
+// 3 cm, and that tells best where a fine simulation has folds, better than how much it is pushed together
 @compute @workgroup_size(64) fn press(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; } let long_ = now.fabrics[(T[4 * i + 3] >> 8) & 255].long; let p = B[2 * i].xyz; let n = B[2 * i + 1].xyz;
-  var on = vec3f(0); var off = vec3f(0); var many = 0.0;
+  var on = vec3f(0); var off = vec3f(0); var mid = vec3f(0); var many = 0.0;
   for (var s = 0u; s < 6; s++) {
     let j = T[REACH + 6 * i + s]; if (j == NONE) { break; } let long = bitcast<f32>(T[LONG + 6 * i + s]) * long_; let d = B[2 * j].xyz - p; let l = max(dot(d, d), 1e-9);
-    let e = clamp(long * long / l - 1, -0.3, 0.5) / l; on += e * d * d; off += e * vec3f(d.x * d.y, d.y * d.z, d.z * d.x); many += 1;
+    let e = clamp(long * long / l - 1, -0.3, 0.5) / l; on += e * d * d; off += e * vec3f(d.x * d.y, d.y * d.z, d.z * d.x); mid += d; many += 1;
   }
   many = max(many, 1); on /= many; off /= many; let all = on.x + on.y + on.z;
   on = 4 * on - all * (1 - n * n); off = 4 * off + all * vec3f(n.x * n.y, n.y * n.z, n.z * n.x);
+  let much = mix(3 * smoothstep(0.004, 0.009, abs(dot(mid / many, n) - bitcast<f32>(T[CUT + i]))), 1, free(i)); on *= much; off *= much;
   let o = MINE + 6 * i; G_[o] = on.x; G_[o + 1] = on.y; G_[o + 2] = on.z; G_[o + 3] = off.x; G_[o + 4] = off.y; G_[o + 5] = off.z;
 }
 fn around(i: u32, was: u32, to: u32) {
@@ -388,10 +413,10 @@ const HANGS = 0.03;
     most = max(most, f[s]); least = min(least, f[s]); low = min(low, e[s]); many++;
   }
   var sum = 0.0; var along = 0.0; var weighs = 1e-6; let spare = 2 * max(like.gives, 0) + max(low, 0);
-  let free = smoothstep(0.018, 0.05, B[2 * i].w);  // what lies close on the body has no room for folds, however much fabric there is
+  let room = free(i); let steep = mix(0.05, 0.25, room);  // in a crease not too steep, or it looks like crumpled paper
   let apart = max(most - least, 0.01);
   for (var s = 0u; s < many; s++) {
-    let j = T[REACH + 6 * i + s]; let step = h - H[j]; let side = (f[s] - least) / apart; let more = clamp(e[s] - spare + 2 * max(-like.gives, 0) * free * side * side * side * side, 0, 0.25) * free * l[s];
+    let j = T[REACH + 6 * i + s]; let step = h - H[j]; let side = (f[s] - least) / apart; let more = clamp(e[s] - spare + 2 * max(-like.gives, 0) * room * room * side * side * side * side, 0, steep) * l[s];
     sum += tanh(clamp((step + crease(i) - crease(j)) / 2e-4, -20.0, 20.0)) * sqrt(more) - step;
     var pull = clamp((most - f[s]) / apart, 0, 1); pull *= pull; pull *= pull; along -= pull * step; weighs += pull;
   }
@@ -407,10 +432,11 @@ fn curve(i: u32) -> f32 {
   return dot(sum / max(f32(many), 1) - B[2 * i].xyz, B[2 * i + 1].xyz);
 }
 @compute @workgroup_size(64) fn bend(@builtin(global_invocation_id) g: vec3u) { let i = g.x; if (i < N) { H[2 * N + i] = bent(i, N) + curve(i); } }
+fn stiff(i: u32, bends: f32) -> f32 { return H[N + i] - bends * (1 - ${layer ? 0.3 : 0.7} * creased(i)) * bent(i, 2 * N); }
 @compute @workgroup_size(64) fn even(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; } let like = now.fabrics[(T[4 * i + 3] >> 8) & 255];
   let up = bitcast<f32>(T[ROOM + 2 * i]) * like.most; let down = bitcast<f32>(T[ROOM + 2 * i + 1]) * like.most;
-  var h = H[N + i] - like.bends * bent(i, 2 * N); let j = T[TWIN + i]; if (j != NONE) { h = 0.5 * (h + H[N + j] - like.bends * bent(j, 2 * N)); }
+  var h = stiff(i, like.bends); let j = T[TWIN + i]; if (j != NONE) { h = 0.5 * (h + stiff(j, like.bends)); }
   H[i] = clamp(${layer ? '0.99' : '0.97'} * h, -min(down, B[2 * i].w), up);  // folds, not dents: in the mean it stays where the simulated fabric is
 }
 fn shown(i: u32) -> vec3f { return vec3f(D[6 * i], D[6 * i + 1], D[6 * i + 2]); }
@@ -450,8 +476,8 @@ async function createLayer(device, clothes, layer) {
     made.push(q);
     return q;
   };
-  const T = buffer(4 * ((19 + RING) * n + trims), use.STORAGE | use.COPY_DST, 'folds: tables');
-  [t.corner, t.ring, t.reach, t.reachLong, t.rooms, t.twin, t.under].reduce((o, a) => (device.queue.writeBuffer(T, o, a), o + a.byteLength), 0);
+  const T = buffer(4 * ((20 + RING) * n + trims), use.STORAGE | use.COPY_DST, 'folds: tables');
+  [t.corner, t.ring, t.reach, t.reachLong, t.rooms, t.twin, t.under, t.bentAsCut].reduce((o, a) => (device.queue.writeBuffer(T, o, a), o + a.byteLength), 0);
   const B = buffer(32 * n, use.STORAGE, 'folds: smooth'),
     H = buffer(12 * n, use.STORAGE | use.COPY_SRC, 'folds: how high'),
     D = buffer(24 * (n + trims), use.STORAGE | use.VERTEX | use.COPY_SRC, 'folds: drawn'),
