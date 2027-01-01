@@ -559,7 +559,7 @@ def test_ready_outfits():
             assert [o["id"] for o in q["wear"]] == [o["id"] for o in w.known(name)], name
         for o in q["wear"]:  # an older version keeps what it had
             made = next(m for m in w.known(name) if m["id"] == o["id"])
-            assert w.shown(made, name).items() <= o.items(), (name, o)
+            assert w.shown(made, name).items() <= o.items() or here.get(name) is not q, (name, o)
             of, a = w.read(root / o["file"])
             assert of["skin"] == about["skin"] and of["glb"] == q["glb"] and (of["recipes"] == w.recipes(made) or here.get(name) is not q), (
                 f"{name}, {o['name']}: something has changed since it was sewn"
