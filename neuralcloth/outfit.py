@@ -15,6 +15,7 @@ from .body import Body
 from .cut import FINE, MOST, cut
 from .fabrics import fabric
 from .notions import Trims, dress_up
+from .threads import piped, threads
 from .sew import join, sew
 
 DETAIL = {"fine": 0.013, "normal": FINE, "coarse": 0.032}  # metres between the points of the fabric
@@ -151,6 +152,9 @@ class Clothes:
             if self.finer is not None:
                 weave = lambda p: np.r_[np.column_stack((p[:-1], half(p[:-1], p[1:]))).ravel(), p[-1]]
                 a, b = weave(a), weave(b)
+            r = self.recipes[S.layer[q["path"][0]]]
+            cloth = r.get("fabric", "cotton")
+            q |= dict(piped=piped(q, cloth), look=(cloth, r.get("colour") or fabric(cloth)["colour"]))
             dress_up(self.trims, q, x, a, b, q["whole"], q["spots"])
         self.shown = f  # the faces of the fabric alone
         self.parts = []
@@ -174,6 +178,7 @@ class Clothes:
                 few.append((name, colour, a, b))
                 self.prints.append(p)
         self.parts = few
+        self.threads = threads(self)
         size = self.size / (2 if self.smooth else 1)  # between its points a triangle cuts the corner of a round limb
         own = (
             S.layer

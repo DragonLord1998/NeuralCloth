@@ -5,8 +5,14 @@
   "colour": "#2f4a6b",
   "covers": { "from": "waist - 3 cm", "legs": "shin 90%" },
   "room": {"waist": 0.3, "hip": 0.3, "thigh": 0.5, "knee": 0.9, "ankle": 1.4},
+  "drawn": [
+    {"kind": "stitch", "along": [[2.6, "waist - 5 cm"], [2.6, "hip + 1 cm"], [2.0, "hip - 1 cm"], [0.4, "hip - 2.6 cm"]], "on": "front"},
+    {"kind": "stitch", "along": [[6.8, "waist - 5 cm"], [7.1, "waist - 7.4 cm"], [8.2, "waist - 9.2 cm"], [10, "waist - 10.4 cm"], [12.2, "waist - 11 cm"], [15, "waist - 11.2 cm"]], "on": "front", "both": true},
+    {"kind": "stitch", "along": [[15.5, "hip + 8.4 cm"], [0, "hip + 5 cm"]], "on": "back", "both": true},
+    {"kind": "stitch", "along": [[3.6, "hip + 3 cm"], [11.6, "hip + 3.6 cm"], [11.2, "hip - 6.4 cm"], [7.6, "hip - 9 cm"], [4, "hip - 7 cm"], [3.6, "hip + 3 cm"]], "on": "back", "both": true}
+  ],
   "sewn": [
     { "kind": "belt", "at": "waist - 5 cm", "width": 3.4, "draw": 6 },
-    { "kind": "seam", "at": "sides" }
+    { "kind": "seam", "at": "sides", "colour": "#d08a3c" }
   ]
 }

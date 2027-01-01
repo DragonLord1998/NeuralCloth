@@ -65,9 +65,22 @@ Every entry of `sewn` has a `kind` and a place `at`.
 | `belt` | the same, stiffer, with a buckle in front; also `metal` for its colour |
 | `strap` | a leather strap |
 | `seam`, `stitch` | makes the fabric stiffer along the line; with a `colour` one sees its thread |
+| `seam`, `stitch`: `"hidden": true` | only stiffer, nothing to see |
 | `ribbon` | a flat band of `width` cm |
 | `crystals` | small shining stones, one every `every` cm |
 
 `at` is one of `front`, `back`, `front + 6 cm` (to the character's left), `sides`, `over the shoulders` (from the back over both shoulders to the front), `top`, `hem`, `cuffs`, or any place from the table above, for a line around the body or both limbs. Lines that run up and down may have `from` and `to`. `"on": "front"` or `"back"` keeps only that half of a line. Instead of `at`, `"along": [[10, "chest"], [7, "waist"], [12, "hem"]]` goes from place to place, from the top down: cm to the character's left and a height; it runs in front or, with `"on": "back"`, behind, and with `"both": true` on both sides of the middle. `colour` and, for things that open, `open` (0 to 1) can be added.
 
 Every outer edge is hemmed without being told.
+
+`elastic` may have `"loops": [6, 3.4]`: so many belt loops of the garment's own fabric, so many cm high.
+
+## Only drawn
+
+Sides, shoulders, armholes, sleeves, collar, inseam and crotch have seams without being told. More of them go into `"drawn"`, a list like `sewn` of `seam` and `stitch` only. They change nothing in how the fabric moves, so they cost nothing there and may lie as they like. With `"along"` they may go back up and round a corner, which those of `sewn` cannot: a back pocket of jeans is
+
+```json
+{"kind": "stitch", "along": [[3.6, "hip + 3 cm"], [11.6, "hip + 3.6 cm"], [11.2, "hip - 6.4 cm"], [7.6, "hip - 9 cm"], [4, "hip - 7 cm"], [3.6, "hip + 3 cm"]], "on": "back", "both": true}
+```
+
+The thread has the first `colour` that a `seam` or `stitch` of `sewn` names, else one close to the fabric. On stretchy and shiny fabrics a seam with a colour is a cord, as before.

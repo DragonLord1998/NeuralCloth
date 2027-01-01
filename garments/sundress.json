@@ -12,6 +12,9 @@
   "spans": true,
   "snug": -4,
   "edges": {"neck": {"ruffle": 1.1}, "hem": {"ruffle": 2.2}},
+  "drawn": [
+    {"kind": "seam", "at": "waist + 0.4 cm"}
+  ],
   "sewn": [
     {"kind": "elastic", "at": "waist + 1.2 cm", "draw": 12},
     {"kind": "elastic", "at": "waist + 4.5 cm", "on": "back", "width": 1, "draw": 10},

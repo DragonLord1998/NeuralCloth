@@ -26,7 +26,7 @@ function partsIn(sewn, look) {
   for (const piece of piecesOf(sewn)) {
     const { fabric, colour, pattern, colour2, size } = { ...piece.as, ...look[piece.key] };
     for (const i of piece.parts) {
-      if (piece.garment) parts[i] = [fabric, colour, parts[i][2], parts[i][3], ...(pattern ? [{ pattern, colour2, size }] : [])];
+      if (piece.garment) parts[i] = [fabric, colour, parts[i][2], parts[i][3], pattern ? { pattern, colour2, size } : null, parts[i][5]];
       else if (look[piece.key]?.colour) parts[i][1] = colour;
     }
   }

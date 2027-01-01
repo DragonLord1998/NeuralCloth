@@ -10,6 +10,10 @@
   "spans": true,
   "room": {"chest": 0.6, "waist": 0.4, "hip": 1, "hem": 1, "sleeves": 0.9},
   "snug": -6,
+  "drawn": [
+    {"kind": "stitch", "at": "front + 1.6 cm"},
+    {"kind": "stitch", "at": "front - 1.6 cm"}
+  ],
   "sewn": [
     {"kind": "belt", "at": "waist", "width": 3.1, "draw": 14, "colour": "#8a5630"},
     {"kind": "buttons", "at": "front", "every": 7.5, "size": 0.8, "colour": "#e9e2d2"},

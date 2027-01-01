@@ -83,7 +83,7 @@ clothes.step(encoder, { bones, offset }, dt);
 | `clothes.dents` | points of the character x 3, metres: how far the clothes press the skin in. Under fabric that lies close it is 7 mm more, so that no skin looks through between two points of the fabric. To be added to `offset` when the skin is drawn, not when `step` is called |
 | `clothes.pressure` | how hard they press there, newtons per square metre |
 
-Each is `{ buffer, offset, size }` and can be bound as a vertex buffer or copied. `clothes.faces`, `clothes.parts` (`[fabric, colour, from, to]`, and for a printed fabric as fifth `{ pattern, colour2, size }`) and `clothes.home` do not change. `clothes.hidden` is there for pages that call `character.hide`, and says that nothing is hidden: where a sleeve slips back, the arm has to be there.
+Each is `{ buffer, offset, size }` and can be bound as a vertex buffer or copied. `clothes.faces`, `clothes.parts` (`[fabric, colour, from, to]`, for a printed fabric as fifth `{ pattern, colour2, size }`, and as sixth where it was sewn, `{ colour, lines }`, for NeuralShaders) and `clothes.home` do not change. `clothes.hidden` is there for pages that call `character.hide`, and says that nothing is hidden: where a sleeve slips back, the arm has to be there.
 
 | To do with it | |
 | --- | --- |

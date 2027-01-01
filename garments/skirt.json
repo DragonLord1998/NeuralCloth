@@ -6,6 +6,10 @@
   "covers": { "from": "waist", "to": "thigh 75%" },
   "flare": 9,
   "room": { "waist": 0.3, "hip": 0.8, "hem": 1.5 },
+  "drawn": [
+    {"kind": "seam", "at": "waist - 4 cm"},
+    {"kind": "seam", "along": [[7, "waist - 4 cm"], [7.5, "hip + 7 cm"]], "on": "back", "both": true}
+  ],
   "sewn": [
     { "kind": "belt", "at": "waist - 2 cm", "width": 3, "draw": 7, "colour": "#232022", "metal": "#e0ba68" },
     { "kind": "zip", "at": "back", "from": "waist - 5 cm", "to": "hip - 1 cm" }
