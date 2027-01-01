@@ -121,7 +121,7 @@ The clothes are cut after pictures of four outfits on Alex's own figure, which a
 - **Fabric spans hollows.** A tailored front does not go into the hollow in the middle of a chest, nor under it at once; `spans` in a recipe says how steeply it may turn back in. Jackets turn in less than shirts.
 - **Less room.** Most pieces lie 1 to 2 cm from the skin where it was 2 to 3, jeans 7 mm all the way down the leg, which is as near as the cutter goes.
 - **Alex's legs were too thin for the pictures.** No cut can make up for that, so the legs themselves became fuller, see [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine#characters).
-- **No folds where there is no room.** Small folds only come where the fabric is 2 to 5 cm away from the body. Close to the skin it is lifted softly and bends as a whole, or every point of the coarse net shows as a bump.
+- **No folds where there is no room.** Small folds only come where the fabric is 2 to 5 cm away from the body. Close to the skin it is lifted softly and bends as a whole, or every point of the coarse net shows as a bump. The exception are creases, as in the hollow of a bent knee, see [folds in the web page](#in-python).
 
 Blouse and jeans from the front, widths in cm, a leg alone below the hips:
 
@@ -165,6 +165,17 @@ points, faces, garment = clothes.folded(spare=10, size=0.015)  # 10 percent of f
 For the bodycon dress on Alex and Sam that is about 50,000 points and takes some seconds on a processor. The idea is from "Wrinkle Meshes" by Müller and Chentanez (2010). How much fabric is too much, and where, is said by hand (`bottom`, `top`): it does not follow from the simulation yet, and it is not made for pictures of a movement or for the web page.
 
 **Folds in the web page.** What is simulated there has a point about every 3 cm, 1,000 to 3,000 in an outfit, so it can only be squeezed where real fabric would fold: around the hips of loose trousers by up to 10 percent. [`js/folds.js`](js/folds.js) turns what is squeezed into folds. It lays a finer fabric over the simulated one, with a point about every 4 mm: 65,000 in the dress, 123,000 in shirt and jeans. It does so in two layers, first wide folds, then small ones on top. Every fine point has one number, how high it stands above the smooth fabric, so nothing can get tangled, and folds stay where they are from picture to picture. Folds run the way the fabric is pulled. How wide and deep they get, and how much squeezing a fabric takes before it folds, is set for each of the 17 fabrics by eye, against pictures; it is not measured. The idea is again from "Wrinkle Meshes", the round surface from "Curved PN Triangles" by Vlachos and others (2001).
+
+**Creases in tight clothes** were checked against a much slower simulation with a point every 16 mm: [symplect3d](https://github.com/tuzuminami/symplect3d), by itself, with Alex's shirt and jeans in four poses. Tight fabric is almost smooth there too, except where a joint bends it. What tells best where its folds lie is how far the coarse fabric is bent other than it was cut. So fabric that lies close now folds there, and only there. In a squat, how high folds of 1 to 3 cm stand, in mm as a root mean square, where the slow simulation has most of them and where it has least:
+
+| | slow simulation | before | now |
+|---|---|---|---|
+| Jeans, creases | 1.44 | 0.62 | 0.71 |
+| Jeans, smooth parts | 0.17 | 0.07 | 0.08 |
+| Shirt, creases | 1.57 | 0.30 | 0.34 |
+| Shirt, smooth parts | 0.16 | 0.11 | 0.10 |
+
+With a knee raised the creases gain 10 % in the jeans and 18 % in the shirt; with both arms up nothing gets higher, but the folds on the back run cleaner. So they are still much flatter than in the slow simulation. Versions that came closer in height looked like crumpled paper. Loose clothes fold as before.
 
 What it does not do: the folds do not touch each other or push the body, a fold stands up at most 3 cm, and where one garment lies over another, the lower one gets no folds that stand up and the upper one none that go down, so that nothing comes through. How long it takes on a phone has not been measured yet.
 
