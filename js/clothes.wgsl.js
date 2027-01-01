@@ -52,6 +52,8 @@ struct Turn { start: u32, many: u32, more: vec2u }
 fn num(i: u32) -> f32 { return bitcast<f32>(S[i]); }
 fn three(i: u32) -> vec3f { return vec3f(num(i), num(i + 1), num(i + 2)); }
 fn ids(i: u32) -> vec3u { return vec3u(S[i], S[i + 1], S[i + 2]); }
+// tanh, which some graphics drivers work out as sinh / cosh: both are endless from 89 on, and the quotient is no number
+fn eased(x: f32) -> f32 { return tanh(clamp(x, -20.0, 20.0)); }
 fn unit(a: vec3f) -> vec3f { return a / max(length(a), 1e-12); }
 fn bone(j: u32, p: vec3f) -> vec3f { let q = vec4f(p, 1); return vec3f(dot(M[3 * j], q), dot(M[3 * j + 1], q), dot(M[3 * j + 2], q)); }
 fn mass(i: u32) -> f32 { return num(MASS + i) * (1 + num(DRINKS + i) * X[SOAK + i].x); }
@@ -811,7 +813,7 @@ fn loose(i: u32) -> f32 { return clamp(num(SOFT + i) / 0.4, 0.1, 1); }
 @compute @workgroup_size(16) fn pressTwo(@builtin(global_invocation_id) g: vec3u) {
   let u = g.x; if (u >= U) { return; } let i = S[UNDER + u]; let me = K[FEEL_A + i]; var room = 0.0; var w = 0.0;
   for (var k = 0u; k < FELT; k++) { let q = S[FEELS + FELT * u + k]; let b = K[FEEL_A + q].x; room += me.y / (me.y + P_LESS * b * b) * loose(q) * num(FELT_BROAD + FELT * u + k); }
-  for (var k = 0u; k < 19; k++) { let q = S[FEELS + FELT * u + k]; let most = 0.002 + 0.012 * num(SOFT + q); w += most * tanh(K[FEEL_A + q].x / most) * num(FELT_NARROW + 19 * u + k); }
+  for (var k = 0u; k < 19; k++) { let q = S[FEELS + FELT * u + k]; let most = 0.002 + 0.012 * num(SOFT + q); w += most * eased(K[FEEL_A + q].x / most) * num(FELT_NARROW + 19 * u + k); }
   w *= P_BROAD + (1 - P_BROAD) * min(room / P_ROOM, 1.0);
   K[FEEL_B + i].x = w; K[FEEL_B + i].y = P_BESIDE * w / max(room, 0.2);
 }
@@ -822,7 +824,7 @@ fn loose(i: u32) -> f32 { return clamp(num(SOFT + i) / 0.4, 0.1, 1); }
   for (var k = 0u; k < FELT; k++) { out += K[FEEL_B + S[FEELS + FELT * u + k]].y * num(FELT_BROAD + FELT * u + k); }
   let q = me.x / P_FREE; out *= loose(i) / (1 + q * q);
   let tight = clamp((me.z - restLoad()) / P_HUG, 0, 1); let mine = 1 - 0.75 * num(GIVEN + i) * smoothstep(0.45, 0.75, num(SOFT + i));
-  let goal = mine * b.x - mine * P_SWELL * tanh(out / P_SWELL) + me.w * tight * loose(i);
+  let goal = mine * b.x - mine * P_SWELL * eased(out / P_SWELL) + me.w * tight * loose(i);
   let k = 1 - exp(-f.since / P_LAG); let d = K[DENT + i];
   K[DENT + i] = vec4f(d.x + (goal - d.x) * k, d.y + (tight - d.y) * k, d.z + (b.z - d.z) * k, d.w);
 }

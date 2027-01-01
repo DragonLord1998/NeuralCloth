@@ -380,6 +380,7 @@ class Skin:
         """look: what `seen` of tests/wardrobe.mjs keeps of one picture -> the points in front of the fabric that covers them, and the bones they belong to"""
         b = self.b
         dents = look[-3 * len(b["own"]) :].reshape(-1, 3)
+        assert np.isfinite(look).all(), f"{(~np.isfinite(look)).sum()} numbers of the fabric or of the dents in the skin are none"
         fabric = look[: -3 * len(b["own"])].reshape(-1, 6)[:, :3].astype(float)
         x, way = self.posed(bones.reshape(-1, 3, 4), dents[self.at] + (0 if soft is None else soft[self.at]))
         out = in_front(x, way, fabric[faces])

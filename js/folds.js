@@ -390,7 +390,7 @@ const HANGS = 0.03;
   var sum = 0.0; var along = 0.0; var weighs = 1e-6; let spare = 2 * max(like.gives, 0) + max(low, 0); let apart = max(most - least, 0.01);
   for (var s = 0u; s < many; s++) {
     let j = T[REACH + 6 * i + s]; let step = h - H[j]; let side = (f[s] - least) / apart; let more = clamp(e[s] - spare + 2 * max(-like.gives, 0) * side * side * side * side, 0, 0.25) * l[s];
-    sum += tanh((step + crease(i) - crease(j)) / 2e-4) * sqrt(more) - step;
+    sum += tanh(clamp((step + crease(i) - crease(j)) / 2e-4, -20.0, 20.0)) * sqrt(more) - step;
     var pull = clamp((most - f[s]) / apart, 0, 1); pull *= pull; pull *= pull; along -= pull * step; weighs += pull;
   }
   H[N + i] = h + 0.5 * mix(sum / max(f32(many), 1), along / weighs, 0.8);
@@ -408,7 +408,11 @@ fn bent(i: u32, o: u32) -> f32 {
 }
 fn shown(i: u32) -> vec3f { return vec3f(D[6 * i], D[6 * i + 1], D[6 * i + 2]); }
 @compute @workgroup_size(64) fn place(@builtin(global_invocation_id) g: vec3u) {
-  let i = g.x; if (i >= N) { return; } G_[N + TRIMS + i] += H[i]; let p = B[2 * i].xyz + B[2 * i + 1].xyz * H[i]; D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p.z;
+  let i = g.x; if (i >= N) { return; } G_[N + TRIMS + i] += H[i]; var p = B[2 * i].xyz; var n = B[2 * i + 1].xyz; var h = H[i];
+  // the two sides of a seam or of a closed button front go the same way too, or the front would gape; what is open goes its own way
+  let j = T[TWIN + i];
+  if (j != NONE) { let q = B[2 * j].xyz; let one = 0.5 * (1 - smoothstep(0.003, 0.008, distance(p, q))); p = mix(p, q, one); n = unit(mix(n, B[2 * j + 1].xyz, one)); h = mix(h, H[j], one); }
+  p += n * h; D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p.z;
 }
 @compute @workgroup_size(64) fn look(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; } let w = T[4 * i + 3]; let many = (w >> 16) & 255; let p = shown(i); var n = B[2 * i + 1].xyz * 1e-9;
