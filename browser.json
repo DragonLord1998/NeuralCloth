@@ -4,7 +4,7 @@
   "python": {
     "neuralcloth": {
       "at": "neuralcloth",
-      "files": ["__init__.py", "areas.py", "body.py", "cut.py", "fabrics.py", "field.py", "fit.py", "folds.py", "mesh.py", "notions.py", "outfit.py", "posed.py", "prepare.py", "press.py", "room.py", "settings.py", "sew.py", "simulate.py", "solver.py", "touch.py", "water.py"]
+      "files": ["__init__.py", "areas.py", "body.py", "cut.py", "fabrics.py", "field.py", "fit.py", "folds.py", "mesh.py", "notions.py", "outfit.py", "posed.py", "prepare.py", "press.py", "room.py", "settings.py", "sew.py", "simulate.py", "solver.py", "threads.py", "touch.py", "water.py"]
     }
   },
   "modules": {

@@ -161,6 +161,30 @@ def test_every_neckline_and_kind():
     say(f"4 more necklines and {many} things to sew on, all cut and sewn without a crossing")
 
 
+def test_where_it_is_sewn():
+    """what a page draws as seams and thread: it changes nothing in the fabric, lies on it, and a pocket is a closed way on each side"""
+    from neuralcloth.threads import threads
+
+    plain = {k: v for k, v in recipe("jeans").items() if k != "drawn"}
+    a, b = (Clothes(person(), [r], detail=COARSE) for r in (plain, recipe("jeans")))
+    assert np.array_equal(a.sewn.x, b.sewn.x) and np.array_equal(a.sewn.f, b.sewn.f)
+    (few,), (many,) = threads(a), threads(b)
+    lines = many["lines"]
+    assert many["colour"] == "#d08a3c" and len(few["lines"]) < len(lines)
+    way = [np.array(q[1:], float).reshape(-1, 3) / 1e4 for q in lines]
+    points = b.pieces[0].v
+    off = max(np.sqrt(((w[:, None] - points[None]) ** 2).sum(2)).min(1).max() for w in way)
+    assert off < 0.025, off  # never further from a point of the fabric than the middle of a triangle
+    pockets = [w for q, w in zip(lines, way) if q[0] == 1 and np.linalg.norm(w[0] - w[-1]) < 0.002 and w[:, 2].max() < b.pieces[0].area.ridge_z + 0.02]
+    assert len(pockets) >= 2
+    try:
+        Clothes(person(), [{**plain, "drawn": [{"kind": "zip", "at": "waist"}]}], detail=COARSE)
+        raise AssertionError("a zip cannot be only drawn")
+    except Problem:
+        pass
+    say(f"jeans: {len(lines)} lines to draw, at most {1000 * off:.0f} mm from a point of the fabric, {len(pockets)} closed ways behind")
+
+
 def test_ways_edges_and_prints():
     """lines from place to place, lines on one side only, ruffles and crystals on open edges, buttons that open nothing, hidden zips, prints"""
     body, top = Body(person()), recipe("tank_top")
