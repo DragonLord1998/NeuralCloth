@@ -1,5 +1,6 @@
 // Alex: how they stand, walk, turn and look at whoever looks at them. Clothes hang the better the smoother this is, so one pose always flows into the next.
 import { createCharacter, readPerson } from '../../NeuralShaders/src/index.js';
+import { Reach } from './reach.js';
 
 const TAU = 2 * Math.PI;
 const BEHIND = 0.045; // seconds that the flesh is drawn behind the newest moment: so its worker has time
@@ -87,6 +88,7 @@ export class Figure {
     let top = 0;
     for (let i = 1; i < points.length; i += 3) top = Math.max(top, points[i]);
     Object.assign(this, { tall: top, pose: full(POSES.Relaxed), from: null, to: full(POSES.Relaxed), u: 1, name: 'Relaxed', walk: 0, stride: 0, spin: null, facing: 0, time: 0, room: 0, wide: 0 });
+    this.reach = new Reach(this.mesh, this.at);
     this.looks = { eye_l: [0, 0], eye_r: [0, 0], head: [0, 0] };
     this.soles = ['l', 'r'].flatMap((s) => {
       const a = this.place(this.at[`foot_${s}`]),
@@ -110,6 +112,7 @@ export class Figure {
   does(name) {
     if (name === 'Twirl') return void (this.spin ||= { since: 0, from: this.facing, slow: this.room > 0 });
     this.around = AROUND[name] ? { ...AROUND[name], there: true } : AROUND[this.name];
+    this.reach.rest(); // arms that somebody put somewhere go along with the new pose
     this.name = name;
     this.from = this.pose;
     this.u = 0;
@@ -117,7 +120,7 @@ export class Figure {
   }
 
   get still() {
-    return this.u >= 1 && this.to && !this.spin;
+    return !this.reach.busy && this.u >= 1 && this.to && !this.spin;
   }
 
   step(dt, eye) {
@@ -144,7 +147,7 @@ export class Figure {
       if (s === 1) (this.facing = this.spin.from), (this.spin = null);
     }
     const breath = 0.006 * Math.sin(1.5 * this.time);
-    this.bones = this.stand(open ? mixed(this.pose, { ...this.pose, lower: this.pose.lower.map((v) => Math.min(v, 0.75)) }, open) : this.pose, breath, eye);
+    this.bones = this.stand(open ? mixed(this.pose, { ...this.pose, lower: this.pose.lower.map((v) => Math.min(v, 0.75)) }, open) : this.pose, breath, eye, dt);
     this.drawing.pose(this.bones);
     this.softly();
     this.drawing.eyes({ blink: true });
@@ -162,7 +165,14 @@ export class Figure {
   }
 
   // the bones, J x 12, with the lower foot on the podium
-  stand(p, breath, eye) {
+  stand(p, breath, eye, dt) {
+    const { reach } = this;
+    let after = 0;
+    if (reach.busy) {
+      const { bend, lean, turn } = reach.leans;
+      p = { ...p, bend: p.bend + bend, lean: p.lean + lean };
+      after = turn;
+    }
     const { up } = this.mesh,
       many = up.length,
       turn = new Array(many),
@@ -170,11 +180,11 @@ export class Figure {
       own = new Map(),
       { x, y, z } = about,
       set = (role, ...turns) => this.at[role] >= 0 && own.set(this.at[role], turns.reduce(times));
-    this.gaze(eye);
+    this.gaze(reach.held[0]?.to || eye); // whoever takes their hand is looked at there
     const { head, eye_l, eye_r } = this.looks;
     set('hips', y(this.facing + p.yaw), x(p.bend * 0.55), z(p.roll));
     set('spine', x(p.bend * 0.25 + breath), z(-p.roll * 0.8 + p.lean), y(-p.yaw));
-    set('chest', x(p.bend * 0.18 - breath), z(-p.roll * 0.4), y(-p.yaw * 0.8));
+    set('chest', x(p.bend * 0.18 - breath), z(-p.roll * 0.4), y(-p.yaw * 0.8 + after));
     set('neck', y(head[0] * 0.4), x(head[1] * 0.4 - p.bend * 0.15 + p.nod));
     set('head', y(head[0] * 0.6), x(head[1] * 0.6 - p.bend * 0.1), z(-p.lean * 0.6));
     set('eye_l', y(eye_l[0]), x(eye_l[1]));
@@ -200,16 +210,26 @@ export class Figure {
       at[j] = at[a].map((v, k) => v + d[k]);
     };
     const out = new Float32Array(12 * many);
-    for (let j = 0; j < many; j++) {
+    const lay = (j) => {
       settle(j);
       const back = turned(turn[j], this.place(j));
       for (let r = 0; r < 3; r++) out.set([...turn[j].slice(3 * r, 3 * r + 3), at[j][r] - back[r]], 12 * j + 4 * r);
-    }
+    };
+    for (let j = 0; j < many; j++) lay(j);
     const low = Math.min(...this.soles.map(([j, q]) => out[12 * j + 4] * q[0] + out[12 * j + 5] * q[1] + out[12 * j + 6] * q[2] + out[12 * j + 7])),
       hips = this.at.hips,
       place = (r) => out[12 * hips + 4 * r] * this.place(hips)[0] + out[12 * hips + 4 * r + 1] * this.place(hips)[1] + out[12 * hips + 4 * r + 2] * this.place(hips)[2] + out[12 * hips + 4 * r + 3];
     const by = [p.side * Math.cos(this.facing) - place(0), -low, -p.side * Math.sin(this.facing) - place(2)];
     for (let j = 0; j < many; j++) for (let r = 0; r < 3; r++) out[12 * j + 4 * r + 3] += by[r];
+    if (reach.busy) {
+      reach.solve(dt, out, own, this.room * 0.06);
+      const moved = new Set(reach.sides.map((s) => this.at[`collar_${s}`]));
+      for (let j = 0; j < many; j++) if (moved.has(j) || moved.has(up[j])) moved.add(j), (turn[j] = null);
+      for (const j of moved) {
+        lay(j);
+        for (let r = 0; r < 3; r++) out[12 * j + 4 * r + 3] += by[r];
+      }
+    }
     return out;
   }
 

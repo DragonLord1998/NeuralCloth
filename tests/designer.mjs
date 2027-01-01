@@ -1,7 +1,7 @@
 // The cloth designer on iPhone, iPad and with a mouse: every tab, undo, a file, two fingers, and that clothes of other fabrics still sit.
 // The repos NeuralShaders and NeuralCharacterEngine have to lie next to this one.
 //
-//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | turn | nedo] [a folder for pictures]
+//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | turn | hand | nedo] [a folder for pictures]
 //   SLOW=1 without a graphics card
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -244,6 +244,61 @@ try {
       say(a.off < far && !a.lost && !b.lost && b.now < 0.1, `${name} in two fast rounds: ${a.off.toFixed(2)} off at most, ${b.now.toFixed(2)} afterwards`);
     }
     say(!wrong.length, `no error${wrong.length ? `: ${wrong[0]}` : ''}`);
+    await context.close();
+  }
+  if (!only || only === 'hand') {
+    const { context, p, wrong, press, settled, now } = await visit(402, 874, true),
+      wire = await context.newCDPSession(p),
+      send = (type, ...at) => wire.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
+    await press('Shirt and skirt');
+    await settled(300);
+    // a hand is led out to the side and stays there; a tap lets it sink, a pose as well
+    const handOn = (out = [0, 0, 0]) =>
+        p.evaluate((out) => {
+          const { room, figure } = designer,
+            v = room.last,
+            box = room.canvas.getBoundingClientRect(),
+            to = figure.where('middle_1_l').map((q, i) => q + out[i] - v.eye[i]),
+            along = (w) => to.reduce((s, q, i) => s + q * w[i], 0),
+            deep = along(v.ahead);
+          return [box.left + ((along(v.right) / deep / v.t / v.wide + v.cx + 1) / 2) * box.width, box.top + ((1 - along(v.up) / deep / v.t - v.cy) / 2) * box.height];
+        }, out),
+      handNow = () => p.evaluate(() => designer.figure.where('middle_1_l')),
+      rested = () => p.waitForFunction(() => !designer.figure.reach.busy, null, { timeout: 5000 * patience, polling: 100 }).then(() => true, () => false); // prettier-ignore
+    // without wind: in a strong one a shirt slips in many a movement, with the poses too
+    await p.evaluate(() => (designer.on.wind(0), designer.on.does('Relaxed'), designer.wear.wardrobe.clothes.back(0.2)));
+    await p.waitForFunction(() => designer.figure.still, null, { timeout: 5000 * patience, polling: 100 });
+    await p.evaluate(() => Object.assign(designer.room.eye, { yaw: 0.2, pitch: 0.07 }));
+    await p.waitForTimeout(300 * patience);
+    const handWas = await handNow(),
+      begin = await handOn(),
+      end = await handOn([0.12, 0.45, 0]),
+      eyeWas = (await now()).eye;
+    await send('touchStart', begin);
+    for (let k = 1; k <= 12; k++) {
+      await send('touchMove', begin.map((v, i) => v + ((end[i] - v) * k) / 12));
+      await p.waitForTimeout(30 * patience);
+    }
+    // until it has arrived, however few pictures a second there are
+    const off = (q) => Math.hypot(q[0] - end[0], q[1] - end[1]);
+    let there = await handOn();
+    for (let k = 0; k < 40 && off(there) > 5; k++) {
+      await p.waitForTimeout(100 * patience);
+      there = await handOn();
+    }
+    await send('touchEnd');
+    await p.waitForTimeout(500 * patience);
+    const handIs = await handNow(),
+      resting = await handOn();
+    // a slow computer lets the arm leap, so the clothes get the time to come after it
+    await p.waitForFunction(() => ((s) => !s.lost && s.off < 0.1)(designer.wear.wardrobe.clothes.state), null, { timeout: 10000 * patience, polling: 300 }).catch(() => {});
+    const a = await now();
+    say(off(there) < 8 && handIs[1] - handWas[1] > 0.3 && Math.hypot(there[0] - resting[0], there[1] - resting[1]) < 4, `a hand: one finger leads a hand, ${off(there).toFixed(1)} pixels from it, and it stays`);
+    say(a.eye.yaw === eyeWas.yaw && !(await p.evaluate(() => designer.wear.wardrobe.clothes.held)) && !a.state.lost && a.state.off < 0.1, `a hand: meanwhile the view stands still, and the clothes sit afterwards: ${(100 * a.state.off).toFixed(1)} % off`);
+    await send('touchStart', resting);
+    await send('touchEnd');
+    say((await rested()) && Math.hypot(...(await handNow()).map((v, i) => v - handWas[i])) < 0.03, `a hand: a tap lets the hand sink again`);
+    say(!wrong.length, `a hand: no error${wrong.length ? `: ${wrong[0]}` : ''}`);
     await context.close();
   }
   if (!only || only === 'nedo') {

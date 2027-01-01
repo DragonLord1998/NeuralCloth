@@ -2,7 +2,7 @@
 
 Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and elastic.
 
-**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 27 outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
+**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 27 outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water, and hands to lead wherever you like. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
 
 [![The cloth designer: Alex twirls in a sundress, the fabric turns blue, then an evening gown is chosen and twirls too](docs/demo.gif)](https://dragonlord1998.github.io/NeuralCloth/)
 
@@ -197,6 +197,7 @@ Next:
 - [x] Small folds in the web page
 - [x] Threads that go taut: a pull at one place draws in the rest
 - [x] In the cloth designer: fabric to grab and pull, and a body whose flesh moves under the clothes
+- [x] In the cloth designer: Alex's hands to take and lead, and the arm and its sleeve follow
 - [ ] The cloth designer tried on a real iPhone and iPad, and in Firefox
 
 The full list, brought up to date with every change: [Roadmap.md](Roadmap.md).
@@ -339,6 +340,8 @@ The cloth designer has a test of its own, with real touches, in the sizes of iPh
 ```
 PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs
 ```
+
+`node tests/reach.mjs` leads a hand to eleven places without a browser, in a few seconds: it gets there, moves without a jerk, stays out of the body, and goes back to the pose.
 
 The pictures in the list of outfits and `designer/cover.webp` are saved, so they do not change by themselves when Alex or a garment does. This makes them again, in the same surroundings; names of outfits, or `cover`, make only those:
 
