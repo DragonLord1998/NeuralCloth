@@ -143,6 +143,9 @@ class Clothes:
             f, layer = g[o], np.tile(layer, 4)[o]
         x = S.x if self.finer is None else self.finer @ S.x
         self.trims = Trims()
+        belts = [q for q in S.lines if q["kind"] == "belt"]
+        for k, q in enumerate(belts):
+            q["belt"] = k
         for q in S.lines:
             a, b = q["path"], q["twin"]
             if self.finer is not None:

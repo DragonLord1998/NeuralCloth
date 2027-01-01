@@ -1,7 +1,7 @@
 // The cloth designer on iPhone, iPad and with a mouse: every tab, undo, a file, two fingers, and that clothes of other fabrics still sit.
 // The repos NeuralShaders and NeuralCharacterEngine have to lie next to this one.
 //
-//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | turn | hand | nedo] [a folder for pictures]
+//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | turn | hand | fasten | nedo] [a folder for pictures]
 //   SLOW=1 without a graphics card
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -244,6 +244,69 @@ try {
       say(a.off < far && !a.lost && !b.lost && b.now < 0.1, `${name} in two fast rounds: ${a.off.toFixed(2)} off at most, ${b.now.toFixed(2)} afterwards`);
     }
     say(!wrong.length, `no error${wrong.length ? `: ${wrong[0]}` : ''}`);
+    await context.close();
+  }
+  if (!only || only === 'fasten') {
+    const { context, p, wrong, press, settled } = await visit(402, 874, true),
+      wire = await context.newCDPSession(p),
+      send = (type, ...at) => wire.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
+    // where on the page the fastener is now, and where the lower end of a zip
+    const where = (kind, k = 0) =>
+        p.evaluate(
+          async ([kind, k]) => {
+            const { room, wear } = designer,
+              v = room.last,
+              box = room.canvas.getBoundingClientRect(),
+              h = (await wear.wardrobe.clothes.handles()).filter((h) => h.kind === kind)[k],
+              on = (place) => {
+                const to = place.map((q, i) => q - v.eye[i]),
+                  along = (w) => to.reduce((s, q, i) => s + q * w[i], 0),
+                  deep = along(v.ahead);
+                return [box.left + ((along(v.right) / deep / v.t / v.wide + v.cx + 1) / 2) * box.width, box.top + ((1 - along(v.up) / deep / v.t - v.cy) / 2) * box.height];
+              };
+            return { at: on(h.place), end: h.path && on(h.path.at(-1).place) };
+          },
+          [kind, k],
+        ),
+      ask = (name, ...a) => p.evaluate(([name, a]) => designer.wear.wardrobe.clothes[name](...a), [name, a]),
+      comes = (name, want) => p.waitForFunction(([name, want]) => `${designer.wear.wardrobe.clothes[name](0)}` === want, [name, want], { timeout: 3000 * patience, polling: 100 }).then(() => true, () => false), // prettier-ignore
+      front = () => p.evaluate(() => (designer.on.wind(0), designer.on.does('Relaxed'), designer.nearTo('top'), Object.assign(designer.room.eye, { yaw: 0, pitch: 0.05 })));
+    const shown = () => p.locator('#does').textContent();
+    await press('Jumpsuit');
+    await settled(300);
+    await front();
+    await p.waitForTimeout(800 * patience);
+    let { at, end } = await where('zip');
+    await send('touchStart', at);
+    await p.waitForTimeout(400 * patience);
+    for (let k = 1; k <= 6; k++) {
+      await send('touchMove', at.map((v, i) => v + ((end[i] - v) * k) / 12));
+      await p.waitForTimeout(60 * patience);
+    }
+    await send('touchEnd');
+    const open = await ask('opened', 0);
+    say(open > 0.3 && open < 0.75 && /^Zip \d+ % open$/.test(await shown()), `the slider goes where the finger goes: half way down the zip is ${Math.round(100 * open)} % open`);
+    if (folder) await p.screenshot({ path: `${folder}/zip.png` });
+    ({ at } = await where('belt'));
+    await send('touchStart', at);
+    await p.waitForTimeout(400 * patience);
+    for (let k = 1; k <= 4; k++) await send('touchMove', [at[0] + 25 * k, at[1]]);
+    await p.waitForTimeout(200 * patience);
+    await send('touchEnd');
+    say(Math.abs((await ask('buckled', 0)) - 10) < 1.5, `the buckle dragged to the right draws the belt in: ${await shown()}`);
+    await press('Blazer');
+    await settled(300);
+    await front();
+    await p.waitForTimeout(800 * patience);
+    ({ at } = await where('button', 1));
+    await p.touchscreen.tap(...at);
+    const second = await comes('undone', 'false,true,false,false,false');
+    await p.waitForTimeout(600 * patience);
+    if (folder) await p.screenshot({ path: `${folder}/button.png` });
+    ({ at } = await where('button', 1));
+    await p.touchscreen.tap(...at);
+    say(second && (await comes('undone', 'false,false,false,false,false')), 'a tap undoes a button, and only that one; another does it up');
+    say(!wrong.length, `zips, buttons and belts without an error${wrong.length ? ': ' + wrong.slice(0, 2).join(' | ') : ''}`);
     await context.close();
   }
   if (!only || only === 'hand') {

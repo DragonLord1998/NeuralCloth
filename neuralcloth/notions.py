@@ -104,16 +104,18 @@ class Trims:
     along the line, across it and away from the skin"""
 
     def __init__(self):
-        self.a, self.b, self.w, self.off, self.f, self.parts, self.n, self.slide = [], [], [], [], [], [], 0, []
+        self.a, self.b, self.w, self.off, self.f, self.parts, self.n = [], [], [], [], [], [], 0
+        self.handles = []  # what a finger can take hold of: {'kind', 'of': the number of its zip or belt, 'first', 'many': its corners, ...}
 
     def add(self, name, colour, track, s, shape, shift=(0, 0, 0)):
-        """the same shape at every length s"""
-        s = np.atleast_1d(np.asarray(s, float))
+        """the same shape at every length s -> its first corner"""
+        s, n = np.atleast_1d(np.asarray(s, float)), self.n
         if not len(s):
-            return
+            return n
         p, f = shape
         a, b, w = (np.repeat(q, len(p)) for q in track.at(s))
         self.put(name, colour, a, b, w, np.tile(p + np.asarray(shift, float), (len(s), 1)), np.concatenate([f + k * len(p) for k in range(len(s))]))
+        return n
 
     def put(self, name, colour, a, b, w, off, f):
         first = sum(map(len, self.f))
@@ -193,6 +195,11 @@ def dress_up(trims, q, x, path, twin, whole, spots_at):
     a = Track(x, path, whole)
     b = Track(x, twin, whole)
     kind = q["kind"]
+    if kind == "zip":  # the slider, which also a hidden one has; the page moves it along `path`
+        n = trims.n
+        for part, shift in ((box(0.0045, 0.0042, 0.0034), (0, 0, 0.0012)), (box(0.0075, 0.0019, 0.0016), (0.0085, 0, 0.0042))):
+            trims.add("metal", q["colour"], a, q["open"] * a.long, part, shift)
+        trims.handles.append(dict(kind="zip", of=q["zip"], first=n, many=trims.n - n, path=a.path, far=a.s))
     if kind == "zip" and not q.get("hidden"):
         step = 0.0052
         s = np.arange(step / 2, a.long, step)
@@ -202,14 +209,19 @@ def dress_up(trims, q, x, path, twin, whole, spots_at):
             tape = box(0.5 * step, 0.0035, 0.0006)
             trims.add("cotton", "#2b3038", track, s, tape, (0, side * 0.0065, 0.0004))
     elif kind == "buttons":
-        trims.add("horn", q["colour"], a, spots_at * a.long, disc(0.0058 * q.get("size", 1), 0.0026), (0, 0 if q["fixed"] else 0.004, 0.001))
+        shape = disc(0.0058 * q.get("size", 1), 0.0026)
+        n = trims.add("horn", q["colour"], a, spots_at * a.long, shape, (0, 0 if q["fixed"] else 0.004, 0.001))
+        if not q["fixed"]:
+            trims.handles += [dict(kind="button", of=q["zip"], first=n + k * len(shape[0]), many=len(shape[0]), at=float(t)) for k, t in enumerate(spots_at)]
     elif kind == "hooks":
-        trims.add("metal", q["colour"], a, spots_at * a.long, box(0.0012, 0.005, 0.0012), (0, 0, 0.0008))
+        shape = box(0.0012, 0.005, 0.0012)
+        n = trims.add("metal", q["colour"], a, spots_at * a.long, shape, (0, 0, 0.0008))
+        trims.handles += [dict(kind="button", of=q["zip"], first=n + k * len(shape[0]), many=len(shape[0]), at=float(t)) for k, t in enumerate(spots_at)]
     elif kind in ("belt", "strap"):
         trims.band("leather", q["colour"], a, q["half"], 0.0042)
         if kind == "belt" and q["ring"]:
             front = a.s[x[a.path][:, 2].argmax()]
-            h, metal = q["half"], q["metal"]
+            h, metal, n = q["half"], q["metal"], trims.n
             for part, shift in (
                 (box(0.0022, h + 0.005, 0.003), (-0.021, 0, 0.0045)),
                 (box(0.0022, h + 0.005, 0.003), (0.021, 0, 0.0045)),
@@ -218,6 +230,7 @@ def dress_up(trims, q, x, path, twin, whole, spots_at):
                 (box(0.021, 0.0013, 0.002), (0, 0, 0.0065)),
             ):
                 trims.add("metal", metal, a, front, part, shift)
+            trims.handles.append(dict(kind="belt", of=q["belt"], first=n, many=trims.n - n))
         elif kind == "strap":
             for s in (0.012, a.long - 0.012):
                 trims.add("metal", q["metal"], a, s, disc(0.0035, 0.002), (0, 0, 0.0045))
