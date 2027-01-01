@@ -294,7 +294,7 @@ try {
     await p.waitForTimeout(200 * patience);
     await send('touchEnd');
     say(Math.abs((await ask('buckled', 0)) - 10) < 1.5, `the buckle dragged to the right draws the belt in: ${await shown()}`);
-    await press('Blazer');
+    await press('Blazer and jeans');
     await settled(300);
     await front();
     await p.waitForTimeout(800 * patience);
