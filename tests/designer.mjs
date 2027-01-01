@@ -213,6 +213,7 @@ try {
     // the fine clothes stay with the simulated ones, standing and in a walk, and take another colour and fabric
     const { context, p, wrong, settled } = await visit(700, 500, false);
     for (const id of ['saree', 'shirt_jeans']) {
+      await p.evaluate(() => designer.on.does('Relaxed')); // to change while walking takes a computer without a graphics card ten minutes
       await p.evaluate((id) => designer.on.wear(id), id);
       await p.waitForFunction((id) => designer.wear.id === id && designer.wear.fabric, id, { timeout: 60000 * patience, polling: 200 });
       for (const does of ['Relaxed', 'Walk']) {
@@ -250,6 +251,7 @@ try {
       }
     }
     say(await p.evaluate(() => designer.wear.fabric.tailored === true), 'what is drawn is the tailored outfit');
+    await p.evaluate(() => designer.on.does('Relaxed'));
     await p.evaluate(() => designer.on.change('Shirt', { fabric: 'denim', colour: '#aa2211' }));
     await settled(1500);
     say(await p.evaluate(() => designer.wear.fabric.tailored === true), 'also in another fabric and colour');
