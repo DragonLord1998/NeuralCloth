@@ -371,6 +371,8 @@ The pictures in the list of outfits and `designer/cover.webp` are saved, so they
 PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tools/pictures.mjs
 ```
 
+Without a graphics card run it once at a time: three side by side took so long to load that two gave up. The pictures were last made on 2027-01-01, with Alex's hair growing from a root for each strand.
+
 ## The Neural series
 
 Seven repos that fit together. Each one is meant to work alone, and all of them will share one character format and one motion format.
