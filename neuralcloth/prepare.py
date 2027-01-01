@@ -191,7 +191,7 @@ def prepare(clothes):
         a |= dict(finer_start=m.indptr, finer_from=m.indices, finer_share=m.data)
     if k.trims.n:
         t = k.trims
-        a |= dict(trim_a=t.a, trim_b=t.b, trim_w=t.w, trim_off=t.off)
+        a |= dict(trim_a=t.a, trim_b=t.b, trim_w=t.w + 2 * t.firm, trim_off=t.off)  # 2 more: it is firm, see drawTrims
     handles, belts = held(k, a)
     small = lambda names: {n.lower(): float(getattr(settings, n)) for n in names.split()}
     about = dict(

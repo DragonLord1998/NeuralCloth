@@ -699,11 +699,12 @@ export async function createClothes(device, prepared, options = {}) {
     pressureAt = wetAt + align(8 * points);
   const count = {
     N: n, F: m, E: e, B: b, L: p.limb.length,
-    SCOUTS_: p.scouts.length, U: u, FELT: felt, BOXES, AIR_WIDE: AIR, VT_MOST: VT, EE_MOST: EE, SHOWN_FABRIC: fabric, TRIMS: trims, DENTS: dentsAt / 4, WETS: wetAt / 4, PRESSURE: pressureAt / 4, GAPS: gapsAt / 4,
+    SCOUTS_: p.scouts.length, U: u, FELT: felt, BOXES, AIR_WIDE: AIR, VT_MOST: VT, EE_MOST: EE, SHOWN_FABRIC: fabric, TRIMS: trims, HIPS: about.hips, DENTS: dentsAt / 4, WETS: wetAt / 4, PRESSURE: pressureAt / 4, GAPS: gapsAt / 4,
   }; // prettier-ignore
   const seek = Math.max(0.02, 0.6 * about.size);
   const more = {
     air_cell: 0.09,
+    tilt: 0.35, // as TILT in notions.py
     seek,
     // half the smallest step between numbers as large as the last edge: what the size of a ball can lose, see `linked`
     lost: 2 ** (Math.ceil(Math.log2(Math.max(m, e) + 2)) - 25),
