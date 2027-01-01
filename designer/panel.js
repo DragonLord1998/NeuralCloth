@@ -76,7 +76,7 @@ export class Panel {
     const { wear, on } = this,
       worn = this.now().wear,
       tile = (id, name, picture) => {
-        const b = make('button', { className: 'tile', onclick: () => on.wear(id) }, make('img', { src: picture, alt: '', width: 132, height: 188, decoding: 'async' }), make('span', { textContent: name }));
+        const b = make('button', { className: 'tile', onclick: () => on.wear(id) }, make('img', { ...(picture && { src: picture }), alt: '', width: 132, height: 188, decoding: 'async' }), make('span', { textContent: name }));
         b.ariaPressed = String(id === worn);
         return b;
       };

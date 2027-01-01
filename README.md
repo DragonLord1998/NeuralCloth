@@ -2,13 +2,13 @@
 
 Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and elastic.
 
-**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 24 outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
+**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 27 outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
 
 [![The cloth designer: Alex twirls in a sundress, the fabric turns blue, then an evening gown is chosen and twirls too](docs/demo.gif)](https://dragonlord1998.github.io/NeuralCloth/)
 
-**Status: works.** 34 garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
+**Status: works.** 37 garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
-**Where it stands (29 December 2026):** works, online: a cloth designer in the browser, and 24 outfits for Alex and 25 for Sam, from a sundress to a trench coat over jeans. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New: on fast devices [NeDO with DAT](#nedo-with-dat-on-a-page) moves the clothes, with sleeves too. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (29 December 2026):** works, online: a cloth designer in the browser, and 27 outfits for Alex and 28 for Sam, from a sundress to a trench coat over jeans. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New: on fast devices [NeDO with DAT](#nedo-with-dat-on-a-page) moves the clothes, with sleeves too. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Try it
 
@@ -32,7 +32,7 @@ Several garments are named from the inside to the outside: `wear garments/trouse
 
 ### In a page, without a server
 
-For Alex and Sam outfits lie here ready-sewn: six dresses and a jumpsuit, eleven outfits of two pieces, such as shirt and jeans, tank top and mini skirt or jumper and chinos, six with a jacket, coat or waistcoat over them, and for Sam also hoodie and shorts. A page loads them while it runs:
+For Alex and Sam outfits lie here ready-sewn: six dresses and a jumpsuit, fourteen outfits of two pieces, such as shirt and jeans, tank top and mini skirt or jumper and chinos, six with a jacket, coat or waistcoat over them, and for Sam also hoodie and shorts. A page loads them while it runs:
 
 ```js
 import { openWardrobe } from 'https://dragonlord1998.github.io/NeuralCloth/js/wardrobe.js';
@@ -104,6 +104,20 @@ The tank top is cut with wide armholes and stays as it was cut: the plain suit s
 
 **Sitting is not part of that rule.** Skirts and knee-length dresses slide up while somebody sits, more so when they are tight, and then the plain suit shows between the thighs from the front. In the dress on Alex that is on average 290 of the 1287 points at hips and seat at 0, and 395 at 20 percent; on Sam 20 of 477 at 0, and 40 at 30 percent. Keeping them down is a task of its own, see [Roadmap.md](Roadmap.md).
 
+### How close clothes sit
+
+Three pieces are cut after pictures of clothes on a dress form (`ribbed_jeans`, `fitted_trousers`, `blouse_jeans`), so that they follow the waist instead of hanging from the bust like a box. How far the fabric is from the skin at the sides, in cm:
+
+| | waist: picture | waist: ours | hip: picture | hip: ours |
+|---|---|---|---|---|
+| Ribbed jumper | 0.1 | 0.7 | 0.5 | 0.6 |
+| Fitted shirt | 1.9 | 1.3 | 1.9 | 1.3 |
+| Satin blouse | 1.6 | 1.3 | 0.9 | 0.9 |
+
+Ours are medians in the page, with Alex standing. Those of the pictures are estimates, 0.5 cm either way at best: the pictures are made by an image generator, their edges were read by eye, the tight top in one of them stands for the body under all, and the form is taken to be 35 cm wide. How far fabric is from the belly in front cannot be seen in them.
+
+Fabric that hangs freely keeps some length to spare for its folds. It has that only across the way it is pulled, and where nothing pulls the folds hang down: with length to spare in all directions the fabric was covered in dents. The folds of the pictures are still sharper, above all at the buttons of the shirt and at the waist of the jumper.
+
 ### In Python
 
 ```python
@@ -129,6 +143,16 @@ points, faces, garment = clothes.folded(spare=10, size=0.015)  # 10 percent of f
 ```
 
 For the bodycon dress on Alex and Sam that is about 50,000 points and takes some seconds on a processor. The idea is from "Wrinkle Meshes" by Müller and Chentanez (2010). How much fabric is too much, and where, is said by hand (`bottom`, `top`): it does not follow from the simulation yet, and it is not made for pictures of a movement or for the web page.
+
+**Folds in the web page.** What is simulated there has a point about every 3 cm, 1,000 to 3,000 in an outfit, so it can only be squeezed where real fabric would fold: around the hips of loose trousers by up to 10 percent. [`js/folds.js`](js/folds.js) turns what is squeezed into folds. It lays a finer fabric over the simulated one, with a point about every 4 mm: 65,000 in the dress, 123,000 in shirt and jeans. It does so in two layers, first wide folds, then small ones on top. Every fine point has one number, how high it stands above the smooth fabric, so nothing can get tangled, and folds stay where they are from picture to picture. Folds run the way the fabric is pulled. How wide and deep they get, and how much squeezing a fabric takes before it folds, is set for each of the 17 fabrics by eye, against pictures; it is not measured. The idea is again from "Wrinkle Meshes", the round surface from "Curved PN Triangles" by Vlachos and others (2001).
+
+What it does not do: the folds do not touch each other or push the body, a fold stands up at most 3 cm, and where one garment lies over another, the lower one gets no folds that stand up and the upper one none that go down, so that nothing comes through. How long it takes on a phone has not been measured yet.
+
+**A pull goes on through the fabric.** Real threads hardly give way: whoever pulls a shirt at one place pulls the rest of it along, and its sides draw in. The numbers for stretch are soft here, so with them alone a finger drew out one place like rubber. Now every fabric gives by its share and is taut after that: 2 % for denim and satin, 2.5 % for other woven ones, 12 % for jersey, 22 % for rib. It gets longer beyond that only as far as it gets narrower. These shares are set by judgement, not measured. Only the solver of this page does it: the one in Python and NeDO still have the soft numbers alone.
+
+**In a fast turn** what lies close to the body goes round with it, and a skirt flies out. Before, leggings wound themselves round the legs, and a dress jumped back to its place in the middle of the turn. At the end of two fast rounds up to 6 % of the triangles of a skirt are drawn out to twice their size for a moment. What is tight is held harder only once somebody has turned on by 34° in one direction: a page that stalls lets the pose leap, which looks like a turn for one picture. In the clean first dressings of `blouse_jeans` counted before and after that rule, 1 of 3 became 5 of 5.
+
+**Two faults that only hard use shows**, both fixed on 2027-01-01. Fabric that jams in a jump presses so hard that the shader's `tanh` gave no number on some graphics drivers; up to 5,600 points of the skin under it then had no dent and no place. In a jump with arms up `blouse_jeans` had a limb in its fabric in 79 pictures, and in none in the same jump after the fix. And the two sides of a button front folded in slightly different directions, so that it gaped by up to 6 mm; now they share one direction, and the gap is 0.0 mm on `fitted_trousers` and `shirt_jeans` at their tightest.
 
 ## Completed
 
@@ -160,7 +184,9 @@ Next:
 
 - [ ] Draw and sew garments of your own in the browser
 - [ ] Skirts and dresses that stay down while somebody sits
-- [ ] Small folds in the web page
+- [x] Small folds in the web page
+- [x] Threads that go taut: a pull at one place draws in the rest
+- [x] In the cloth designer: fabric to grab and pull, and a body whose flesh moves under the clothes
 - [ ] The cloth designer tried on a real iPhone and iPad, and in Firefox
 
 The full list, brought up to date with every change: [Roadmap.md](Roadmap.md).

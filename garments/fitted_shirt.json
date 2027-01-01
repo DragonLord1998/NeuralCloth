@@ -1,0 +1,14 @@
+{
+  "garment": 1,
+  "name": "Fitted shirt",
+  "fabric": "cotton",
+  "colour": "#e4e4ea",
+  "covers": { "from": "neck", "to": "hip - 9 cm", "sleeves": "forearm 95%" },
+  "cut": "close",
+  "neckline": { "collar": 3 },
+  "room": { "chest": 1.4, "waist": 2.1, "hem": 3.6, "sleeves": 1.8, "cuffs": 0.8 },
+  "sewn": [
+    { "kind": "buttons", "at": "front", "every": 8 },
+    { "kind": "seam", "at": "sides" }
+  ]
+}

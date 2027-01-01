@@ -2,6 +2,7 @@
 import { createFabric } from '../../NeuralShaders/src/index.js';
 import { openWardrobe } from '../js/wardrobe.js';
 
+const FEELS = 0.12; // seconds between two looks at how hard the clothes press on the flesh
 const TRIMS = { horn: 'Buttons', metal: 'Metal', leather: 'Belt', satin: 'Ribbon', cotton: 'Trim' };
 
 // The pieces one can choose: every garment, and what is sewn on, the same things together.
@@ -51,7 +52,7 @@ export class Wear {
   }
 
   get now() {
-    return { bones: this.figure.bones, offset: null };
+    return { bones: this.figure.bones, offset: this.figure.by || null };
   }
 
   pieces() {
@@ -154,7 +155,20 @@ export class Wear {
     // The suit gives way only while clothes are worn that sit well; whatever happens to them, it is there again at once
     const { worn, clothes, mending } = wardrobe,
       bare = +!!(this.fabric && worn && (mending || !clothes.state.lost));
+    this.presses(dt, bare);
     if (bare !== this.bare) figure.drawing.look({ bare: (this.bare = bare) });
+  }
+
+  // tight clothes press the flesh flat, loose ones let it hang
+  presses(dt, worn) {
+    const { wardrobe, figure } = this;
+    if (!figure.flesh?.wears) return;
+    wardrobe.gives(figure.flesh.felt);
+    if (!worn) return void (this.pressed && (figure.flesh.wears(null), (this.pressed = false)));
+    this.since = (this.since ?? 0) + dt;
+    if (this.since < FEELS) return;
+    this.since = 0;
+    wardrobe.presses().then((much) => much && this.bare && (figure.flesh.wears(much), (this.pressed = true)), () => {}); // no answer: the graphics card has stopped, and the page says so
   }
 
   get things() {

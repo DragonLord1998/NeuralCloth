@@ -1,7 +1,8 @@
 // The cloth designer on iPhone, iPad and with a mouse: every tab, undo, a file, two fingers, and that clothes of other fabrics still sit.
 // The repos NeuralShaders and NeuralCharacterEngine have to lie next to this one.
 //
-//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | nedo] [a folder for pictures]
+//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | turn | nedo] [a folder for pictures]
+//   SLOW=1 without a graphics card
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -26,6 +27,7 @@ const server = createServer(async (q, r) => {
 }).listen(0, '127.0.0.1');
 await new Promise((go) => server.on('listening', go));
 
+const patience = process.env.SLOW ? 8 : 1;
 let bad = 0;
 const say = (ok, text) => {
   if (!ok) bad++;
@@ -42,17 +44,30 @@ async function visit(width, height, touch) {
     wrong = [];
   p.on('pageerror', (e) => wrong.push(e.message));
   p.on('console', (m) => m.type() === 'error' && wrong.push(m.text()));
+  // a computer without a graphics card: the next picture begins once the last one is done, or hundreds wait in line and the page never starts
+  if (process.env.SLOW)
+    await p.addInitScript(() => {
+      const ask = GPUAdapter.prototype.requestDevice,
+        soon = window.requestAnimationFrame.bind(window),
+        cards = [];
+      GPUAdapter.prototype.requestDevice = async function (...a) {
+        const d = await ask.apply(this, a);
+        cards.push(d.queue);
+        return d;
+      };
+      window.requestAnimationFrame = (f) => soon(() => Promise.all(cards.map((q) => q.onSubmittedWorkDone())).then(() => f(performance.now())));
+    });
   await p.goto(`http://127.0.0.1:${server.address().port}${page}`);
-  await p.waitForFunction(() => window.designer, null, { timeout: 45000 });
+  await p.waitForFunction(() => window.designer, null, { timeout: 45000 * patience, polling: 200 });
   const press = async (text) => {
     const q = p.locator('button:visible', { hasText: new RegExp(`^${text}$`) }).first();
-    await (touch ? q.tap({ timeout: 5000 }) : q.click({ timeout: 5000 }));
+    await (touch ? q.tap({ timeout: 5000 * patience }) : q.click({ timeout: 5000 * patience }));
   };
   // the clothes that the design names are on, and nobody works on them
   const settled = (more = 0, most = 20000) =>
     p
-      .waitForFunction(() => designer.wear.id === designer.design.wear && !designer.wear.busy && !designer.wear.wardrobe.mending, null, { timeout: most })
-      .then(() => p.waitForTimeout(more));
+      .waitForFunction(() => designer.wear.id === designer.design.wear && !designer.wear.busy && !designer.wear.wardrobe.mending, null, { timeout: most * patience })
+      .then(() => p.waitForTimeout(more * patience));
   const now = () =>
     p.evaluate(() => {
       const c = designer.wear.wardrobe.clothes;
@@ -119,12 +134,35 @@ try {
       const wire = await context.newCDPSession(p),
         send = (type, ...at) => wire.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) }),
         x = device === 'iPhone' ? 200 : 380,
+        beside = 24,
         was = (await now()).eye;
-      await send('touchStart', [x, 300]);
-      for (let k = 1; k < 7; k++) await send('touchMove', [x + 14 * k, 300]);
+      await send('touchStart', [beside, 300]);
+      for (let k = 1; k < 7; k++) await send('touchMove', [beside + 14 * k, 300]);
       await send('touchEnd');
+      await p.waitForFunction((yaw) => Math.abs(designer.room.eye.yaw - yaw) > 0.3, was.yaw, { timeout: 2000 * patience, polling: 100 }).catch(() => {});
       const turned = (await now()).eye;
-      say(Math.abs(turned.yaw - was.yaw) > 0.3 && turned.far === was.far, `${device}: one finger turns`);
+      say(Math.abs(turned.yaw - was.yaw) > 0.3 && turned.far === was.far, `${device}: one finger beside them turns`);
+      const holds = () => p.evaluate(() => designer.wear.wardrobe.clothes.held);
+      const [cx, cy] = await p.evaluate(() => {
+        // where the middle of the clothes is on the page
+        const { room, wear, figure } = designer,
+          v = room.last,
+          at = figure.where('hips').map((q, i) => q + [0, 0.12, 0][i] - v.eye[i]),
+          along = (w) => at.reduce((s, q, i) => s + q * w[i], 0),
+          deep = along(v.ahead),
+          box = room.canvas.getBoundingClientRect();
+        return [box.left + (((along(v.right) / deep / v.t / v.wide + v.cx + 1) / 2) * box.width), box.top + (((1 - along(v.up) / deep / v.t - v.cy) / 2) * box.height)];
+      });
+      await send('touchStart', [cx, cy]);
+      await p.waitForFunction(() => designer.wear.wardrobe.clothes.held, null, { timeout: 20000 * patience, polling: 300 }).catch(() => {});
+      for (let k = 1; k < 5; k++) await send('touchMove', [cx + 10 * k, cy]);
+      await p
+        .waitForFunction(() => ((h) => h && Math.hypot(...h.to.map((q, i) => q - h.from[i])) > 0.02)(designer.wear.wardrobe.clothes.held), null, { timeout: 2000 * patience, polling: 100 })
+        .catch(() => {});
+      const held = await holds();
+      await send('touchEnd');
+      await p.waitForFunction(() => !designer.wear.wardrobe.clothes.held, null, { timeout: 2000 * patience, polling: 100 }).catch(() => {});
+      say(held && Math.hypot(...held.to.map((q, i) => q - held.from[i])) > 0.02 && !(await holds()), `${device}: one finger on the clothes pulls at them, and lets go`);
       await send('touchStart', [x - 30, 300], [x + 30, 300]);
       for (let k = 1; k < 7; k++) await send('touchMove', [x - 30 - 9 * k, 300], [x + 30 + 9 * k, 300]);
       await send('touchEnd');
@@ -150,6 +188,7 @@ try {
     if ((await p.locator('#page').isVisible()) === false) await press('Clothes');
     await p.locator('.tile', { hasText: 'Suit only' }).click();
     await settled(200);
+    await p.waitForFunction(() => designer.wear.bare === 0, null, { timeout: 2000 * patience, polling: 100 }).catch(() => {}); // from the next picture on
     a = await now();
     say(a.id === '' && a.bare === 0, `${device}: without clothes Alex wears the whole suit`);
     await p.locator('#file').setInputFiles({ name: 'design.json', mimeType: 'application/json', buffer: saved });
@@ -170,13 +209,50 @@ try {
     say(!wrong.length, `no error${wrong.length ? `: ${wrong[0]}` : ''}`);
     await context.close();
   }
+  if (!only || only === 'turn') {
+    // Two fast rounds, 60 pictures for a second however slow the card is: leggings stay where they are, a skirt flies out and comes back, nobody puts them back
+    const { context, p, wrong, settled } = await visit(400, 520, false);
+    await settled(500);
+    await p.evaluate(() => {
+      const real = requestAnimationFrame.bind(window);
+      let next = null,
+        at = performance.now() + 1e5;
+      window.requestAnimationFrame = (f) => ((next = f), 1);
+      window.pictures = async (many) => {
+        while (!next) await new Promise(real);
+        const { state } = designer.wear.wardrobe.clothes,
+          most = { off: 0, lost: false };
+        designer.room.draw = () => {};
+        for (let k = 0; k < many; k++) {
+          const f = next;
+          next = null;
+          f((at += 1000 / 60));
+          await designer.room.device.queue.onSubmittedWorkDone();
+          await new Promise((go) => setTimeout(go));
+          most.off = Math.max(most.off, state.off);
+          most.lost ||= state.lost;
+        }
+        return { ...most, now: state.off };
+      };
+    });
+    for (const [wear, name, far] of [['sports', 'leggings', 0.4], ['sundress', 'a skirt', Infinity]]) {
+      await p.evaluate((wear) => designer.on.wear(wear), wear);
+      await p.waitForFunction((wear) => designer.wear.id === wear && !designer.wear.busy, wear, { polling: 200, timeout: 60000 * patience });
+      await p.evaluate(() => pictures(20));
+      const a = await p.evaluate(() => (designer.on.does('Twirl'), pictures(160))),
+        b = await p.evaluate(() => pictures(90));
+      say(a.off < far && !a.lost && !b.lost && b.now < 0.1, `${name} in two fast rounds: ${a.off.toFixed(2)} off at most, ${b.now.toFixed(2)} afterwards`);
+    }
+    say(!wrong.length, `no error${wrong.length ? `: ${wrong[0]}` : ''}`);
+    await context.close();
+  }
   if (!only || only === 'nedo') {
     // chosen in the menu, NeDO moves the clothes, hands them over where it cannot and takes them again, also other ones; and "Quick" ends it. A slow card may take
     // half a second for a picture, so pictures are counted, not seconds
     const { context, p, wrong, settled, now } = await visit(560, 640, false),
       shot = (name) => folder && p.screenshot({ path: path.join(folder, `nedo_${name}.png`) }),
       works = () => p.evaluate(() => designer.wear.wardrobe.works),
-      takes = (what) => p.waitForFunction((what) => designer.wear.wardrobe.works === what, what, { timeout: 60000, polling: 100 }).then(() => true, () => false), // prettier-ignore
+      takes = (what) => p.waitForFunction((what) => designer.wear.wardrobe.works === what, what, { timeout: 60000 * patience, polling: 100 }).then(() => true, () => false), // prettier-ignore
       pictures = (n) => p.evaluate((n) => new Promise((go) => (function next(k) { k ? requestAnimationFrame(() => next(k - 1)) : go(); })(n)), n); // prettier-ignore
     await settled(500);
     say((await works()) !== 'nedo', 'NeDO: not at once');

@@ -10,11 +10,15 @@
 //   await clothes.ride({ within: 8 }); clothes.walk()   // NeDO moves the fabric from now on whenever it can, see nedo.js, if one picture takes it no more than 8 ms; and no longer
 //   clothes.faces, clothes.parts, clothes.home, clothes.hidden     // what does not change
 import { clothesCode } from './clothes.wgsl.js';
+import { createFolds } from './folds.js';
 import { looksOf, readPrepared, slowly } from './packet.js';
 
 export { readPrepared };
 
-const FRAME = 720,
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const FRAME = 736,
+  PULLS = 120, // newtons a metre between a finger and the fabric it holds
+  FARTHEST = 0.22, // metres that it can pull at most
   SLOT = 768; // bytes of a set of numbers for the shaders, and between two of them
 const THINGS = 8; // boxes of a room that are looked at in one picture, those next to the hips
 const BOXES = 4096;
@@ -248,6 +252,36 @@ function restOf(p, own, tighter, share) {
   return out;
 }
 
+// Threads hardly give way. The numbers for stretch are soft, so that folds come easily and a few sweeps are enough, and with them alone a pull would draw one
+// place out like rubber and leave the rest alone. So every fabric gives by this share, and then it is taut: whoever pulls on, pulls the rest along
+const GIVES = { jersey: 0.12, rib: 0.22, knit: 0.18, fleece: 0.12, neoprene: 0.12, velvet: 0.06, leather: 0.02, canvas: 0.015, denim: 0.02, satin: 0.02, felt: 0.03 };
+const WOVEN = 0.025,
+  NARROWS = 0.6, // and it can get longer by as much more as it gets narrower, times this: fabric that is pulled draws in at its sides
+  SLIM = 0.8, // but no more once it is so narrow
+  SITS_SO = 0.01; // where it is drawn out more as it is worn, it is taut from there on
+function tautOf(p, rest) {
+  const { x, faces, layer, about } = p,
+    of = {},
+    out = new Float32Array(faces.length / 3);
+  for (const [name, , a] of about.parts) {
+    const v = p.shown[3 * a],
+      i = p.finer_start ? p.finer_from[p.finer_start[v]] : v;
+    if (layer[i] !== undefined) of[layer[i]] ??= GIVES[name] ?? WOVEN;
+  }
+  for (let k = 0; k < out.length; k++) {
+    const [a, b, c] = [0, 1, 2].map((q) => 3 * faces[3 * k + q]),
+      [d, s, e] = rest.subarray(4 * k, 4 * k + 3),
+      u = [0, 1, 2].map((q) => x[b + q] - x[a + q]),
+      f = u.map((v) => v * d),
+      g = u.map((v, q) => v * s + (x[c + q] - x[a + q]) * e),
+      half = (dot(f, f) + dot(g, g)) / 2,
+      apart = Math.hypot((dot(f, f) - dot(g, g)) / 2, dot(f, g));
+    const now = Math.sqrt(half + apart) + NARROWS * Math.max(Math.sqrt(Math.max(half - apart, 0)), SLIM);
+    out[k] = Math.max(1 + NARROWS + (of[layer[faces[3 * k]]] ?? WOVEN), now + SITS_SO);
+  }
+  return out;
+}
+
 // a garment is off when more than this share of its points is far from their place, or of its triangles drawn out to twice their size, or when threads run
 // through fabric more than this often
 const OFF = { astray: 0.04, drawn: 0.03, crossed: 10, stretched: 0.015, spikes: 0.002, there: 0.01 }; // the last three: drawn out in movement, at rest, and
@@ -255,7 +289,8 @@ const OFF = { astray: 0.04, drawn: 0.03, crossed: 10, stretched: 0.015, spikes: 
 const TAU = 2 * Math.PI;
 const RIDES = { astray: 3, trouble: 0.5 }; // NeDO lets fabric lie where it comes to lie, without a thread running through anything: so many times as much of it may be far
 // from its place, and it is off by so much before that counts in the long run; 0.05 without it
-const WHIRLS = { from: 2.5, after: 0.8 }; // radians a second from which on a skirt flies out, and seconds until it has come down again
+const WHIRLS = { from: 2.5, after: 0.8, far: 0.6 }; // radians a second from which on a skirt flies out, and seconds until it has come down again.
+// far: radians that they have to turn on in one direction before what is tight is held harder. A slow page lets the pose leap, and that is no whirl
 const GLIDES = 0.3; // seconds in which clothes get tighter
 const LOOSENS = 0.3; // so much wider do they get in a second at most: fabric that grows faster than it can spread crumples, and the hem turns in
 // How the fabric goes along with the bones, see `place` in clothes.wgsl.js. In the file every point goes with the skin that is nearest to it. Between
@@ -577,6 +612,7 @@ function* tablesOf(p, snug) {
     ),
     area: p.area.map((a, k) => a + p.stretch[k]),
     rest,
+    taut: tautOf(p, rest),
     ...limbsOf(p, about.hands || []),
     free_skin: p.free,
     face_row: faceRow,
@@ -602,6 +638,8 @@ function* tablesOf(p, snug) {
     trim_b: p.trim_b || [],
     trim_w: p.trim_w || new Float32Array(0),
     trim_off: p.trim_off || new Float32Array(0),
+    given: new Float32Array(p.soft.length), // see `gives`
+    grab: new Float32Array(4 * n), // see `grab`: how much a finger holds each point, and where that lies beside the finger
   };
   const at = {};
   let size = 0;
@@ -622,7 +660,7 @@ export async function createClothes(device, prepared, options = {}) {
     // how much is done for one picture: steps a second, in slow and in fast movements, and how far the skin may go in one of them, metres; how often each
     // step finds out where all has to go, and how often neighbours agree on their speed. rounds: how often a step looks for what is near, 0 as it needs.
     // slow: in how many pictures what changes slowly is worked out, limbs that come close and how the clothes press
-    work = { hz: 60, finest: about.moves.finest, stride: about.moves.stride, sweeps: 8, agrees: 4, waits: 3, rounds: 0, slow: 1, ...options };
+    work = { hz: 60, finest: about.moves.finest, stride: about.moves.stride, sweeps: 8, agrees: 4, waits: 3, rounds: 0, slow: 1, folds: 0, ...options };
   const n = p.x.length / 3,
     m = p.faces.length / 3,
     e = p.edges.length / 2,
@@ -640,15 +678,26 @@ export async function createClothes(device, prepared, options = {}) {
     glides = 0; // for so many seconds more
 
   const { at, words, turns, long, wide } = await slowly(tablesOf(p, tighter));
+  const where = at;
+  let neighbours = null;
+  const beside_ = (i) => {
+    if (!neighbours) {
+      neighbours = Array.from({ length: n }, () => []);
+      for (let k = 0; k < p.edges.length; k += 2) (neighbours[p.edges[k]].push(p.edges[k + 1]), neighbours[p.edges[k + 1]].push(p.edges[k]));
+      for (let k = 0; k < (p.pair?.length || 0); k += 2) (neighbours[p.pair[k]].push(p.pair[k + 1]), neighbours[p.pair[k + 1]].push(p.pair[k])); // buttons and zips
+    }
+    return neighbours[i];
+  };
   const VT = 20,
     EE = 16,
     align = (bytes) => Math.ceil(bytes / 256) * 256;
   const dentsAt = align(24 * points), // where they begin in the buffer that is drawn from, bytes
     wetAt = dentsAt + align(12 * skinPoints),
-    pressureAt = wetAt + align(4 * points);
+    gapsAt = wetAt + 4 * points, // how far each point of the fabric is from the skin: only for the small folds, see folds.js
+    pressureAt = wetAt + align(8 * points);
   const count = {
     N: n, F: m, E: e, B: b, L: p.limb.length,
-    SCOUTS_: p.scouts.length, U: u, FELT: felt, BOXES, AIR_WIDE: AIR, VT_MOST: VT, EE_MOST: EE, SHOWN_FABRIC: fabric, TRIMS: trims, DENTS: dentsAt / 4, WETS: wetAt / 4, PRESSURE: pressureAt / 4,
+    SCOUTS_: p.scouts.length, U: u, FELT: felt, BOXES, AIR_WIDE: AIR, VT_MOST: VT, EE_MOST: EE, SHOWN_FABRIC: fabric, TRIMS: trims, DENTS: dentsAt / 4, WETS: wetAt / 4, PRESSURE: pressureAt / 4, GAPS: gapsAt / 4,
   }; // prettier-ignore
   const seek = Math.max(0.02, 0.6 * about.size);
   const more = {
@@ -750,6 +799,7 @@ export async function createClothes(device, prepared, options = {}) {
   };
   let wind = [0, 0, 0],
     balls = [],
+    held = null, // a finger that pulls: { to, from }
     boxes = [],
     drop = null,
     wet = false,
@@ -798,6 +848,24 @@ export async function createClothes(device, prepared, options = {}) {
     if (keep) were = are;
     return far;
   }
+  // the same for soft flesh, which swings on when the bones have come to rest: how far it has gone on them since the last picture
+  const swings = Uint32Array.from({ length: b }, (_, i) => i).filter((i) => p.soft[i] > 0.45).map((i) => 3 * p.pick[i]);
+  let swung = null;
+  function sways(offset) {
+    if (!(offset instanceof Float32Array)) return (swung = null) || 0;
+    const now = new Float32Array(3 * swings.length);
+    let far = 0;
+    for (let k = 0; k < swings.length; k++) {
+      let d = 0;
+      for (let q = 0; q < 3; q++) {
+        now[3 * k + q] = offset[swings[k] + q];
+        if (swung) d += (now[3 * k + q] - swung[3 * k + q]) ** 2;
+      }
+      far = Math.max(far, d);
+    }
+    swung = now;
+    return Math.sqrt(far);
+  }
   let hipsWere = null;
   const rods = (about.hands || []).map((h) => rodOf(p, h)),
     rodEnds = (bones) => rods.map(({ bone, from, to }) => [from, to].map((a) => [0, 1, 2].map((r) => dot4(bones, 12 * bone + 4 * r, a, 0)))); // both ends of both hands
@@ -838,6 +906,8 @@ export async function createClothes(device, prepared, options = {}) {
     highWas = 0,
     facedWas = 0,
     whirls = 0, // for so many seconds they still count as whirling round
+    turned = 0, // so far they have whirled in one direction, radians
+    firmly = 0, // for so many seconds what is tight is held harder for it
     rises = false, // they are getting up, or have come up and not gone down again
     tall = 0, // for so many seconds they have stood quite upright
     alone = 0, // for so many seconds of that they are left to fall down by themselves
@@ -855,7 +925,11 @@ export async function createClothes(device, prepared, options = {}) {
     if (Math.abs(high - highWas) > 0.1 * dt) rises = high > highWas;
     const faced = bones ? Math.atan2(bones[12 * about.hips + 2], bones[12 * about.hips + 10]) : 0,
       round = Math.abs(faced - facedWas);
-    whirls = Math.min(round, TAU - round) > WHIRLS.from * dt ? WHIRLS.after : Math.max(0, whirls - dt);
+    const fast = Math.min(round, TAU - round) > WHIRLS.from * dt,
+      by = Math.atan2(Math.sin(faced - facedWas), Math.cos(faced - facedWas));
+    whirls = fast ? WHIRLS.after : Math.max(0, whirls - dt);
+    turned = fast ? (turned * by < 0 ? 0 : turned) + by : 0;
+    firmly = Math.abs(turned) > WHIRLS.far ? WHIRLS.after : Math.max(0, firmly - dt);
     facedWas = faced;
     highWas = high;
     upright = high > UP && straight > 0.9;
@@ -892,7 +966,7 @@ export async function createClothes(device, prepared, options = {}) {
             return;
           }
           // With both arms up there may be no better place to go to, and in a twirl a skirt is meant to be somewhere else. Without NeDO it would tangle there
-          if (there >= OFF.there || lands || high > 1.04 || (rides && whirls > 0)) return;
+          if (there >= OFF.there || lands || high > 1.04 || whirls > 0) return;
           if (over) {
             shaken = sat = false;
             [trouble, patience, tries] = [0, 1, 0];
@@ -925,7 +999,9 @@ export async function createClothes(device, prepared, options = {}) {
     tighter = now;
     const rest = restOf(p, own, tighter, share);
     device.queue.writeBuffer(S, 4 * at.rest, rest);
+    device.queue.writeBuffer(S, 4 * at.taut, tautOf(p, rest));
     if (nedo && !nedo.gone) nedo.cut(rest);
+    folds?.fits(now);
   }
   // it was put on or put right: what was counted before says nothing any more. The patience stays, until it is seen to sit well
   function afresh() {
@@ -1006,7 +1082,8 @@ export async function createClothes(device, prepared, options = {}) {
     before = now;
     if (!onCard) hipsWere = hipBone(bones);
     // fast movements need more steps, and in each step everything that is near is looked for twice
-    const far = onCard ? 0 : travels(bones, hipsGo),
+    const sway = sways(offset),
+      far = onCard ? 0 : travels(bones, hipsGo) + sway,
       looks = Math.ceil(far / work.stride);
     const steps = Math.min(STEPS, Math.max(1, Math.round(dt * work.hz), Math.min(looks, Math.round(dt * work.finest))));
     const rounds = work.rounds || (onCard || looks > Math.round(dt * work.hz) ? 2 : 1);
@@ -1028,6 +1105,7 @@ export async function createClothes(device, prepared, options = {}) {
       f32[o + 13] = Math.exp(-about.solver.damping * h);
       u32[o + 14] = picture;
       balls.slice(0, 4).forEach((q, k) => f32.set([...q.at, q.radius], o + 16 + 4 * k));
+      if (held) f32.set([...held.to, PULLS], o + 180);
       zips.slice(0, 16).forEach((z, k) => {
         f32[o + 32 + k] = z.at;
         f32[o + 48 + k] = z.at > z.to ? 1 : 0;
@@ -1041,6 +1119,7 @@ export async function createClothes(device, prepared, options = {}) {
       f32[o + 143] = goesBack;
       f32[o + 172] = fallen ? 3 : 1e9; // so far drawn out, jammed fabric may slip: only under somebody who lies there
       f32[o + 173] = upright ? 1 : 0;
+      f32[o + 174] = firmly > 0 ? 1 : 0;
       f32.set(
         now.map((v, k) => (v - middle[k]) / dt),
         o + 176,
@@ -1068,7 +1147,7 @@ export async function createClothes(device, prepared, options = {}) {
       nedo = null;
       state.lost = true;
     }
-    const can = nedo && !start && !jump && !onCard && !homeward && !goesBack && !things.length && !balls.length && nedo.shut(shut) && (!offset || offset instanceof Float32Array);
+    const can = nedo && !start && !jump && !onCard && !homeward && !goesBack && !things.length && !balls.length && !held && nedo.shut(shut) && (!offset || offset instanceof Float32Array);
     settled = can ? settled + dt : 0;
     const rode = rides;
     rides = settled > waits && nedo.knows;
@@ -1157,6 +1236,7 @@ export async function createClothes(device, prepared, options = {}) {
     run('drawTrims', trims);
     run('drawLook', trims, 64, turns.length + 1);
     run('drawDents', b);
+    if (folds) folds.step(pass, work.folds);
     // the count is a picture or two old, and a fall may have begun since then: that is no place to go back to
     if (remembers && !homeward && (!known || calm > 0.3)) {
       run('remember', n);
@@ -1289,24 +1369,45 @@ export async function createClothes(device, prepared, options = {}) {
     return out;
   }
 
+  // where the simulated fabric is too coarse for them. folds: how often in one picture it looks where they go, 0: without them
+  const folds = work.folds
+    ? await createFolds(device, {
+        p,
+        faces: p.shown,
+        home: p.cut,
+        parts: about.parts,
+        fabric,
+        points,
+        drawn: { buffer: D, offset: 0, size: 24 * points },
+        wet: { buffer: D, offset: wetAt, size: 8 * points },
+      })
+    : null;
+  const seen = folds || {
+    drawn: { buffer: D, offset: 0, size: 24 * points },
+    wet: { buffer: D, offset: wetAt, size: 4 * points },
+    faces: p.shown,
+    parts: about.parts,
+    home: p.cut,
+  };
   reset();
   return {
+    folds,
     step,
     putOn,
     reset,
     state,
     work,
-    drawn: { buffer: D, offset: 0, size: 24 * points },
+    drawn: seen.drawn,
     dents: { buffer: D, offset: dentsAt, size: 12 * skinPoints },
     // one number each: how wet every point of the fabric is, 0 to 1, and how hard the clothes press on every point of the character, N/m2
-    wet: { buffer: D, offset: wetAt, size: 4 * points },
+    wet: seen.wet,
     pressure: { buffer: D, offset: pressureAt, size: 4 * skinPoints },
     // the skin itself without its dents, to draw a plain figure from: place and direction, 16 bytes each, and how deep each point is pressed in
     skin: { buffer: K, place: 0, looks: 16 * b, dent: 16 * 4 * b, faces: p.skin_faces, points: b },
-    faces: p.shown,
-    parts: about.parts,
-    sewn: about.sewn || { garments: about.garments, parts: about.parts }, // what they are made of by their recipe, whatever fabric was chosen since
-    home: p.cut,
+    faces: seen.faces,
+    parts: seen.parts,
+    sewn: { garments: (about.sewn || about).garments, parts: (about.sewn || about).parts.map((q, i) => [q[0], q[1], ...seen.parts[i].slice(2, 4), ...q.slice(4)]) }, // what they are made of by their recipe, whatever fabric was chosen since
+    home: seen.home,
     hidden: new Uint8Array(skinPoints), // nothing: what lay under fabric when it was cut does not stay there. `dents` keeps skin below what lies on it
     zips: about.zips,
     colours: turns.length,
@@ -1333,6 +1434,54 @@ export async function createClothes(device, prepared, options = {}) {
     // up to four balls that push the fabric, for a hand or a pointer: [{ at: [x, y, z], radius }]
     touch(list) {
       balls = list;
+    },
+    // A finger takes hold of the fabric where a line of sight meets it first, and pulls. from: the eye; way: where it looks, length 1; both in the room.
+    // -> the place it holds, or null if there is no fabric. Then `pulls` says where the finger is, for every picture if you like, and `lets` lets go
+    async grab(from, way, reach = 0.035) {
+      const x = await read(X, 0, 16 * n);
+      let at = -1;
+      let best = Infinity;
+      for (let i = 0; i < n; i++) {
+        const d = [0, 1, 2].map((q) => x[4 * i + q] - from[q]);
+        const deep = dot(d, way);
+        const beside = Math.sqrt(Math.max(dot(d, d) - deep * deep, 0));
+        if (deep > 0 && beside < Math.max(0.012, about.size) && deep + 2 * beside < best) [best, at] = [deep + 2 * beside, i];
+      }
+      if (at < 0) return null;
+      // along the fabric, not through it: what lies behind stays where it is
+      const far = new Map([[at, 0]]);
+      for (const list = [at]; list.length; ) {
+        const i = list.shift();
+        for (const j of beside_(i)) {
+          const long = far.get(i) + Math.hypot(...[0, 1, 2].map((q) => x[4 * i + q] - x[4 * j + q]));
+          if (long < 2 * reach && long < (far.get(j) ?? Infinity) - 1e-9) (far.set(j, long), list.push(j));
+        }
+      }
+      const much = new Float32Array(4 * n);
+      let all = 0;
+      for (const [i, long] of far) all += much[4 * i] = Math.exp(-2 * (long / reach) ** 2);
+      for (const [i] of far) much.set([much[4 * i] / all, ...[0, 1, 2].map((q) => x[4 * i + q] - x[4 * at + q])], 4 * i);
+      device.queue.writeBuffer(S, 4 * where.grab, much);
+      const place = [0, 1, 2].map((q) => x[4 * at + q]);
+      held = { from: place, to: place };
+      return place;
+    },
+    pulls(to) {
+      if (!held) return;
+      const way = to.map((v, q) => v - held.from[q]);
+      const much = Math.min(1, FARTHEST / (Math.hypot(...way) || 1)); // nobody can tear it
+      held.to = held.from.map((v, q) => v + much * way[q]);
+    },
+    lets() {
+      held = null;
+    },
+    // share: for every point of the character, 0 to 1, how much of the pressure of clothes the body itself gives way to, as `flesh.felt` of NeuralBody says.
+    // There the dents are smaller, or it would give way twice. null: nowhere
+    gives(share) {
+      device.queue.writeBuffer(S, 4 * where.given, Float32Array.from(p.pick.subarray(0, p.soft.length), (i) => (share ? share[i] : 0)));
+    },
+    get held() {
+      return held;
     },
     // what stands in the room, for clothes to lie on: rows of x, y, z of the middle, width, height, depth, turn, as NeuralHome gives them. Metres.
     // Those next to the character count
@@ -1402,7 +1551,7 @@ export async function createClothes(device, prepared, options = {}) {
     get rests() {
       return calm >= RESTS;
     },
-    inside: { X, K, C, sewn: p, pose: () => [before, were, hipsWere] },
+    inside: { X, K, C, D, sewn: p, pose: () => [before, were, hipsWere] },
     get other() {
       return nedo;
     },
@@ -1419,6 +1568,7 @@ export async function createClothes(device, prepared, options = {}) {
     destroy() {
       destroyed = true;
       nedo?.end();
+      folds?.destroy();
       made.forEach((q) => q.destroy());
     },
   };

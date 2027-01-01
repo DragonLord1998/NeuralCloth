@@ -8,6 +8,7 @@
 //   wardrobe.step(encoder, { bones, offset }, dt);                        // once for every picture
 //   wardrobe.drawn, .wet, .faces, .parts, .home;                          // to draw the fabric from
 //   wardrobe.dents, .hidden;                                              // for the skin
+//   await wardrobe.presses();                                             // N/m2 at every point of the character, for flesh that gives way; null: nothing is worn
 //
 // bones and offset are the same as in clothes.js. The characters wear a suit that belongs to their skin; clothes go on over it.
 import { createClothes } from './clothes.js';
@@ -20,8 +21,8 @@ const BACK = 0.35; // seconds in which clothes go back to their place
 // how much is done for one picture, see `work` in clothes.js, and the README for what it costs. light is for small graphics cards that have other
 // things to draw as well: threads are drawn out more in fast movements and on a seat, but nothing crosses
 export const SETTINGS = {
-  full: { hz: 60, finest: 240, stride: 0.02, sweeps: 8, slow: 1 },
-  light: { hz: 24, finest: 240, stride: 0.05, sweeps: 6, slow: 4 },
+  full: { hz: 60, finest: 240, stride: 0.02, sweeps: 8, slow: 1, folds: 6 },
+  light: { hz: 24, finest: 240, stride: 0.05, sweeps: 6, slow: 4, folds: 3 },
 };
 // auto: light as soon as the pictures of two seconds took longer than this on average, full again if they are quick for ten seconds; but only once, or it would
 // go back and forth for ever
@@ -121,6 +122,8 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     cut = null, // what the clothes were made from
     tight = null, // percent, if somebody asked for it
     mending = false,
+    reading = false, // how hard they press is on its way
+    given = null, // where the body itself gives way to that
     last = null, // the newest pose
     room = [], // the boxes to lie on
     light = setting === 'light',
@@ -189,6 +192,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     try {
       const fresh = await createClothes(device, cut, torn.work);
       fresh.furnish(room);
+      if (given) fresh.gives(given);
       if (tight !== null) fresh.tighten(tight);
       let on = true;
       for (let tries = 3; tries && on && (tries === 3 || fresh.state.lost); tries--) on = await fresh.putOn(pose);
@@ -225,6 +229,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     const goesOn = () => riding && mine === turn && clothes && mount(clothes);
     const next = await createClothes(device, prepared, SETTINGS[light ? 'light' : 'full']);
     next.furnish(room);
+    if (given) next.gives(given);
     let done = !draw;
     try {
       const drawing = Promise.resolve(draw?.(next)).finally(() => (done = true));
@@ -253,6 +258,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
       throw e;
     }
     next.furnish(room); // both may have changed while it was put on
+    if (given) next.gives(given);
     Object.assign(next.work, SETTINGS[light ? 'light' : 'full']);
     change(next, name, prepared);
     return true;
@@ -360,6 +366,31 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
     },
     get hidden() {
       return hidden;
+    },
+    // where the body itself gives way to what clothes press with: `flesh.felt` of NeuralBody, or null. May be said again for every picture
+    gives(share) {
+      if (share === given) return;
+      given = share;
+      clothes?.gives(share);
+    },
+    // How hard the clothes press on every point of the character, N/m2, a few pictures late. A page asks some times a second, never for every picture, and
+    // hands it to `flesh.wears` of NeuralBody. null while nothing is worn, or while the last answer is still on its way
+    async presses() {
+      const from = clothes?.pressure;
+      if (!from || reading) return null;
+      reading = true;
+      const { size } = from;
+      const copy = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ, label: 'clothes: how hard they press' });
+      try {
+        const encoder = device.createCommandEncoder();
+        encoder.copyBufferToBuffer(from.buffer, from.offset, copy, 0, size);
+        device.queue.submit([encoder.finish()]);
+        await copy.mapAsync(GPUMapMode.READ);
+        return new Float32Array(copy.getMappedRange().slice(0));
+      } finally {
+        copy.destroy();
+        reading = false;
+      }
     },
     destroy() {
       turn++;

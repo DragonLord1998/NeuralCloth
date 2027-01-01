@@ -44,7 +44,11 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 
 - [ ] Cloth designer: draw and sew garments of your own in the browser
 - [ ] Cloth designer: tried on a real iPhone and iPad, and in Firefox
-- [ ] Small folds in the web page, and folds that come from how far the fabric has slid instead of from a number
+- [x] Small folds in the web page: about 100,000 points over the 2,000 that are simulated
+- [x] Threads that go taut, so that a pull at one place draws in the rest, and tight clothes that stay in place in a fast turn
+- [ ] The same in Python and with NeDO, and the shares by which fabrics give from measurements
+- [x] Grabbing the fabric with a finger in the cloth designer, and soft flesh under the clothes there
+- [ ] Folds in still pictures (`folded`) that come from how far the fabric has slid instead of from a number
 - [ ] Skirts and knee-length dresses that stay down while somebody sits. Now they slide up, more so when tight, and the plain suit then shows between the thighs
 - [ ] No long strips beside a hand or under the thighs while Alex sits in a skirt or in the dress. How to make them happen again stands in the README
 - [ ] A deep V that stays closed when a dress gets very tight. Because of it the dress goes to 20 percent only on Alex, and to 30 on Sam

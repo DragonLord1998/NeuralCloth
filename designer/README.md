@@ -9,7 +9,7 @@
 - **Top right:** undo and redo; under the three dots a photo, and the design as a file to save and to open again. The last design is still there at the next visit.
 - **How cloth moves,** also under the three dots: Automatic takes [NeDO with DAT](../README.md#nedo-with-dat-on-a-page) if the device is fast enough and the quick solver of this repo otherwise; NeDO + DAT and Quick choose one of them. Clothes with sleeves are always moved by the quick solver for now.
 
-One finger or the mouse turns the view, two fingers or the wheel come closer, two fingers or the right button move it. On an iPhone and on an upright iPad the panel lies below Alex, otherwise beside. `?wear=bodycon_dress` opens with an outfit, `?ui=touch` and `?ui=desk` change what counts as a touch screen.
+Whoever begins on the clothes pulls at the fabric; beside them one finger or the mouse turns the view, two fingers or the wheel come closer, two fingers or the right button move it. On an iPhone and on an upright iPad the panel lies below Alex, otherwise beside. `?wear=bodycon_dress` opens with an outfit, `?ui=touch` and `?ui=desk` change what counts as a touch screen.
 
 Alex wears the suit that belongs to the model. Under clothes it gives way to skin at arms, legs and neck; bust, hips and seat stay covered by it.
 
