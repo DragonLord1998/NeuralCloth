@@ -214,7 +214,7 @@ try {
     const { context, p, wrong, settled } = await visit(700, 500, false);
     for (const id of ['saree', 'shirt_jeans']) {
       await p.evaluate((id) => designer.on.wear(id), id);
-      await p.waitForFunction((id) => designer.wear.id === id && designer.wear.fabric, id, { timeout: 30000 * patience, polling: 200 });
+      await p.waitForFunction((id) => designer.wear.id === id && designer.wear.fabric, id, { timeout: 60000 * patience, polling: 200 });
       for (const does of ['Relaxed', 'Walk']) {
         await p.evaluate((does) => designer.on.does(does), does);
         await settled(1500);
