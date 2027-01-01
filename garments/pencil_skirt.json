@@ -4,7 +4,7 @@
   "fabric": "wool",
   "colour": "#a3a4a6",
   "covers": { "from": "waist", "to": "knee + 1 cm" },
-  "room": { "waist": 0.3, "hip": 0.8, "hem": 2 },
+  "room": {"waist": 0.3, "hip": 0.3, "hem": 0.8},
   "sewn": [
     { "kind": "belt", "at": "waist - 2 cm", "width": 2, "draw": 7, "colour": "#232022", "metal": "#e0ba68" },
     { "kind": "zip", "at": "back", "from": "waist - 5 cm", "to": "hip - 1 cm", "hidden": true },

@@ -2,7 +2,7 @@
 
 Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and elastic.
 
-**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 27 outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water, and hands to lead wherever you like. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
+**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 27 outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water, zips to drag, buttons to tap, belts to draw in, and hands to lead wherever you like. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
 
 [![The cloth designer: Alex twirls in a sundress, the fabric turns blue, then an evening gown is chosen and twirls too](docs/demo.gif)](https://dragonlord1998.github.io/NeuralCloth/)
 
@@ -74,12 +74,22 @@ All six lie in `outfits/` ready-sewn and are in the list that a page reads. The 
 
 In the middle of the fall skin lies in front of the fabric for a moment: a third of the way through at up to 159 points of Alex in a loose dress and up to 55 in a tight one, on Sam at up to 27. Two thirds through it is no more than 14, and standing again no more than 1. In a deep squat it is up to 31. How that looks, and whether the older dress does the same, is still to be compared.
 
+### Zips, buttons and belts
+
+In the cloth designer they answer to a finger, whether Alex stands or walks:
+
+- **Zip:** drag its slider. The fabric opens down to where the slider is and falls apart above it. Every zip has one, also a hidden one behind.
+- **Button or hook:** tap it. Each one holds a stretch of the front of its own, so one in the middle can be undone while its neighbours hold.
+- **Belt:** drag the buckle, to the right tighter, to the left looser, by 20 percent at most. Only the fabric under the belt changes.
+
+The suit always stays on underneath. What lies under another garment cannot be reached. Buttons that are only sewn on for looks open nothing. While something is open, NeDO rests and the solver of this repo moves the clothes. For a page of your own: `open`, `undo`, `buckle` and `handles` in [docs/browser.md](docs/browser.md).
+
 ### Tighter and looser
 
 `wardrobe.tighten(percent)` makes what is worn tighter or looser while it is worn, for a slider on a page. Not everything takes part:
 
 - **Necklines, armholes and shoulders stay as they were cut.** The effect begins 1 cm from such an edge and is complete 23 cm away from it; below a shoulder it grows over 6 cm. Under a closed collar the bust therefore gets nearly all of it, under a deep V about half. When everything got tighter, the straps of the dress slid towards the neck, by 1.5 cm on Sam, and the neckline opened.
-- **Belts, elastic and drawstrings stay as they were sewn.** They already draw in by 4 to 20 percent, and that is what keeps a garment where it sits. Tighter they would climb to the narrowest place of the waist, looser they would let go of it.
+- **Belts, elastic and drawstrings stay as they were sewn** unless somebody drags the buckle. They already draw in by 4 to 20 percent, and that is what keeps a garment where it sits. Tighter they would climb to the narrowest place of the waist, looser they would let go of it.
 - Everything else, that is waist, hips, skirt, legs and sleeves, gets the full number. A tight skirt also sits higher: at its tightest, the hem of the dress rises by 3 cm on Alex and by 5 cm on Sam, that of the shirt dress by 3 cm.
 
 It glides there. Tighter takes a third of a second. Looser goes by 30 percent a second at most: when a skirt suddenly gets wider than it can spread, it crumples, and its hem turns in until it has fallen out again.
@@ -106,15 +116,25 @@ The tank top is cut with wide armholes and stays as it was cut: the plain suit s
 
 ### How close clothes sit
 
-Three pieces are cut after pictures of clothes on a dress form (`ribbed_jeans`, `fitted_trousers`, `blouse_jeans`), so that they follow the waist instead of hanging from the bust like a box. How far the fabric is from the skin at the sides, in cm:
+The clothes are cut after pictures of four outfits on Alex's own figure, which an image generator made from renders of this page: tailored at the waist, tops tucked into high trousers, straight across the chest. What that took:
 
-| | waist: picture | waist: ours | hip: picture | hip: ours |
-|---|---|---|---|---|
-| Ribbed jumper | 0.1 | 0.7 | 0.5 | 0.6 |
-| Fitted shirt | 1.9 | 1.3 | 1.9 | 1.3 |
-| Satin blouse | 1.6 | 1.3 | 0.9 | 0.9 |
+- **Fabric spans hollows.** A tailored front does not go into the hollow in the middle of a chest, nor under it at once; `spans` in a recipe says how steeply it may turn back in. Jackets turn in less than shirts.
+- **Less room.** Most pieces lie 1 to 2 cm from the skin where it was 2 to 3, jeans 7 mm all the way down the leg, which is as near as the cutter goes.
+- **Alex's legs were too thin for the pictures.** No cut can make up for that, so the legs themselves became fuller, see [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine#characters).
+- **No folds where there is no room.** Small folds only come where the fabric is 2 to 5 cm away from the body. Close to the skin it is lifted softly and bends as a whole, or every point of the coarse net shows as a bump.
 
-Ours are medians in the page, with Alex standing. Those of the pictures are estimates, 0.5 cm either way at best: the pictures are made by an image generator, their edges were read by eye, the tight top in one of them stands for the body under all, and the form is taken to be 35 cm wide. How far fabric is from the belly in front cannot be seen in them.
+Blouse and jeans from the front, widths in cm, a leg alone below the hips:
+
+| | picture | ours |
+|---|---|---|
+| Hips | 36.9 | 35.0 |
+| Thigh | 18.2 | 16.4 |
+| Above the knee | 13.1 | 12.4 |
+| Knee | 11.5 | 11.1 |
+| Calf | 11.5 | 11.1 |
+| Ankle | 7.6 | 6.5 |
+
+Both were counted in the pixels of pictures with the same camera, so they are right to about 0.3 cm. The generator drew the chest and waist of some pictures narrower than Alex is; of those only the style was taken. Still different: the cuffs of the picture are gathered more, and its jeans have belt loops and pockets where ours have seams.
 
 Fabric that hangs freely keeps some length to spare for its folds. It has that only across the way it is pulled, and where nothing pulls the folds hang down: with length to spare in all directions the fabric was covered in dents. The folds of the pictures are still sharper, above all at the buttons of the shirt and at the waist of the jumper.
 
@@ -188,6 +208,7 @@ Next:
 - [x] Threads that go taut: a pull at one place draws in the rest
 - [x] In the cloth designer: fabric to grab and pull, and a body whose flesh moves under the clothes
 - [x] In the cloth designer: Alex's hands to take and lead, and the arm and its sleeve follow
+- [x] In the cloth designer: zips, buttons and belts that open and tighten under a finger, while Alex moves
 - [ ] The cloth designer tried on a real iPhone and iPad, and in Firefox
 
 The full list, brought up to date with every change: [Roadmap.md](Roadmap.md).

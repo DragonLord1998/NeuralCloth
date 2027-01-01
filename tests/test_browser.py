@@ -170,6 +170,24 @@ def test_zip_and_water():
     say(f"3 s after the rain the fabric still holds {100 * r.wet.mean():.0f} % of the water, the longest thread was {r.threads(r.page).max():.2f}")
 
 
+def test_buttons_and_belt():
+    """one button in the middle of a row is undone at 0.5 s and done up at 2 s; then the belt of a dress is buckled tighter"""
+    r = Run("sam", ["shirt"], "sway", 3, {15: [["undo", 0, 2]], 60: [["undo", 0, 2, False]]}, python=False)
+    pair, lets = r.p["pair"].astype(int), r.p["pair_open"]
+    gap = 1e3 * np.linalg.norm(r.page[:, pair[:, 0]] - r.page[:, pair[:, 1]], axis=2)
+    spots = np.unique(lets)
+    at = (r.p["pair_shut"] > spots[1] + 0.25 * (spots[2] - spots[1])) & (r.p["pair_shut"] < spots[3] - 1e-6)
+    assert gap[12].max() < 5 and gap[55][at].max() > 8 and gap[55][~at].max() < 5, (gap[12].max(), gap[55][at].max(), gap[55][~at].max())
+    assert gap[-1].max() < 5 and r.crossings(r.page) == 0, gap[-1].max()
+    say(f"undone, one button lets the fabric gape by {gap[55][at].max():.0f} mm and its neighbours hold within {gap[55][~at].max():.1f} mm; done up {gap[-1].max():.1f} mm")
+    r = Run("sam", ["shirt_dress"], "sway", 3, {15: [["buckle", 0, 15]]}, python=False)
+    f = r.p["faces"].astype(int)
+    on = r.p["belt_much"] > 0.9
+    wide = [np.linalg.norm(np.cross(x[f[on, 1]] - x[f[on, 0]], x[f[on, 2]] - x[f[on, 0]]), axis=1).sum() for x in (r.page[12], r.page[-1])]
+    assert on.sum() > 20 and wide[1] < 0.985 * wide[0] and r.crossings(r.page) == 0, (on.sum(), wide)
+    say(f"buckled 15 % tighter, the fabric under the belt is {100 - 100 * wide[1] / wide[0]:.0f} % smaller")
+
+
 def test_touch_and_jump():
     """a ball of 6 cm pushes into the loose front of the T-shirt, then the character stands 2 m further from one picture to the next"""
     first = Run("sam", ["tshirt"], "sway", 0.2, python=False)

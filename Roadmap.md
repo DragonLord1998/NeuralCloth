@@ -47,6 +47,7 @@ This list is brought up to date whenever something of it goes online. "Done" mea
 - [x] Small folds in the web page: about 100,000 points over the 2,000 that are simulated
 - [x] Threads that go taut, so that a pull at one place draws in the rest, and tight clothes that stay in place in a fast turn
 - [x] Cloth designer: take one of Alex's hands and lead it; the arm, the back and the sleeve follow, and it stays out of the body
+- [x] Cloth designer: drag the slider of a zip, tap a button, drag a buckle, while Alex stands or walks
 - [ ] The same in Python and with NeDO, and the shares by which fabrics give from measurements
 - [x] Grabbing the fabric with a finger in the cloth designer, and soft flesh under the clothes there
 - [ ] Folds in still pictures (`folded`) that come from how far the fabric has slid instead of from a number

@@ -191,13 +191,16 @@ def prepare(clothes):
         a |= dict(finer_start=m.indptr, finer_from=m.indices, finer_share=m.data)
     if k.trims.n:
         t = k.trims
-        a |= dict(trim_a=t.a, trim_b=t.b, trim_w=t.w, trim_off=t.off)
+        a |= dict(trim_a=t.a, trim_b=t.b, trim_w=t.w + 2 * t.firm, trim_off=t.off)  # 2 more: it is firm, see drawTrims
+    handles, belts = held(k, a)
     small = lambda names: {n.lower(): float(getattr(settings, n)) for n in names.split()}
     about = dict(
         prepared=1,
         garments=[dict(name=r.get("name", "garment"), fabric=q, snug=float(r.get("snug", 0)) / 100) for r, q in zip(k.recipes, k.feels)],
         parts=[list(p) + ([q] if q else []) for p, q in zip(k.parts, k.prints)],  # a page that knows no prints sees the plain colour
         zips=[dict(z, long=float(q["long"]), open=float(q["open"])) for z, q in zip(k.zips, S.zips)],
+        belts=belts,
+        handles=handles,
         fabric_faces=len(k.shown),
         size=float(S.size),
         height=float(c.height),
@@ -221,6 +224,36 @@ def prepare(clothes):
         if out[name].max(initial=0) < 65536:
             out[name] = out[name].astype(np.uint16)
     return dict(out, about=about)
+
+
+def held(k, a):
+    """What a finger can take hold of while the clothes are worn: sliders of zips, buttons, buckles. `slide_path`, `slide_far`: the points of the drawn fabric
+    along every zip and how far along it each is, metres; `belt`, `belt_much`: for every triangle the belt over it, from 1, and how much of it lies there"""
+    from .sew import track
+
+    S, out, path, far, n = k.sewn, [], [], [], 0
+    gone = k.beneath(k.trims.n and len(k.above)) if k.trims.n else None
+    for h in k.trims.handles:
+        if gone[k.trims.a[h["first"]]]:  # it lies under another garment
+            continue
+        h = dict(h)
+        if "path" in h:
+            path.append(h.pop("path"))
+            far.append(h.pop("far"))
+            h["path"] = [n, n + len(path[-1])]
+            n += len(path[-1])
+        out.append(h)
+    if path:
+        a |= dict(slide_path=np.concatenate(path), slide_far=np.concatenate(far).astype(float))
+    belts = [q for q in S.lines if q["kind"] == "belt"]
+    if belts:
+        middle, which, much = S.x[S.f].mean(1), np.zeros(len(S.f), int), np.zeros(len(S.f))
+        for i, q in enumerate(belts):
+            d = cKDTree(track(S.x[q["path"]])).query(middle)[0]
+            on = np.clip((q["half"] + S.size - d) / S.size, 0, 1) * (S.layer[S.f[:, 0]] == S.layer[q["path"][0]])
+            which, much = np.where(on > much, i + 1, which), np.maximum(on, much)
+        a |= dict(belt=which, belt_much=much)
+    return out, [dict(garment=int(S.layer[q["path"][0]])) for q in belts]
 
 
 def hands(character):

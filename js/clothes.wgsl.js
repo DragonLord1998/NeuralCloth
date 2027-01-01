@@ -874,6 +874,7 @@ fn joined(j: u32) -> vec3f {
   let q = (z - 1) / 2; if (isOpen(q)) { return worn(j); }
   return 0.5 * (worn(j) + worn(S[PAIR + 2 * q + 1 - (z - 1) % 2]));
 }
+const LIFTS = 0.004;
 fn show(i: u32, p: vec3f) { D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p.z; }
 @compute @workgroup_size(64) fn drawPlace(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= SHOWN_FABRIC) { return; } var p = vec3f(0); var home = vec3f(0); var most = 0.0; var own = i; var wet = 0.0;
@@ -891,7 +892,10 @@ fn show(i: u32, p: vec3f) { D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p
   }
   // lifted out of the skin. What has gone deep into a limb is drawn at its place on it, where it will be in a moment: else the arm would show through
   let d = p - on; let side = sign(dot(d, way));
-  if (best * side < above && best < 0.08) { p = mix(on + select(way, unit(d) * side, best > 1e-4) * above, home, smoothstep(0.012, 0.025, best)); }
+  // It is lifted softly, little by little before it touches: an edge between what is lifted and what is not would show as a bump in tight fabric
+  let high = best * side; let over = high - above; let lifted = above + 0.5 * (over + sqrt(over * over + LIFTS * LIFTS));
+  if (best < 0.03 && (high < above || side > 0)) { p = mix(on + select(way, unit(d) * side, best > 1e-4) * lifted, select(home, p, side > 0), smoothstep(0.012, 0.025, best)); }
+  else if (high < above && best < 0.08) { p = home; }
   show(i, p); D[WETS + i] = wet; D[GAPS + i] = select(0.05, max(best * side, above), best < 0.05);
   if (best < WIDE) { for (var k = 0; k < 3; k++) { atomicStore(&A[COVERED + under[k]], i32(i) + 1); } }
 }
@@ -901,8 +905,13 @@ fn show(i: u32, p: vec3f) { D[6 * i] = p.x; D[6 * i + 1] = p.y; D[6 * i + 2] = p
   n = unit(n); D[6 * i + 3] = n.x; D[6 * i + 4] = n.y; D[6 * i + 5] = n.z;
 }
 @compute @workgroup_size(64) fn drawTrims(@builtin(global_invocation_id) g: vec3u) {
-  let i = g.x; if (i >= TRIMS) { return; } let a = S[TRIM_A + i]; let b = S[TRIM_B + i]; let w = num(TRIM_W + i); let o = three(TRIM_OFF + 3 * i);
+  let i = g.x; if (i >= TRIMS) { return; } let a = S[TRIM_A + i]; let b = S[TRIM_B + i]; var w = num(TRIM_W + i); let o = three(TRIM_OFF + 3 * i);
+  let firm = w > 1.5; if (firm) { w -= 2; }
   let along = unit(shown(b) - shown(a)); var n = mix(looks(a), looks(b), w); n = unit(n - along * dot(n, along));
+  if (firm) {  // leather stands upright round the waist, whichever way the fabric turns under the bust or over the hips
+    let up = unit(vec3f(M[3 * HIPS].y, M[3 * HIPS + 1].y, M[3 * HIPS + 2].y)); var level = unit(cross(along, up)); if (dot(level, n) < 0) { level = -level; }
+    let rise = unit(cross(level, along)); n = unit(level + rise * clamp(dot(n, rise) / max(dot(n, level), 0.1), -TILT, TILT));
+  }
   show(SHOWN_FABRIC + i, mix(shown(a), shown(b), w) + along * o.x + cross(n, along) * o.y + n * o.z);
 }
 // How far the clothes press every point of the character in, in the numbers of its file. Skin with fabric close to it is drawn a little deeper: between two

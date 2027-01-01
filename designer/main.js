@@ -333,8 +333,18 @@ function hint(shown) {
   } catch {}
   $('#hint').hidden = !shown;
 }
+// what has just been done to a zip, a button or a belt
+let gone = 0;
+function does(text, stays = false) {
+  clearTimeout(gone);
+  $('#hint').hidden = true;
+  Object.assign($('#does'), { textContent: text, hidden: !text });
+  if (!stays) gone = setTimeout(() => ($('#does').hidden = true), 1400);
+}
 function hands() {
   const down = new Map();
+  const REACH = { zip: 22, belt: 22, button: 18 }, // so many pixels a finger may miss them by
+    TAP = [7, 450]; // what moves no further, and is over sooner, in ms
   let pull = null; // { id, at: the place of the fabric that is held, far: how far it is from the eye }, or only { id } until it is known whether there is fabric
   const led = new Map(); // finger -> the hand it leads: { side, deep: how far it is from the eye, from: where it began, far: how far it has gone, since }
   const clothes = () => wear?.wardrobe.clothes;
@@ -377,17 +387,81 @@ function hands() {
       far = pull.deep / along(way);
     clothes()?.pulls(from.map((v, i) => v + far * way[i]));
   };
+  // the slider, buckle or button under a finger. cloth: where it meets the fabric; what lies behind that is not in sight
+  const fastener = (all, { from, way }, cloth) => {
+    const { pixel } = room.last,
+      deepOf = (at) => at.reduce((s, v, i) => s + (v - from[i]) * way[i], 0);
+    let best = null,
+      least = 1;
+    for (const h of all) {
+      const deep = deepOf(h.place);
+      if (deep <= 0 || h.looks.reduce((s, v, i) => s + v * way[i], 0) > 0.15 || (cloth && deep > deepOf(cloth) + 0.06)) continue;
+      const beside = Math.hypot(...h.place.map((v, i) => v - from[i] - deep * way[i])) / Math.max(REACH[h.kind] * pixel * deep, 0.011);
+      if (beside < least) [least, best] = [beside, h];
+    }
+    return best;
+  };
+  const undo = (h) => {
+    const worn = clothes(),
+      undone = !worn.undone(h.of)[h.k];
+    worn.undo(h.of, h.k, undone);
+    does(undone ? 'Button undone' : 'Button done up');
+    hint(false);
+  };
+  // the slider goes where the finger is along the zip, as she stands by now; the buckle to the right draws the belt in, to the left lets it out
+  const work = (mine, x, y) => {
+    const worn = clothes(),
+      h = mine.holds;
+    if (!worn) return;
+    if (h.kind === 'belt') {
+      worn.buckle(h.of, mine.was + (x - mine.from[0]) / 10);
+      const v = Math.round(worn.buckled(h.of));
+      return does(v ? `Belt ${Math.abs(v)} % ${v > 0 ? 'tighter' : 'looser'}` : 'Belt as sewn', true);
+    }
+    const { from, way } = sight(x, y),
+      now = worn.opened(h.of);
+    let least = Infinity,
+      far = now;
+    for (const q of h.path) {
+      const d = q.place.map((v, i) => v - from[i]),
+        deep = d.reduce((s, v, i) => s + v * way[i], 0),
+        beside = Math.hypot(...d.map((v, i) => v - deep * way[i])) + 0.02 * Math.abs(q.far - now); // rather near to where it is than far away
+      if (beside < least) [least, far] = [beside, q.far];
+    }
+    worn.open(h.of, far);
+    does(far < 0.01 ? 'Zip closed' : far > 0.99 ? 'Zip open' : `Zip ${Math.round(100 * far)} % open`, true);
+    if (mine.reads) return;
+    mine.reads = true;
+    worn
+      .handles()
+      .then((all) => (mine.holds = all.find((o) => o.kind === 'zip' && o.of === h.of) || h))
+      .catch(() => {})
+      .finally(() => (mine.reads = false));
+  };
   const lets = () => {
+    if (pull?.holds) does($('#does').textContent);
     clothes()?.lets();
     pull = null;
     canvas.style.cursor = '';
   };
   const take = async (e) => {
-    const mine = (pull = { id: e.pointerId, from: [e.clientX, e.clientY], to: null }),
+    const mine = (pull = { id: e.pointerId, from: [e.clientX, e.clientY], to: null, since: e.timeStamp }),
       { from, way } = sight(e.clientX, e.clientY),
       beside = handAt(e.clientX, e.clientY, 26), // no hand right there, but one next to it, if there is no fabric either
       worn = clothes(),
-      at = await worn.grab(from, way).catch(() => null);
+      [all, at] = await Promise.all([worn.handles().catch(() => []), worn.grab(from, way).catch(() => null)]),
+      found = clothes() === worn && room.last ? fastener(all, { from, way }, at) : null;
+    if (found?.kind === 'button') {
+      if (mine.taps) undo(found); // the finger has gone already
+      else mine.button = found;
+    } else if (found && pull === mine) {
+      worn.lets();
+      Object.assign(mine, { holds: found, was: found.kind === 'belt' ? worn.buckled(found.of) : 0 });
+      canvas.style.cursor = 'grabbing';
+      hint(false);
+      work(mine, ...(mine.to || mine.from));
+      return;
+    }
     if (!at && beside && pull === mine) {
       pull = null;
       takeHand(e.pointerId, beside, ...mine.from, e.timeStamp);
@@ -436,6 +510,8 @@ function hands() {
     }
     if (pull?.id === e.pointerId) {
       down.set(e.pointerId, [e.clientX, e.clientY, was[2]]);
+      if (pull.holds) return work(pull, e.clientX, e.clientY);
+      if (Math.hypot(e.clientX - pull.from[0], e.clientY - pull.from[1]) > TAP[0]) pull.moved = true;
       if (!pull.deep) return void (pull.to = [e.clientX, e.clientY]); // in a moment it is known whether there is fabric; until then the picture waits
       return reach(e);
     }
@@ -451,7 +527,9 @@ function hands() {
   canvas.onpointerup = canvas.onpointercancel = (e) => {
     down.delete(e.pointerId);
     letHand(e.pointerId, e.timeStamp);
-    if (pull?.id === e.pointerId) lets();
+    if (pull?.id !== e.pointerId) return;
+    if (!pull.moved && e.type === 'pointerup' && e.timeStamp - pull.since < TAP[1]) pull.button ? undo(pull.button) : (pull.taps = true);
+    lets();
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.addEventListener('wheel', (e) => (e.preventDefault(), room.closer(Math.exp(-e.deltaY * (e.deltaMode ? 0.03 : 0.0012)))), { passive: false });

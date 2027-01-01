@@ -76,7 +76,8 @@ export class Wear {
   // body. -> whether it has been put on; not if something else was asked for meanwhile
   async wear(id, look = {}, tight = 0) {
     const { wardrobe, figure } = this,
-      mine = ++this.turn;
+      mine = ++this.turn,
+      as = wardrobe.clothes?.fastened;
     let made = null;
     if (id) figure.drawing.prepareBare?.();
     this.busy++;
@@ -95,6 +96,7 @@ export class Wear {
     }
     if (mine !== this.turn) return (made?.destroy(), false);
     const old = this.fabric;
+    if (id && id === this.id && as) wardrobe.clothes.fastened = as; // in another fabric it stays as open as it was
     Object.assign(this, { id, look, fabric: made, tight: 0, sewn: wardrobe.clothes?.sewn || null });
     figure.drawing.dents(wardrobe.dents);
     figure.room = ((this.outfits.find((o) => o.id === id)?.arms || 0) * Math.PI) / 180;

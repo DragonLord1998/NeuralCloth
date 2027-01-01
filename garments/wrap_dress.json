@@ -7,7 +7,8 @@
   "covers": {"from": "neck", "to": "knee + 0.8 cm", "sleeves": "upper arm 86%", "widens": "crotch + 2.7 cm"},
   "flare": 18.8,
   "neckline": {"shape": "round", "bend": 1.15, "front": 10.4, "back": 2.3, "side": 8.7},
-  "room": 0.95,
+  "spans": true,
+  "room": {"chest": 0.5, "waist": 0.3, "hip": 0.9, "hem": 1, "sleeves": 0.8},
   "snug": -5,
   "sewn": [
     {"kind": "drawstring", "at": "waist", "draw": 16, "colour": "#3f6a5e"},

@@ -4,7 +4,7 @@
   "fabric": "denim",
   "colour": "#2f4a6b",
   "covers": { "from": "waist - 3 cm", "legs": "shin 90%" },
-  "room": { "waist": 0.3, "hip": 0.6, "thigh": 1.2, "knee": 1.8, "ankle": 2.5 },
+  "room": {"waist": 0.3, "hip": 0.3, "thigh": 0.5, "knee": 0.9, "ankle": 1.4},
   "sewn": [
     { "kind": "belt", "at": "waist - 5 cm", "width": 3.4, "draw": 6 },
     { "kind": "seam", "at": "sides" }

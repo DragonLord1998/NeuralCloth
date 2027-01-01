@@ -68,18 +68,37 @@ def spots(length, every):
 
 
 # ---- the parts one sees ----
+STIFF = 0.022  # leather runs straight on over so many metres before and behind
+TILT = 0.35  # and where the fabric slopes more than that, as under the bust, a belt does not follow it: 0.35 to 1
+
+
 class Track:
     """a line of points of the fabric; things are placed at a length along it"""
 
     def __init__(self, x, path, whole=False):
         self.path, self.whole = np.asarray(path), whole
         self.s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(x[self.path], axis=0), axis=1))]
-        self.long = self.s[-1]
+        self.long, self.x = self.s[-1], x[self.path]
 
     def at(self, s):
         s = np.asarray(s, float) % self.long if self.whole else np.clip(s, 0, self.long)
         i = np.clip(np.searchsorted(self.s, s, "right") - 1, 0, len(self.path) - 2)
         return self.path[i], self.path[i + 1], (s - self.s[i]) / np.maximum(self.s[i + 1] - self.s[i], 1e-9)
+
+    def over(self, s, far):
+        """as `at`, but between two points `far` before and behind it, for what is stiff and does not follow every thread; and how far the line bulges out there"""
+        s, at = np.asarray(s, float), lambda q: np.abs(self.s[None] - q[:, None]).argmin(1)
+        ends = [np.mod(s + d, self.long) if self.whole else np.clip(s + d, 0, self.long) for d in (-far, far)]
+        i, j = at(ends[0]), at(ends[1])
+        one, two = self.s[i], self.s[j]
+        if self.whole:
+            one, two = np.where(one > s + 1e-9, one - self.long, one), np.where(two < s - 1e-9, two + self.long, two)
+        w = np.clip((s - one) / np.maximum(two - one, 1e-9), 0, 1)
+        here = np.stack([np.interp(np.mod(s, self.long) if self.whole else s, self.s, self.x[:, k]) for k in range(3)], 1)
+        away = np.linalg.norm(here - self.x[i] * (1 - w[:, None]) - self.x[j] * w[:, None], axis=1)
+        k = 5  # the line goes from point to point of the mesh, left and right; only its bend counts
+        bulge = np.median(np.stack([np.roll(away, q) for q in range(-k, k + 1)]), 0)
+        return self.path[i], self.path[j], w, bulge
 
 
 def box(a, b, c, r=0.0):
@@ -104,37 +123,50 @@ class Trims:
     along the line, across it and away from the skin"""
 
     def __init__(self):
-        self.a, self.b, self.w, self.off, self.f, self.parts, self.n, self.slide = [], [], [], [], [], [], 0, []
+        self.a, self.b, self.w, self.off, self.firm, self.f, self.parts, self.n = [], [], [], [], [], [], [], 0  # firm: a belt, which stands upright round the waist
+        self.handles = []  # what a finger can take hold of: {'kind', 'of': the number of its zip or belt, 'first', 'many': its corners, ...}
 
-    def add(self, name, colour, track, s, shape, shift=(0, 0, 0)):
-        """the same shape at every length s"""
-        s = np.atleast_1d(np.asarray(s, float))
+    def add(self, name, colour, track, s, shape, shift=(0, 0, 0), stiff=0):
+        """the same shape at every length s -> its first corner; stiff: see `band`"""
+        s, n = np.atleast_1d(np.asarray(s, float)), self.n
         if not len(s):
-            return
+            return n
         p, f = shape
-        a, b, w = (np.repeat(q, len(p)) for q in track.at(s))
-        self.put(name, colour, a, b, w, np.tile(p + np.asarray(shift, float), (len(s), 1)), np.concatenate([f + k * len(p) for k in range(len(s))]))
+        off = np.tile(p + np.asarray(shift, float), (len(s), 1))
+        if stiff:
+            a, b, w, bulge = (np.repeat(q, len(p)) for q in track.over(s, stiff))
+            off[:, 2] += bulge
+        else:
+            a, b, w = (np.repeat(q, len(p)) for q in track.at(s))
+        self.put(name, colour, a, b, w, off, np.concatenate([f + k * len(p) for k in range(len(s))]), stiff > 0)
+        return n
 
-    def put(self, name, colour, a, b, w, off, f):
+    def put(self, name, colour, a, b, w, off, f, firm=False):
         first = sum(map(len, self.f))
         self.a.append(a)
         self.b.append(b)
         self.w.append(w)
         self.off.append(off)
+        self.firm.append(np.full(len(a), firm))
         self.f.append(f + self.n)
         self.n += len(a)
         self.parts.append((name, colour, first, first + len(f)))
 
-    def band(self, name, colour, track, half, high):
-        """a strip of leather over the fabric"""
+    def band(self, name, colour, track, half, high, stiff=0):
+        """a strip of leather over the fabric; stiff: metres over which it runs straight on"""
         n = max(4, int(np.ceil(track.long / 0.012)))
         s = np.linspace(0, track.long, n, endpoint=not track.whole)
         cross = np.array([[0, -half, 0.0], [0, -half * 0.94, high], [0, half * 0.94, high], [0, half, 0.0]])
-        a, b, w = (np.repeat(q, 4) for q in track.at(s))
+        off = np.tile(cross, (n, 1))
+        if stiff:
+            a, b, w, bulge = (np.repeat(q, 4) for q in track.over(s, stiff))
+            off[:, 2] += bulge
+        else:
+            a, b, w = (np.repeat(q, 4) for q in track.at(s))
         i = np.arange(n if track.whole else n - 1)[:, None] * 4 + np.arange(3)
         j = (i + 4) % (4 * n)
         f = np.concatenate((np.stack((i, j, j + 1), -1).reshape(-1, 3), np.stack((i, j + 1, i + 1), -1).reshape(-1, 3)))
-        self.put(name, colour, a, b, w, np.tile(cross, (n, 1)), f)
+        self.put(name, colour, a, b, w, off, f, stiff > 0)
 
     def ruffle(self, name, colour, track, wide, many=8):
         """a gathered strip that hangs over an edge; the line runs so that the fabric is on its left. Only drawn, it rides on the edge"""
@@ -153,7 +185,7 @@ class Trims:
     def ready(self):
         if not self.n:
             return False
-        for k in ("a", "b", "w", "off", "f"):
+        for k in ("a", "b", "w", "off", "firm", "f"):
             setattr(self, k, np.concatenate(getattr(self, k)))
         return True
 
@@ -185,6 +217,11 @@ class Trims:
         t = long(x[self.b] - x[self.a])
         n = mix(normal)
         n = long(n - t * (n * t).sum(1, keepdims=True))
+        level = long(np.cross(t, [0, 1, 0]))
+        level *= np.where((level * n).sum(1, keepdims=True) < 0, -1, 1)
+        rise = long(np.cross(level, t))
+        slope = (n * rise).sum(1, keepdims=True) / np.maximum((n * level).sum(1, keepdims=True), 0.1)
+        n = np.where(self.firm[:, None], long(level + rise * np.clip(slope, -TILT, TILT)), n)
         return mix(x) + t * self.off[:, :1] + np.cross(n, t) * self.off[:, 1:2] + n * self.off[:, 2:]
 
 
@@ -193,6 +230,11 @@ def dress_up(trims, q, x, path, twin, whole, spots_at):
     a = Track(x, path, whole)
     b = Track(x, twin, whole)
     kind = q["kind"]
+    if kind == "zip":  # the slider, which also a hidden one has; the page moves it along `path`
+        n = trims.n
+        for part, shift in ((box(0.0045, 0.0042, 0.0034), (0, 0, 0.0012)), (box(0.0075, 0.0019, 0.0016), (0.0085, 0, 0.0042))):
+            trims.add("metal", q["colour"], a, q["open"] * a.long, part, shift)
+        trims.handles.append(dict(kind="zip", of=q["zip"], first=n, many=trims.n - n, path=a.path, far=a.s))
     if kind == "zip" and not q.get("hidden"):
         step = 0.0052
         s = np.arange(step / 2, a.long, step)
@@ -202,14 +244,19 @@ def dress_up(trims, q, x, path, twin, whole, spots_at):
             tape = box(0.5 * step, 0.0035, 0.0006)
             trims.add("cotton", "#2b3038", track, s, tape, (0, side * 0.0065, 0.0004))
     elif kind == "buttons":
-        trims.add("horn", q["colour"], a, spots_at * a.long, disc(0.0058 * q.get("size", 1), 0.0026), (0, 0 if q["fixed"] else 0.004, 0.001))
+        shape = disc(0.0058 * q.get("size", 1), 0.0026)
+        n = trims.add("horn", q["colour"], a, spots_at * a.long, shape, (0, 0 if q["fixed"] else 0.004, 0.001))
+        if not q["fixed"]:
+            trims.handles += [dict(kind="button", of=q["zip"], first=n + k * len(shape[0]), many=len(shape[0]), at=float(t)) for k, t in enumerate(spots_at)]
     elif kind == "hooks":
-        trims.add("metal", q["colour"], a, spots_at * a.long, box(0.0012, 0.005, 0.0012), (0, 0, 0.0008))
+        shape = box(0.0012, 0.005, 0.0012)
+        n = trims.add("metal", q["colour"], a, spots_at * a.long, shape, (0, 0, 0.0008))
+        trims.handles += [dict(kind="button", of=q["zip"], first=n + k * len(shape[0]), many=len(shape[0]), at=float(t)) for k, t in enumerate(spots_at)]
     elif kind in ("belt", "strap"):
-        trims.band("leather", q["colour"], a, q["half"], 0.0042)
+        trims.band("leather", q["colour"], a, q["half"], 0.0042, stiff=STIFF if kind == "belt" else 0)
         if kind == "belt" and q["ring"]:
             front = a.s[x[a.path][:, 2].argmax()]
-            h, metal = q["half"], q["metal"]
+            h, metal, n = q["half"], q["metal"], trims.n
             for part, shift in (
                 (box(0.0022, h + 0.005, 0.003), (-0.021, 0, 0.0045)),
                 (box(0.0022, h + 0.005, 0.003), (0.021, 0, 0.0045)),
@@ -217,7 +264,8 @@ def dress_up(trims, q, x, path, twin, whole, spots_at):
                 (box(0.023, 0.0022, 0.003), (0, -h - 0.004, 0.0045)),
                 (box(0.021, 0.0013, 0.002), (0, 0, 0.0065)),
             ):
-                trims.add("metal", metal, a, front, part, shift)
+                trims.add("metal", metal, a, front, part, shift, STIFF)
+            trims.handles.append(dict(kind="belt", of=q["belt"], first=n, many=trims.n - n))
         elif kind == "strap":
             for s in (0.012, a.long - 0.012):
                 trims.add("metal", q["metal"], a, s, disc(0.0035, 0.002), (0, 0, 0.0045))

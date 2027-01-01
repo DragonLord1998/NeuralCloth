@@ -3,12 +3,13 @@
   "name": "Blouse",
   "fabric": "satin",
   "colour": "#d3b8a2",
-  "covers": { "from": "neck", "to": "hip - 4 cm", "sleeves": "forearm 92%", "widens": "chest - 6 cm" },
+  "covers": { "from": "neck", "to": "waist - 8 cm", "sleeves": "forearm 92%" },
   "cut": "close",
-  "flare": 9,
+  "spans": 68,
   "neckline": { "shape": "neck", "up": 4 },
-  "room": { "chest": 0.8, "waist": 1.9, "hem": 2.7, "sleeves": 2.0, "cuffs": 1.4 },
+  "room": {"chest": 0.5, "waist": 0.4, "hem": 0.3, "sleeves": 1.5, "cuffs": 2.2},
   "sewn": [
-    { "kind": "elastic", "at": "cuffs", "width": 3, "draw": 20 }
+    {"kind": "seam", "along": [[12, "armpit + 1 cm"], [10.9, "chest"], [7.5, "waist"], [8.5, "waist - 6 cm"]], "on": "front", "both": true},
+    { "kind": "elastic", "at": "cuffs", "width": 3, "draw": 45 }
   ]
 }

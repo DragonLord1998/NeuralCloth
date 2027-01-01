@@ -6,6 +6,7 @@
   "covers": { "from": "neck", "to": "hip - 6 cm" },
   "neckline": { "shape": "straight", "front": 6.8, "back": 12, "side": 8.3, "dip": 1.6 },
   "straps": { "width": 3.6, "armhole": 1.6, "reach": 6 },
+  "spans": true,
   "room": 0.4,
   "snug": 4,
   "sewn": [

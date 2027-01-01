@@ -87,7 +87,12 @@ Each is `{ buffer, offset, size }` and can be bound as a vertex buffer or copied
 
 | To do with it | |
 | --- | --- |
-| `open(i, 0..1)` | zip or row of buttons number i |
+| `open(i, 0..1)` | zip or row of buttons number i. The slider of a zip rides along; buttons come undone one after the other from the top, and are done up from the bottom |
+| `undo(i, k, true)` | button k of row i alone, counted from the top; `false` does it up |
+| `opened(i)`, `undone(i)` | how far it is open, 0 to 1; for a row, which buttons are undone |
+| `buckle(i, percent)`, `buckled(i)` | belt number i tighter than it was sewn, or looser below 0, by 20 at most. It glides there by 30 percent a second. `belts` says which garments have one |
+| `await handles()` | what a finger can take hold of, where it is now: `[{ kind: 'zip', 'button' or 'belt', of, k, place, looks, path }]`. `of` is the number for `open`, `undo` and `buckle`, `k` which button, `looks` which way it faces, `path` for a zip the places along it, each with `far` from 0 to 1. What lies under another garment is left out |
+| `fastened` | all of that at once; can be handed to other clothes of the same outfit |
 | `tighten(percent, seconds)` | all garments, or an array with one number for each; `seconds`: how long it glides when they get tighter, 0.3 if nothing is said. `share` tells how much of it every triangle gets, 0 to 1 |
 | `soak(0..1, place, reach)` | water, everywhere or around a place |
 | `blow([x, y, z])` | wind, metres a second |

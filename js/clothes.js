@@ -227,14 +227,16 @@ function openingsOf(p) {
   return found;
 }
 
+const BUCKLES = 0.3; // how fast a belt is drawn in or let out, a second: 0.3 is 30 %
+
 // the rest shape for the shader: the inverse of the triangle laid flat, and its area. own, tighter: for every garment, 0.1 for 10 %, as the recipe says and as
-// it is wanted now; share: for every triangle, see above; null: nothing but the recipe is asked for
-function restOf(p, own, tighter, share) {
+// it is wanted now; share: for every triangle, see above; null: nothing but the recipe is asked for. belts: how much tighter each of them is buckled
+function restOf(p, own, tighter, share, belts) {
   const { first, first_round, second, second_round } = p,
     out = new Float32Array((4 * p.faces.length) / 3);
   for (let k = 0; k < out.length / 4; k++) {
     const g = p.layer[p.faces[3 * k]],
-      by = p.first_less[k] + own[g] + (share ? share[k] * (tighter[g] - own[g]) : 0);
+      by = p.first_less[k] + own[g] + (share ? share[k] * (tighter[g] - own[g]) : 0) + (belts && p.belt?.[k] ? p.belt_much[k] * belts[p.belt[k] - 1] : 0);
     let aa = 0,
       ab = 0,
       bb = 0;
@@ -697,11 +699,12 @@ export async function createClothes(device, prepared, options = {}) {
     pressureAt = wetAt + align(8 * points);
   const count = {
     N: n, F: m, E: e, B: b, L: p.limb.length,
-    SCOUTS_: p.scouts.length, U: u, FELT: felt, BOXES, AIR_WIDE: AIR, VT_MOST: VT, EE_MOST: EE, SHOWN_FABRIC: fabric, TRIMS: trims, DENTS: dentsAt / 4, WETS: wetAt / 4, PRESSURE: pressureAt / 4, GAPS: gapsAt / 4,
+    SCOUTS_: p.scouts.length, U: u, FELT: felt, BOXES, AIR_WIDE: AIR, VT_MOST: VT, EE_MOST: EE, SHOWN_FABRIC: fabric, TRIMS: trims, HIPS: about.hips, DENTS: dentsAt / 4, WETS: wetAt / 4, PRESSURE: pressureAt / 4, GAPS: gapsAt / 4,
   }; // prettier-ignore
   const seek = Math.max(0.02, 0.6 * about.size);
   const more = {
     air_cell: 0.09,
+    tilt: 0.35, // as TILT in notions.py
     seek,
     // half the smallest step between numbers as large as the last edge: what the size of a ball can lose, see `linked`
     lost: 2 ** (Math.ceil(Math.log2(Math.max(m, e) + 2)) - 25),
@@ -791,11 +794,67 @@ export async function createClothes(device, prepared, options = {}) {
   };
 
   // ---- moving ----
-  const zips = about.zips.map((z) => ({ at: z.open, to: z.open }));
+  // A zip is open from its upper end down to the slider. Buttons come undone one by one, in any order: each of them holds the stretch down to the next
+  // one, and what is left of it when the next one is undone is HOLD metres. The whole row stands half open, so that what comes before the half lets go
+  // and what comes behind it holds. With all undone it is open from end to end
+  const LETS = 0.25,
+    HOLDS = 2,
+    HOLD = 0.012,
+    BUTTONS = 0.14; // seconds from one button to the next
+  const zips = about.zips.map((z) => (z.kind === 'zip' ? { at: z.open, to: z.open } : { at: 0.5, to: 0.5 }));
+  const rows = about.zips.map((z, i) => {
+    if (z.kind === 'zip') return null;
+    const own = [...(p.pair_zip || []).keys()].filter((k) => p.pair_zip[k] === i),
+      lets = Float32Array.from(own, (k) => p.pair_open[k]),
+      at = [...new Set(lets)].sort((a, b) => a - b);
+    const undone = at.map((t) => t < z.open - 1e-6);
+    return { own, lets, at, undone, now: [...undone], waits: 0 }; // as it is wanted, as it is now
+  });
+  const orders = rows.some(Boolean) ? [Float32Array.from(p.pair_open), Float32Array.from(p.pair_shut)] : [p.pair_open, p.pair_shut];
+  function button(i) {
+    const { own, lets, at: spots, now } = rows[i];
+    own.forEach((k, j) => {
+      const one = spots.indexOf(lets[j]),
+        free = now[one] || (now[one + 1] && (p.pair_shut[k] - lets[j]) * about.zips[i].long > HOLD);
+      orders[0][k] = orders[1][k] = free ? LETS : HOLDS;
+    });
+    device.queue.writeBuffer(S, 4 * where.pair_open, orders[0]);
+    device.queue.writeBuffer(S, 4 * where.pair_shut, orders[1]);
+    zips[i].to = now.every(Boolean) ? 1 : 0.5;
+  }
+  // one button after the other, undone from the top, done up from the bottom
+  function buttons(dt) {
+    rows.forEach((q, i) => {
+      if (!q || (q.waits = Math.max(0, q.waits - dt))) return;
+      let k = q.undone.findIndex((v, j) => v && !q.now[j]);
+      if (k < 0) k = q.undone.findLastIndex((v, j) => !v && q.now[j]);
+      if (k < 0) return;
+      q.now[k] = q.undone[k];
+      q.waits = BUTTONS;
+      button(i);
+    });
+  }
+  rows.forEach((q, i) => q && button(i));
+  // the slider of a zip rides where the zip is open to
+  const handles = about.handles || [],
+    sliders = handles.filter((h) => h.kind === 'zip');
+  function slide(h) {
+    const [from, to] = h.path,
+      far = Math.min(zips[h.of].at, 1) * p.slide_far[to - 1];
+    let k = from + 1;
+    while (k < to - 1 && p.slide_far[k] < far) k++;
+    const fill = (name, v, Kind) => device.queue.writeBuffer(S, 4 * (where[name] + h.first), new Kind(h.many).fill(v));
+    fill('trim_a', p.slide_path[k - 1], Uint32Array);
+    fill('trim_b', p.slide_path[k], Uint32Array);
+    fill('trim_w', (far - p.slide_far[k - 1]) / Math.max(p.slide_far[k] - p.slide_far[k - 1], 1e-9), Float32Array);
+  }
+  // how much tighter each belt is buckled than it was sewn, 0.1 for 10 %
+  let belts = (about.belts || []).map(() => 0),
+    buckled = belts;
   // as `isOpen` in clothes.wgsl.js
   const shut = (k) => {
     const { at, to } = zips[p.pair_zip[k]];
-    return !(at >= 1 || (at > to ? p.pair_shut : p.pair_open)[k] < at - 1e-6);
+    return !(at >= 1 || (at > to ? orders[1] : orders[0])[k] < at - 1e-6);
   };
   let wind = [0, 0, 0],
     balls = [],
@@ -997,7 +1056,7 @@ export async function createClothes(device, prepared, options = {}) {
   }
   function fits(now) {
     tighter = now;
-    const rest = restOf(p, own, tighter, share);
+    const rest = restOf(p, own, tighter, share, belts);
     device.queue.writeBuffer(S, 4 * at.rest, rest);
     device.queue.writeBuffer(S, 4 * at.taut, tautOf(p, rest));
     if (nedo && !nedo.gone) nedo.cut(rest);
@@ -1057,6 +1116,11 @@ export async function createClothes(device, prepared, options = {}) {
       glides = Math.max(0, glides - dt);
       fits(now.every((v, i) => v === wanted[i]) ? wanted : now);
     }
+    if (buckled !== belts) {
+      const now = buckled.map((v, i) => belts[i] + Math.min(Math.max(v - belts[i], -BUCKLES * dt), BUCKLES * dt));
+      belts = now.every((v, i) => v === buckled[i]) ? buckled : now;
+      fits(tighter);
+    }
     const onCard = !(bones instanceof Float32Array);
     if (!onCard) device.queue.writeBuffer(M, 0, bones, 0, 12 * joints); // bones that somebody has added at the end move no clothes
     if (offset instanceof Float32Array) device.queue.writeBuffer(O, 0, offset);
@@ -1090,7 +1154,10 @@ export async function createClothes(device, prepared, options = {}) {
     // in how many pieces fabric goes its way: none longer than half as far as it looks around itself
     const piece = far / steps,
       legs = piece < 1.5 * about.moves.own ? 1 : Math.min(LEGS, Math.max(2, Math.ceil(piece / (0.8 * seek))));
+    buttons(dt);
+    const sat = zips.map((z) => z.at);
     for (const z of zips) z.at += Math.min(Math.max(z.to - z.at, -about.moves.zip_close * dt), about.moves.zip_open * dt);
+    for (const h of sliders) if (zips[h.of].at !== sat[h.of]) slide(h);
     const things = around(now),
       together = aside(hipsGo, middle, now, things),
       presses = start || picture % work.slow === 0;
@@ -1265,7 +1332,15 @@ export async function createClothes(device, prepared, options = {}) {
     known = 0;
     state.lost = state.tangled = false;
     before = were = hipsWere = handsWere = null;
-    zips.forEach((z, i) => (z.at = z.to = about.zips[i].open));
+    zips.forEach((z, i) => {
+      if (!rows[i]) return void (z.at = z.to = about.zips[i].open);
+      rows[i].undone = rows[i].at.map((t) => t < about.zips[i].open - 1e-6);
+      rows[i].now = [...rows[i].undone];
+      button(i);
+      z.at = z.to;
+    });
+    sliders.forEach(slide);
+    if (buckled.some(Boolean)) ((belts = buckled = belts.map(() => 0)), fits(tighter));
   }
 
   // the bones on the way from one pose to another, 0 to 1: every bone turns, and hangs on the one above it
@@ -1413,7 +1488,51 @@ export async function createClothes(device, prepared, options = {}) {
     colours: turns.length,
     // zip or row of buttons number i: 0 closed, 1 all the way
     open(i, howFar) {
-      zips[i].to = Math.min(1, Math.max(0, howFar));
+      const far = Math.min(1, Math.max(0, howFar));
+      if (!rows[i]) return void (zips[i].to = far);
+      rows[i].undone = rows[i].at.map((t) => t < far - 1e-6 || far === 1);
+    },
+    // one button of row i: undone or done up
+    undo(i, k, undone = true) {
+      rows[i].undone[k] = undone;
+    },
+    // how far zip i is open, or the share of its buttons that are undone; which ones
+    opened: (i) => (rows[i] ? rows[i].undone.filter(Boolean).length / rows[i].undone.length : zips[i].to),
+    undone: (i) => (rows[i] ? [...rows[i].undone] : null),
+    belts: about.belts || [],
+    // belt i so many percent tighter than it was sewn, or looser below 0
+    buckle(i, percent) {
+      buckled = buckled.map((v, k) => (k === i ? Math.min(0.2, Math.max(-0.2, percent / 100)) : v));
+    },
+    buckled: (i) => 100 * buckled[i],
+    // how all of it is fastened, to be handed to other clothes that were made from the same outfit
+    get fastened() {
+      return { zips: zips.map((z, i) => (rows[i] ? [...rows[i].undone] : z.to)), belts: [...buckled] };
+    },
+    set fastened(as) {
+      as.zips.forEach((v, i) => (rows[i] ? (rows[i].undone = [...v]) : (zips[i].to = v)));
+      buckled = [...as.belts];
+    },
+    // What a finger can take hold of, where it is now: [{ kind: 'zip', 'button' or 'belt', of: the number for `open`, `undo` or `buckle`, k: which button,
+    // place, looks: which way it faces, path: for a zip the places along it and how far along each is, 0 to 1 }]
+    async handles() {
+      if (!handles.length) return [];
+      const d = await read(D, 0, 24 * points),
+        at = (i, q = 0) => [d[6 * i + q], d[6 * i + q + 1], d[6 * i + q + 2]];
+      return handles.map((h) => {
+        const mean = [0, 0, 0, 0, 0, 0];
+        for (let i = 0; i < h.many; i++) for (let q = 0; q < 6; q++) mean[q] += d[6 * (fabric + h.first + i) + q] / h.many;
+        const a = p.trim_a[h.first], // the fabric below says which way it faces, as a solid part faces all ways
+          out = { kind: h.kind, of: h.of, place: mean.slice(0, 3), looks: at(h.path ? p.slide_path[h.path[0]] : a, 3) };
+        if (h.kind === 'button') out.k = rows[h.of].at.reduce((best, t, i, all) => (Math.abs(t - h.at) < Math.abs(all[best] - h.at) ? i : best), 0);
+        if (h.path) {
+          const all = [...p.slide_path.subarray(...h.path)],
+            long = p.slide_far[h.path[1] - 1];
+          out.path = all.map((i, k) => ({ place: at(i), far: p.slide_far[h.path[0] + k] / long }));
+          out.looks = at(all[Math.min(all.length - 1, Math.round(zips[h.of].at * (all.length - 1)))], 3);
+        }
+        return out;
+      });
     },
     // percent, for all or for each garment; above 0 tighter than the recipe says. It gets there in a third of a second, or at once if they are not worn yet:
     // nothing is jerked while somebody draws a slider

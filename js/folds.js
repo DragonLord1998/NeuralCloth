@@ -387,9 +387,11 @@ const HANGS = 0.03;
     e[s] = (dot(d * d, on) + 2 * (d.x * d.y * off.x + d.y * d.z * off.y + d.z * d.x * off.z)) / l[s]; f[s] = e[s] - HANGS * d.y * d.y / l[s];
     most = max(most, f[s]); least = min(least, f[s]); low = min(low, e[s]); many++;
   }
-  var sum = 0.0; var along = 0.0; var weighs = 1e-6; let spare = 2 * max(like.gives, 0) + max(low, 0); let apart = max(most - least, 0.01);
+  var sum = 0.0; var along = 0.0; var weighs = 1e-6; let spare = 2 * max(like.gives, 0) + max(low, 0);
+  let free = smoothstep(0.018, 0.05, B[2 * i].w);  // what lies close on the body has no room for folds, however much fabric there is
+  let apart = max(most - least, 0.01);
   for (var s = 0u; s < many; s++) {
-    let j = T[REACH + 6 * i + s]; let step = h - H[j]; let side = (f[s] - least) / apart; let more = clamp(e[s] - spare + 2 * max(-like.gives, 0) * side * side * side * side, 0, 0.25) * l[s];
+    let j = T[REACH + 6 * i + s]; let step = h - H[j]; let side = (f[s] - least) / apart; let more = clamp(e[s] - spare + 2 * max(-like.gives, 0) * free * side * side * side * side, 0, 0.25) * free * l[s];
     sum += tanh(clamp((step + crease(i) - crease(j)) / 2e-4, -20.0, 20.0)) * sqrt(more) - step;
     var pull = clamp((most - f[s]) / apart, 0, 1); pull *= pull; pull *= pull; along -= pull * step; weighs += pull;
   }
@@ -399,7 +401,12 @@ fn bent(i: u32, o: u32) -> f32 {
   let many = (T[4 * i + 3] >> 16) & 255; var sum = 0.0; for (var s = 0u; s < many; s++) { sum += H[o + T[RING_AT + ${RING} * i + s]]; }
   return sum / max(f32(many), 1) - H[o + i];
 }
-@compute @workgroup_size(64) fn bend(@builtin(global_invocation_id) g: vec3u) { let i = g.x; if (i < N) { H[2 * N + i] = bent(i, N); } }
+// the same for the simulated fabric below the folds: what bends is the fabric, folds and all. So its small bumps, a few millimetres between its points, go
+fn curve(i: u32) -> f32 {
+  let many = (T[4 * i + 3] >> 16) & 255; var sum = vec3f(0); for (var s = 0u; s < many; s++) { sum += B[2 * T[RING_AT + ${RING} * i + s]].xyz; }
+  return dot(sum / max(f32(many), 1) - B[2 * i].xyz, B[2 * i + 1].xyz);
+}
+@compute @workgroup_size(64) fn bend(@builtin(global_invocation_id) g: vec3u) { let i = g.x; if (i < N) { H[2 * N + i] = bent(i, N) + curve(i); } }
 @compute @workgroup_size(64) fn even(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x; if (i >= N) { return; } let like = now.fabrics[(T[4 * i + 3] >> 8) & 255];
   let up = bitcast<f32>(T[ROOM + 2 * i]) * like.most; let down = bitcast<f32>(T[ROOM + 2 * i + 1]) * like.most;

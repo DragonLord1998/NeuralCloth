@@ -4,7 +4,8 @@
   "fabric": "jersey",
   "colour": "#c9553d",
   "covers": { "from": "neck", "to": "hip + 2 cm", "sleeves": "upper arm 60%" },
-  "cut": "straight",
+  "cut": "close",
   "neckline": { "shape": "round", "front": 7, "back": 2, "side": 8 },
-  "room": { "chest": 1.5, "waist": 2, "hem": 2, "sleeves": 2 }
+  "spans": true,
+  "room": {"chest": 0.8, "waist": 0.9, "hem": 0.8, "sleeves": 0.9}
 }
