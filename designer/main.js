@@ -350,11 +350,11 @@ function hands() {
       found = figure.reach.find(figure.bones, from, way, pixels * room.last.pixel);
     return found && ![...led.values()].some((l) => l.side === found.side) ? { ...found, deep: found.deep * along(way) } : null;
   };
-  const takeHand = (id, { side, at, deep }, x, y) => {
+  const takeHand = (id, { side, at, deep }, x, y, since) => {
     const { from, way } = sight(x, y),
       to = from.map((v, i) => v + (deep / along(way)) * way[i]);
     figure.reach.take(side, at, figure.bones);
-    led.set(id, { side, deep, miss: at.map((v, i) => v - to[i]), from: [x, y], far: 0, since: performance.now() });
+    led.set(id, { side, deep, miss: at.map((v, i) => v - to[i]), from: [x, y], far: 0, since });
     canvas.style.cursor = 'grabbing';
     hint(false);
   };
@@ -364,12 +364,12 @@ function hands() {
     if (l.far > 5) figure.reach.lead(l.side, from.map((v, i) => v + (l.deep / along(way)) * way[i] + l.miss[i]), from);
   };
   // it stays where it was led; a tap lets it sink back to the pose
-  const letHand = (id) => {
+  const letHand = (id, when = Infinity) => {
     const l = led.get(id);
     if (!l) return;
     led.delete(id);
     figure.reach.lets(l.side);
-    if (l.far <= 5 && performance.now() - l.since < 400) figure.reach.rest(l.side);
+    if (l.far <= 5 && when - l.since < 400) figure.reach.rest(l.side);
     canvas.style.cursor = '';
   };
   const reach = (e) => {
@@ -390,7 +390,7 @@ function hands() {
       at = await worn.grab(from, way).catch(() => null);
     if (!at && beside && pull === mine) {
       pull = null;
-      takeHand(e.pointerId, beside, ...mine.from);
+      takeHand(e.pointerId, beside, ...mine.from, e.timeStamp);
       if (mine.to) leadHand(led.get(e.pointerId), ...mine.to);
       return;
     }
@@ -413,14 +413,14 @@ function hands() {
     const turns = e.button === 2 || e.shiftKey,
       free = !turns && down.size === led.size + 1, // all other fingers lead a hand
       mine = free && handAt(e.clientX, e.clientY, e.pointerType === 'mouse' ? 2 : 10);
-    if (mine) return takeHand(e.pointerId, mine, e.clientX, e.clientY);
+    if (mine) return takeHand(e.pointerId, mine, e.clientX, e.clientY, e.timeStamp);
     if (down.size > 1) {
       lets();
       for (const id of [...led.keys()]) letHand(id);
     } else if (!turns && room.last) {
       if (clothes()) return void take(e);
       const beside = handAt(e.clientX, e.clientY, 26);
-      if (beside) takeHand(e.pointerId, beside, e.clientX, e.clientY);
+      if (beside) takeHand(e.pointerId, beside, e.clientX, e.clientY, e.timeStamp);
     }
   };
   canvas.onpointermove = (e) => {
@@ -450,7 +450,7 @@ function hands() {
   };
   canvas.onpointerup = canvas.onpointercancel = (e) => {
     down.delete(e.pointerId);
-    letHand(e.pointerId);
+    letHand(e.pointerId, e.timeStamp);
     if (pull?.id === e.pointerId) lets();
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
