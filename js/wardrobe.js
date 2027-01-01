@@ -266,6 +266,7 @@ export async function openWardrobe(device, { character, glb = null, setting = 'a
 
   return {
     character,
+    shape: own.shape, // a sum over the body that the clothes were made for
     outfits: own.wear.map(({ id, name, group, colour, picture, loosest = -15, tightest = 30, arms = 0 }) => ({ id, name, group, colour, picture: address(picture), loosest, tightest, arms })),
     picture: address(own.picture), // of the suit alone
     wear,

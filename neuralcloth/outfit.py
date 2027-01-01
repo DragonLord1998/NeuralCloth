@@ -10,13 +10,13 @@ from functools import cached_property
 from pathlib import Path
 import numpy as np
 from . import mesh
-from .areas import Places, Problem
+from .areas import Area, Places, Problem
 from .body import Body
 from .cut import FINE, MOST, cut
 from .fabrics import fabric
 from .notions import Trims, dress_up
 from .threads import piped, threads
-from .sew import join, sew
+from .sew import join, pin, sew
 
 DETAIL = {"fine": 0.013, "normal": FINE, "coarse": 0.032}  # metres between the points of the fabric
 PRINTS = ("stripes", "flowers", "leaves")
@@ -61,6 +61,18 @@ def printed(recipe):
     return dict(pattern=p["pattern"], colour2=p["colour"], size=float(p["size"]))
 
 
+
+def deep(body, recipes):
+    """so many cells of the grid are missing in front and behind for the widest of these skirts; up to 5 cm less than it asks for does no harm"""
+    most = 0
+    for r in recipes:
+        if r.get("flare") and "laid" not in r:
+            area = Area(body, r)
+            start = min(area.top, body.level["waist"]) if area.widens is None else area.widens
+            most = max(most, np.tan(np.radians(float(r["flare"]))) * (start - area.bottom) - 0.16 * body.k)
+    return int(np.ceil((most + 0.03) / (0.0105 * body.k))) if most > 0.05 else 0
+
+
 class Clothes:
     """
     points   n x 3, metres, in the room: where fabric, belts, buttons and teeth are now
@@ -89,11 +101,12 @@ class Clothes:
         self.feels = [r.get("fabric", "cotton") for r in recipes]
         self.recipes, self.size = recipes, DETAIL[detail] if isinstance(detail, str) else float(detail)
         self.body = Body(character, softness)
+        self.body.deep = deep(self.body, recipes)
         self.pieces = []
         for r in recipes:
             fabric(r.get("fabric", "cotton"))
             self.pieces.append(cut(self.body, r, self.size, self.pieces))
-        self.sewn = join([sew(p) for p in self.pieces])
+        self.sewn = pin(join([sew(p) for p in self.pieces]), self.pieces)
         if len(self.sewn.x) > MOST:
             raise Problem("these garments have too many points together; take a coarser detail")
         self.zips = [{k: z[k] for k in ("kind", "garment", "at")} for z in self.sewn.zips]

@@ -1,0 +1,11 @@
+{
+  "garment": 1,
+  "name": "Anarkali",
+  "fabric": "silk",
+  "colour": "#efb9c6",
+  "covers": {"from": "neck", "to": "shin 45%", "sleeves": "forearm 60%"},
+  "flare": 12,
+  "neckline": {"shape": "round", "front": 9, "back": 4, "side": 8},
+  "spans": true,
+  "room": {"hem": 1, "sleeves": 0.4, "cuffs": 0.3}
+}

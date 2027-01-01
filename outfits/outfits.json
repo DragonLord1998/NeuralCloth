@@ -26,5 +26,9 @@
   { "id": "trench_coat", "name": "Trench coat and jeans", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["jeans", "tank_top", "trench_coat"] },
   { "id": "biker_jacket", "name": "Biker jacket and jeans", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["jeans", "tank_top", "biker_jacket"] },
   { "id": "denim_jacket", "name": "Denim jacket and mini skirt", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "garments": ["mini_skirt", "tank_top", "denim_jacket"] },
-  { "id": "blazer", "name": "Blazer and jeans", "group": "With a jacket", "loosest": 0, "tightest": 5, "arms": 10, "garments": ["jeans", "tank_top", "blazer"] }
+  { "id": "blazer", "name": "Blazer and jeans", "group": "With a jacket", "loosest": 0, "tightest": 5, "arms": 10, "garments": ["jeans", "tank_top", "blazer"] },
+  { "id": "saree", "name": "Banarasi saree", "group": "Indian", "for": ["alex"], "loosest": 0, "tightest": 10, "garments": ["saree_skirt", "silk_blouse", "pallu"] },
+  { "id": "lehenga_choli", "name": "Lehenga choli", "group": "Indian", "for": ["alex"], "loosest": 0, "tightest": 10, "garments": ["lehenga", "choli", "dupatta_green"] },
+  { "id": "anarkali", "name": "Anarkali and churidar", "group": "Indian", "for": ["alex"], "loosest": 0, "tightest": 10, "garments": ["churidar", "anarkali", "dupatta_pink"] },
+  { "id": "kurta", "name": "Kurta and churidar", "group": "Indian", "for": ["alex"], "loosest": 0, "tightest": 10, "garments": ["churidar", "kurta"] }
 ]

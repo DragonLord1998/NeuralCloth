@@ -1,0 +1,10 @@
+{
+  "garment": 1,
+  "name": "Saree",
+  "fabric": "silk",
+  "colour": "#a3182f",
+  "covers": {"from": "waist + 3 cm", "to": "ankle + 2.5 cm"},
+  "flare": 5,
+  "room": {"waist": 0.3, "hip": 1, "hem": 2},
+  "sewn": [{"kind": "elastic", "at": "waist + 1.2 cm", "width": 3, "draw": 8}]
+}

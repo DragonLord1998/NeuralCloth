@@ -143,6 +143,27 @@ def sew(piece):
     return S
 
 
+def pin(S, pieces):
+    """A length of cloth is pinned to the nearest points of the garments under it. A pin is a row of buttons that nobody opens"""
+    first = 0
+    for k, p in enumerate(pieces):
+        for row in getattr(p, "pins", ()):
+            free = np.setdiff1d(np.flatnonzero(S.layer < k), S.pair)
+            own, other = [], []
+            for a in (row + first).tolist():
+                left = np.setdiff1d(free, other)
+                own.append(a)
+                other.append(int(left[np.linalg.norm(S.x[left] - S.x[a], axis=1).argmin()]))
+            S.pair = np.concatenate((S.pair, np.stack((own, other), 1)))
+            more = np.ones(len(own))
+            S.pair_zip = np.r_[S.pair_zip, (more * len(S.zips)).astype(int)]
+            S.pair_open, S.pair_shut = np.r_[S.pair_open, more], np.r_[S.pair_shut, 0 * more]
+            S.zips.append(dict(kind="pin", garment=p.recipe.get("name", "garment"), at="", long=1.0, open=0.0))
+            S.lines = S.lines or []
+        first += int((S.layer == k).sum())
+    return S
+
+
 def crossing(path, whole, other, there):
     """A belt or an elastic that crosses a zip is open where the zip is: a ring becomes a band from one of its sides to the other"""
     pieces = []

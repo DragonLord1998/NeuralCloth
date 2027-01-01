@@ -2,9 +2,10 @@
 edges wherever something will be sewn on. What it is cut to is also what it wants to be: it hangs without tension."""
 
 import numpy as np
+from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter
 from . import mesh
-from .areas import Area, Places, Problem, steps
+from .areas import FAR, Area, Places, Problem, steps
 from .body import BAND
 from .field import Grid
 
@@ -53,12 +54,12 @@ def solid(body, area, below=()):
     g = body.field()
     F = g.a.copy()
     near = np.abs(F) < BAND * 0.98
-    if not hasattr(body, "layer"):
+    if getattr(body, "layer", [None])[0] is not g:
         v, f = g.surface(0.0)
         few = Grid(g.lo, 3 * g.h, np.zeros([n // 3 + 2 for n in F.shape]))
         close = np.abs(g(few.places().reshape(-1, 3))) < BAND * 0.99
-        body.layer = v, Places(body, v), few, close, Places(body, few.places().reshape(-1, 3)[close])
-    skin, S, few, close, P = body.layer
+        body.layer = g, v, Places(body, v), few, close, Places(body, few.places().reshape(-1, 3)[close])
+    _, skin, S, few, close, P = body.layer
     room = area.room(P)  # it changes slowly from place to place: every third one is enough
     few.a[:] = room.mean()
     few.a.reshape(-1)[close] = room
@@ -108,8 +109,48 @@ def places(body, area, p):
     return P
 
 
+class Length(Area):
+    """a length of cloth that nobody cut: it covers no part of the body for good"""
+
+    def __call__(self, P):
+        return np.full(len(P.q), -FAR)
+
+
+def lay(body, recipe, size, below):
+    """A length of cloth that is only laid on, as the upper end of a saree or a dupatta. `laid` says where its two long edges run, places in metres on somebody
+    1.70 m tall, and `pins` where on its way from 0 to 1 it is pinned to what lies under it"""
+    area = Length(body, recipe)
+    F = solid(body, area, below)
+    a, b = (np.array(recipe["laid"][k], float) * body.k for k in "ab")
+    way = np.r_[0, np.cumsum(np.linalg.norm(np.diff((a + b) / 2, axis=0), axis=1))]
+    t = np.linspace(0, way[-1], int(way[-1] / size) + 1)
+    a, b = CubicSpline(way, a)(t), CubicSpline(way, b)(t)
+    m = max(3, int(round(np.linalg.norm(a - b, axis=1).mean() / size)) + 1)
+    x = a[:, None] + np.linspace(0, 1, m)[None, :, None] * (b - a)[:, None]
+    n = len(t)
+    for _ in range(60):  # out of what is under it, and smooth
+        p = x.reshape(-1, 3)
+        p = p + F.slope(p) * np.clip(GAP + 0.004 - F(p), 0, 0.01)[:, None]
+        x = p.reshape(n, m, 3)
+        if _ < 50:
+            x[1:-1] += 0.25 * (x[2:] + x[:-2] - 2 * x[1:-1])
+            x[:, 1:-1] += 0.25 * (x[:, 2:] + x[:, :-2] - 2 * x[:, 1:-1])
+    i = np.arange(n * m).reshape(n, m)
+    p, q, r, s = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()
+    odd = ((np.arange(n - 1)[:, None] + np.arange(m - 1)) % 2).ravel()[:, None]
+    f = np.concatenate((np.where(odd, np.c_[p, q, r], np.c_[p, q, s]), np.where(odd, np.c_[p, r, s], np.c_[q, r, s])))
+    v = x.reshape(-1, 3)
+    if (mesh.normals(v, f) * F.slope(v)).sum() < 0:
+        f = f[:, ::-1]
+    piece = Piece(area, v, f, np.zeros((0, 3), int), [], places(body, area, v), F, size)
+    piece.pins = [i[int(round(at * (n - 1)))] for at in recipe["laid"].get("pins", [])]
+    return piece
+
+
 def cut(body, recipe, size=FINE, below=()):
     """recipe: what to make, see docs/recipes.md. size: how long the edges of its triangles are, metres. below: pieces worn under it"""
+    if "laid" in recipe:
+        return lay(body, recipe, size, below)
     area = Area(body, recipe)
     F = solid(body, area, below)
     rough = F
@@ -138,4 +179,11 @@ def cut(body, recipe, size=FINE, below=()):
             lines.append(item)
     R = mesh.Remesher(v, f, tags, size, lambda p: F.onto(p, GAP))
     v, f, tags = R.run()
-    return Piece(area, v, f, tags, lines, places(body, area, v), F, size)
+    piece = Piece(area, v, f, tags, lines, places(body, area, v), F, size)
+    if recipe.get("holds"):  # its hem is pinned to what lies under it, so that a heavy skirt hangs from the shoulders too
+        e, many = np.unique(np.sort(f[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), 1), axis=0, return_counts=True)
+        rim = e[many == 1]
+        loop = mesh.pieces(len(v), np.c_[rim, rim[:, 1]])
+        low = rim[v[rim[:, 0], 1].argmin(), 0]
+        piece.pins = [np.flatnonzero((loop == loop[low]) & np.isin(np.arange(len(v)), rim))]
+    return piece

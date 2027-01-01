@@ -1,0 +1,855 @@
+{
+ "character": "alex",
+ "shape": "56dd5e782af73a6ffebc6e6ed2486fd63c04ea4d862699f574c66e0530d2c131",
+ "sums": {
+  "g/_anarkali.mask": "33ac32a5",
+  "g/_biker_jacket.mask": "9a7a6614",
+  "g/_blazer.mask": "411906d8",
+  "g/_blouse_jeans.mask": "c2a5dff0",
+  "g/_corset_skirt.mask": "7748ccee",
+  "g/_denim_jacket.mask": "626336bb",
+  "g/_fitted_trousers.mask": "8d7ebb34",
+  "g/_joggers.mask": "46e67c38",
+  "g/_jumper_chinos.mask": "52d12952",
+  "g/_jumper_skirt.mask": "7e648253",
+  "g/_kurta.mask": "e8b3d8c1",
+  "g/_lehenga_choli.mask": "5fe0d3fd",
+  "g/_pleated_skirt.mask": "6c67457e",
+  "g/_ribbed_jeans.mask": "f718331d",
+  "g/_saree.mask": "661fb1f6",
+  "g/_shirt_jeans.mask": "482737a4",
+  "g/_shirt_skirt.mask": "015a4e95",
+  "g/_sports.mask": "f67f4b31",
+  "g/_suit_shirt.mask": "f34d12c7",
+  "g/_tank_mini_skirt.mask": "4ed2d4bf",
+  "g/_trench_coat.mask": "87cbc2bb",
+  "g/_tshirt_shorts.mask": "c484aee8",
+  "g/_tshirt_trousers.mask": "db1f1fb3",
+  "g/_waistcoat.mask": "854fa897",
+  "g/anarkali.bin": "b0f56ff2",
+  "g/anarkali.webp": "81e35a68",
+  "g/biker_jacket.bin": "bc6fb10b",
+  "g/biker_jacket.webp": "0b813a28",
+  "g/blazer.bin": "a3fce326",
+  "g/blazer.webp": "2866552d",
+  "g/blouse.bin": "bb65ee07",
+  "g/blouse.webp": "2e2e7bf1",
+  "g/blouse_red.bin": "ad1ea6bb",
+  "g/blouse_red.webp": "96f92096",
+  "g/bodycon_dress.bin": "e5565b36",
+  "g/bodycon_dress.webp": "4cb03952",
+  "g/chinos.bin": "3e91a15f",
+  "g/chinos.webp": "91106933",
+  "g/choli_green.bin": "f853dfb1",
+  "g/choli_green.webp": "f9756b54",
+  "g/churidar.bin": "e956a09b",
+  "g/churidar.webp": "d67f7bd8",
+  "g/corset_top.bin": "a74f833e",
+  "g/corset_top.webp": "aee2d007",
+  "g/denim_jacket.bin": "d4e676ff",
+  "g/denim_jacket.webp": "72451f4d",
+  "g/denim_shorts.bin": "b6cf3a63",
+  "g/denim_shorts.webp": "10bf1fee",
+  "g/dress.bin": "2e099ff3",
+  "g/dress.webp": "1fe7f020",
+  "g/dupatta_green.bin": "d3463bee",
+  "g/dupatta_green.webp": "f93be1ac",
+  "g/dupatta_pink.bin": "8af99dfc",
+  "g/dupatta_pink.webp": "f93be1ac",
+  "g/evening_gown.bin": "aa902074",
+  "g/evening_gown.webp": "a4fc6579",
+  "g/fitted_shirt.bin": "1446d70f",
+  "g/fitted_shirt.webp": "bdb4f7c2",
+  "g/joggers.bin": "02b6ab56",
+  "g/joggers.webp": "6963e673",
+  "g/jumper.bin": "0d68518e",
+  "g/jumper.webp": "567fd25f",
+  "g/jumpsuit.bin": "e3c83ef9",
+  "g/jumpsuit.webp": "0e92e4cd",
+  "g/kurta.bin": "fc56b3dd",
+  "g/kurta.webp": "0b2f4cd5",
+  "g/leather_skirt.bin": "8f3f79fb",
+  "g/leather_skirt.webp": "786e74b0",
+  "g/leggings.bin": "e0de6652",
+  "g/leggings.webp": "299a0f37",
+  "g/lehenga.bin": "c5c2feb6",
+  "g/lehenga.webp": "c6953ece",
+  "g/mini_skirt.bin": "86bedba3",
+  "g/mini_skirt.webp": "68987aff",
+  "g/pencil_skirt.bin": "60055c42",
+  "g/pencil_skirt.webp": "85037a88",
+  "g/pleated_skirt.bin": "74a66593",
+  "g/pleated_skirt.webp": "7b3ed53e",
+  "g/ribbed_jumper.bin": "790c33e9",
+  "g/ribbed_jumper.webp": "334f9a94",
+  "g/saree.bin": "5815f256",
+  "g/saree.webp": "f93be1ac",
+  "g/saree_skirt.bin": "6f067629",
+  "g/saree_skirt.webp": "3e01671c",
+  "g/shirt.bin": "5ed87edd",
+  "g/shirt.webp": "902aba7c",
+  "g/shirt_dress.bin": "70ca79cb",
+  "g/shirt_dress.webp": "63e59012",
+  "g/skirt.bin": "66318dfa",
+  "g/skirt.webp": "7cba91c2",
+  "g/sports_top.bin": "a0cd8bce",
+  "g/sports_top.webp": "d0403f94",
+  "g/suit_jacket.bin": "ac2c3984",
+  "g/suit_jacket.webp": "2866552d",
+  "g/suit_trousers.bin": "4f328e91",
+  "g/suit_trousers.webp": "99a27b3d",
+  "g/sundress.bin": "7a6dd604",
+  "g/sundress.webp": "9aed910d",
+  "g/tank_top.bin": "39fc5947",
+  "g/tank_top.webp": "e5bff37e",
+  "g/trench_coat.bin": "afae1af3",
+  "g/trench_coat.webp": "8a06dab0",
+  "g/trousers.bin": "7bc28232",
+  "g/trousers.webp": "101f6bd8",
+  "g/tshirt.bin": "0861dc6f",
+  "g/tshirt.webp": "88f2ba09",
+  "g/waistcoat.bin": "9288b712",
+  "g/waistcoat.webp": "48830305",
+  "g/wrap_dress.bin": "80d3c173",
+  "g/wrap_dress.webp": "703bd2b1",
+  "fabrics/banarasi_c.webp": "7ec16657",
+  "fabrics/banarasi_n.webp": "c1098381",
+  "fabrics/banarasi_o.webp": "21b633a5",
+  "fabrics/blockprint_c.webp": "37a62df0",
+  "fabrics/blockprint_n.webp": "b6af9d1b",
+  "fabrics/blockprint_o.webp": "82167c2e",
+  "fabrics/cable_c.webp": "42281182",
+  "fabrics/cable_n.webp": "84581b1e",
+  "fabrics/cable_o.webp": "0820ed54",
+  "fabrics/chiffon_c.webp": "3ae7cee1",
+  "fabrics/chiffon_n.webp": "6d6879a7",
+  "fabrics/chiffon_o.webp": "8edab04e",
+  "fabrics/chikankari_c.webp": "f10b1b74",
+  "fabrics/chikankari_n.webp": "9778156c",
+  "fabrics/chikankari_o.webp": "a50a67b9",
+  "fabrics/crepe_c.webp": "27f141f6",
+  "fabrics/crepe_n.webp": "8590d5d5",
+  "fabrics/crepe_o.webp": "e567179e",
+  "fabrics/denim_c.webp": "3c7b42c0",
+  "fabrics/denim_n.webp": "56e55906",
+  "fabrics/denim_o.webp": "a97c35eb",
+  "fabrics/floral_c.webp": "ceb0eb55",
+  "fabrics/floral_n.webp": "a3482826",
+  "fabrics/floral_o.webp": "38cbdaa2",
+  "fabrics/gota_c.webp": "38c1f582",
+  "fabrics/gota_n.webp": "b1ee9c92",
+  "fabrics/gota_o.webp": "b299554b",
+  "fabrics/inside_c.webp": "99c1b529",
+  "fabrics/inside_n.webp": "4fa25f5e",
+  "fabrics/inside_o.webp": "d84f0d27",
+  "fabrics/jersey_c.webp": "8f87e375",
+  "fabrics/jersey_n.webp": "d149e912",
+  "fabrics/jersey_o.webp": "645245d8",
+  "fabrics/leather_c.webp": "64e88dcf",
+  "fabrics/leather_n.webp": "b6b0681b",
+  "fabrics/leather_o.webp": "0cf343bf",
+  "fabrics/leaves_c.webp": "711d88b6",
+  "fabrics/leaves_n.webp": "42ff2026",
+  "fabrics/leaves_o.webp": "be900372",
+  "fabrics/lehenga_c.webp": "7b90c102",
+  "fabrics/lehenga_n.webp": "84616382",
+  "fabrics/lehenga_o.webp": "7c23260f",
+  "fabrics/linen_c.webp": "5b501542",
+  "fabrics/linen_n.webp": "2874afc7",
+  "fabrics/linen_o.webp": "c5ab1759",
+  "fabrics/pallu_c.webp": "52cb3d94",
+  "fabrics/pallu_n.webp": "28e348ba",
+  "fabrics/pallu_o.webp": "269507f9",
+  "fabrics/pinstripe_c.webp": "1b9ac6ed",
+  "fabrics/pinstripe_n.webp": "b3946a2e",
+  "fabrics/pinstripe_o.webp": "fefb5eb3",
+  "fabrics/ponte_c.webp": "e2e74a70",
+  "fabrics/ponte_n.webp": "356d9757",
+  "fabrics/ponte_o.webp": "b7556042",
+  "fabrics/poplin_c.webp": "0a59a8a3",
+  "fabrics/poplin_n.webp": "5e736caa",
+  "fabrics/poplin_o.webp": "8cd97a16",
+  "fabrics/rib_c.webp": "91c1826b",
+  "fabrics/rib_n.webp": "96be542a",
+  "fabrics/rib_o.webp": "af45f7a0",
+  "fabrics/satin_c.webp": "30b554e3",
+  "fabrics/satin_n.webp": "cb3aeae6",
+  "fabrics/satin_o.webp": "cef3e502",
+  "fabrics/stripe_c.webp": "dbc04070",
+  "fabrics/stripe_n.webp": "9bfb0edb",
+  "fabrics/stripe_o.webp": "5d3a73fc",
+  "fabrics/tartan_c.webp": "a0312145",
+  "fabrics/tartan_n.webp": "ffff80d3",
+  "fabrics/tartan_o.webp": "043b93da",
+  "fabrics/terry_c.webp": "5cf15464",
+  "fabrics/terry_n.webp": "61183fcd",
+  "fabrics/terry_o.webp": "7315bd72",
+  "fabrics/tweed_c.webp": "5e7f3309",
+  "fabrics/tweed_n.webp": "6daa21c2",
+  "fabrics/tweed_o.webp": "99ffda53",
+  "fabrics/twill_c.webp": "fcb35a5e",
+  "fabrics/twill_n.webp": "47c5c21a",
+  "fabrics/twill_o.webp": "2f8cc0d9",
+  "fabrics/velvet_c.webp": "85810f93",
+  "fabrics/velvet_n.webp": "25a43d54",
+  "fabrics/velvet_o.webp": "e3fc4428",
+  "fabrics/wool_c.webp": "0c0d0405",
+  "fabrics/wool_n.webp": "94e05c37",
+  "fabrics/wool_o.webp": "065f3441",
+  "fabrics/zardozi_c.webp": "3dd44f23",
+  "fabrics/zardozi_n.webp": "c2bd6ebc",
+  "fabrics/zardozi_o.webp": "3a3eda22",
+  "fabrics/zariborder_c.webp": "e641e2d4",
+  "fabrics/zariborder_n.webp": "9686e986",
+  "fabrics/zariborder_o.webp": "7648504e"
+ },
+ "fabrics": {
+  "banarasi": {
+   "w": 121.328125,
+   "h": 117.890625,
+   "grey": 0,
+   "zari": 1,
+   "mean": [
+    0.3556,
+    0.0774,
+    0.0536
+   ]
+  },
+  "blockprint": {
+   "w": 115.234375,
+   "h": 136.875,
+   "grey": 0,
+   "zari": 0,
+   "mean": [
+    0.1063,
+    0.1086,
+    0.1427
+   ]
+  },
+  "cable": {
+   "w": 120.078125,
+   "h": 133.59375,
+   "grey": 0,
+   "mean": [
+    0.6362,
+    0.5756,
+    0.4732
+   ]
+  },
+  "chiffon": {
+   "w": 11.828125,
+   "h": 12.8515625,
+   "grey": 1,
+   "zari": 0,
+   "mean": [
+    0.7147,
+    0.7147,
+    0.7147
+   ]
+  },
+  "chikankari": {
+   "w": 142.8125,
+   "h": 142.265625,
+   "grey": 0,
+   "zari": 0,
+   "mean": [
+    0.7685,
+    0.4384,
+    0.469
+   ]
+  },
+  "crepe": {
+   "w": 19.12841796875,
+   "h": 20.3125,
+   "grey": 1,
+   "mean": [
+    0.7142,
+    0.7142,
+    0.7142
+   ]
+  },
+  "denim": {
+   "w": 50,
+   "h": 50,
+   "grey": 0,
+   "mean": [
+    0.0806,
+    0.1422,
+    0.2302
+   ]
+  },
+  "floral": {
+   "w": 148.271484375,
+   "h": 143.525390625,
+   "grey": 0,
+   "mean": [
+    0.7716,
+    0.6412,
+    0.5309
+   ]
+  },
+  "gota": {
+   "w": 148.515625,
+   "h": 40.0,
+   "grey": 0,
+   "zari": 1,
+   "mean": [
+    0.6427,
+    0.5571,
+    0.384
+   ]
+  },
+  "inside": {
+   "w": 50,
+   "h": 50,
+   "grey": 0,
+   "mean": [
+    0.4644,
+    0.4678,
+    0.4461
+   ]
+  },
+  "jersey": {
+   "w": 19.411132812500004,
+   "h": 16.1025390625,
+   "grey": 1,
+   "mean": [
+    0.7139,
+    0.7139,
+    0.7139
+   ]
+  },
+  "leather": {
+   "w": 49.658203125,
+   "h": 51.533203125,
+   "grey": 0,
+   "mean": [
+    0.018,
+    0.0183,
+    0.0174
+   ]
+  },
+  "leaves": {
+   "w": 171.58203125,
+   "h": 183.69140625,
+   "grey": 0,
+   "mean": [
+    0.0713,
+    0.0813,
+    0.0361
+   ]
+  },
+  "lehenga": {
+   "w": 150.1953125,
+   "h": 149.90234375,
+   "grey": 0,
+   "zari": 1,
+   "mean": [
+    0.1252,
+    0.1528,
+    0.0829
+   ]
+  },
+  "linen": {
+   "w": 31.111328124999996,
+   "h": 25.7822265625,
+   "grey": 1,
+   "mean": [
+    0.7067,
+    0.7065,
+    0.7067
+   ]
+  },
+  "pallu": {
+   "w": 181.97265625,
+   "h": 161.884765625,
+   "grey": 0,
+   "zari": 1,
+   "mean": [
+    0.4438,
+    0.2323,
+    0.14
+   ]
+  },
+  "pinstripe": {
+   "w": 49.482421875,
+   "h": 44.853515625,
+   "grey": 0,
+   "mean": [
+    0.012,
+    0.0131,
+    0.0181
+   ]
+  },
+  "ponte": {
+   "w": 29.59375,
+   "h": 23.03125,
+   "grey": 0,
+   "mean": [
+    0.023,
+    0.0237,
+    0.0231
+   ]
+  },
+  "poplin": {
+   "w": 19.2890625,
+   "h": 19.21875,
+   "grey": 1,
+   "mean": [
+    0.7142,
+    0.7142,
+    0.7142
+   ]
+  },
+  "rib": {
+   "w": 36.962890625,
+   "h": 35.3515625,
+   "grey": 1,
+   "mean": [
+    0.7142,
+    0.7142,
+    0.7142
+   ]
+  },
+  "satin": {
+   "w": 50,
+   "h": 50,
+   "grey": 1,
+   "mean": [
+    0.7059,
+    0.7058,
+    0.7059
+   ]
+  },
+  "stripe": {
+   "w": 45.8203125,
+   "h": 48.28125,
+   "grey": 0,
+   "mean": [
+    0.7179,
+    0.7454,
+    0.7955
+   ]
+  },
+  "tartan": {
+   "w": 200.0390625,
+   "h": 199.5703125,
+   "grey": 0,
+   "mean": [
+    0.0865,
+    0.0341,
+    0.0278
+   ]
+  },
+  "terry": {
+   "w": 30.5966796875,
+   "h": 24.5869140625,
+   "grey": 0,
+   "mean": [
+    0.4306,
+    0.4433,
+    0.4294
+   ]
+  },
+  "tweed": {
+   "w": 49.951171875,
+   "h": 55.166015625,
+   "grey": 0,
+   "mean": [
+    0.2003,
+    0.1522,
+    0.1071
+   ]
+  },
+  "twill": {
+   "w": 28.453125000000004,
+   "h": 28.984375,
+   "grey": 1,
+   "mean": [
+    0.7122,
+    0.7121,
+    0.7122
+   ]
+  },
+  "velvet": {
+   "w": 31.77734375,
+   "h": 29.39453125,
+   "grey": 1,
+   "mean": [
+    0.5821,
+    0.5819,
+    0.5821
+   ]
+  },
+  "wool": {
+   "w": 25.546875,
+   "h": 27.421875,
+   "grey": 1,
+   "mean": [
+    0.7049,
+    0.7047,
+    0.7049
+   ]
+  },
+  "zardozi": {
+   "w": 366.416015625,
+   "h": 105.05859375,
+   "grey": 0,
+   "zari": 1,
+   "mean": [
+    0.3401,
+    0.2615,
+    0.1234
+   ]
+  },
+  "zariborder": {
+   "w": 291.884765625,
+   "h": 84.287109375,
+   "grey": 0,
+   "zari": 1,
+   "mean": [
+    0.4946,
+    0.2228,
+    0.0974
+   ]
+  }
+ },
+ "outfits": {
+  "dress": [
+   {
+    "part": 0,
+    "g": "dress"
+   }
+  ],
+  "sundress": [
+   {
+    "part": 0,
+    "g": "sundress"
+   }
+  ],
+  "bodycon_dress": [
+   {
+    "part": 0,
+    "g": "bodycon_dress"
+   }
+  ],
+  "evening_gown": [
+   {
+    "part": 0,
+    "g": "evening_gown"
+   }
+  ],
+  "shirt_dress": [
+   {
+    "part": 0,
+    "g": "shirt_dress"
+   }
+  ],
+  "wrap_dress": [
+   {
+    "part": 0,
+    "g": "wrap_dress"
+   }
+  ],
+  "jumpsuit": [
+   {
+    "part": 0,
+    "g": "jumpsuit"
+   }
+  ],
+  "tshirt_trousers": [
+   {
+    "part": 0,
+    "g": "trousers"
+   },
+   {
+    "part": 1,
+    "g": "tshirt"
+   }
+  ],
+  "shirt_skirt": [
+   {
+    "part": 0,
+    "g": "skirt"
+   },
+   {
+    "part": 1,
+    "g": "shirt",
+    "tuck": 1.1162
+   }
+  ],
+  "shirt_jeans": [
+   {
+    "part": 0,
+    "g": "trousers"
+   },
+   {
+    "part": 1,
+    "g": "shirt"
+   }
+  ],
+  "tank_mini_skirt": [
+   {
+    "part": 0,
+    "g": "mini_skirt"
+   },
+   {
+    "part": 1,
+    "g": "tank_top",
+    "tuck": 1.0967
+   }
+  ],
+  "sports": [
+   {
+    "part": 0,
+    "g": "leggings"
+   },
+   {
+    "part": 1,
+    "g": "sports_top"
+   }
+  ],
+  "corset_skirt": [
+   {
+    "part": 0,
+    "g": "leather_skirt"
+   },
+   {
+    "part": 1,
+    "g": "corset_top",
+    "tuck": 1.1065
+   }
+  ],
+  "ribbed_jeans": [
+   {
+    "part": 0,
+    "g": "trousers"
+   },
+   {
+    "part": 1,
+    "g": "ribbed_jumper"
+   }
+  ],
+  "fitted_trousers": [
+   {
+    "part": 0,
+    "g": "fitted_shirt",
+    "tuck": 1.1016
+   },
+   {
+    "part": 1,
+    "g": "suit_trousers"
+   }
+  ],
+  "blouse_jeans": [
+   {
+    "part": 1,
+    "g": "trousers"
+   },
+   {
+    "part": 0,
+    "g": "blouse",
+    "tuck": 1.087
+   }
+  ],
+  "jumper_skirt": [
+   {
+    "part": 0,
+    "g": "pencil_skirt"
+   },
+   {
+    "part": 1,
+    "g": "jumper"
+   }
+  ],
+  "tshirt_shorts": [
+   {
+    "part": 0,
+    "g": "denim_shorts"
+   },
+   {
+    "part": 1,
+    "g": "tshirt"
+   }
+  ],
+  "pleated_skirt": [
+   {
+    "part": 1,
+    "g": "shirt",
+    "tuck": 1.1162
+   },
+   {
+    "part": 0,
+    "g": "pleated_skirt",
+    "pleated": 1
+   }
+  ],
+  "joggers": [
+   {
+    "part": 1,
+    "g": "tank_top",
+    "tuck": 1.0967
+   },
+   {
+    "part": 0,
+    "g": "joggers"
+   }
+  ],
+  "jumper_chinos": [
+   {
+    "part": 0,
+    "g": "chinos"
+   },
+   {
+    "part": 1,
+    "g": "jumper"
+   }
+  ],
+  "suit_shirt": [
+   {
+    "part": 0,
+    "g": "fitted_shirt",
+    "tuck": 1.1016
+   },
+   {
+    "part": 1,
+    "g": "suit_trousers"
+   },
+   {
+    "part": 1,
+    "g": "suit_jacket"
+   }
+  ],
+  "waistcoat": [
+   {
+    "part": 0,
+    "g": "fitted_shirt",
+    "tuck": 1.1016
+   },
+   {
+    "part": 1,
+    "g": "suit_trousers"
+   },
+   {
+    "part": 2,
+    "g": "waistcoat"
+   }
+  ],
+  "trench_coat": [
+   {
+    "part": 0,
+    "g": "trousers"
+   },
+   {
+    "part": 1,
+    "g": "tank_top",
+    "tuck": 1.087
+   },
+   {
+    "part": 2,
+    "g": "trench_coat"
+   }
+  ],
+  "biker_jacket": [
+   {
+    "part": 0,
+    "g": "trousers"
+   },
+   {
+    "part": 1,
+    "g": "tank_top",
+    "tuck": 1.087
+   },
+   {
+    "part": 2,
+    "g": "biker_jacket"
+   }
+  ],
+  "denim_jacket": [
+   {
+    "part": 0,
+    "g": "mini_skirt"
+   },
+   {
+    "part": 1,
+    "g": "tank_top",
+    "tuck": 1.0967
+   },
+   {
+    "part": 2,
+    "g": "denim_jacket"
+   }
+  ],
+  "blazer": [
+   {
+    "part": 0,
+    "g": "trousers"
+   },
+   {
+    "part": 1,
+    "g": "tank_top",
+    "tuck": 1.087
+   },
+   {
+    "part": 2,
+    "g": "blazer"
+   }
+  ],
+  "saree": [
+   {
+    "part": 0,
+    "g": "saree_skirt",
+    "pleated": 1
+   },
+   {
+    "part": 1,
+    "g": "blouse_red"
+   },
+   {
+    "part": 2,
+    "g": "saree",
+    "loose": 1
+   }
+  ],
+  "lehenga_choli": [
+   {
+    "part": 0,
+    "g": "lehenga"
+   },
+   {
+    "part": 1,
+    "g": "choli_green"
+   },
+   {
+    "part": 2,
+    "g": "dupatta_green",
+    "loose": 1
+   }
+  ],
+  "anarkali": [
+   {
+    "part": 0,
+    "g": "churidar"
+   },
+   {
+    "part": 1,
+    "g": "anarkali"
+   },
+   {
+    "part": 2,
+    "g": "dupatta_pink",
+    "loose": 1
+   }
+  ],
+  "kurta": [
+   {
+    "part": 0,
+    "g": "churidar"
+   },
+   {
+    "part": 1,
+    "g": "kurta"
+   }
+  ]
+ }
+}

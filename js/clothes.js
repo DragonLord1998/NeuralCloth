@@ -801,9 +801,9 @@ export async function createClothes(device, prepared, options = {}) {
     HOLDS = 2,
     HOLD = 0.012,
     BUTTONS = 0.14; // seconds from one button to the next
-  const zips = about.zips.map((z) => (z.kind === 'zip' ? { at: z.open, to: z.open } : { at: 0.5, to: 0.5 }));
+  const zips = about.zips.map((z) => (z.kind === 'zip' || z.kind === 'pin' ? { at: z.open, to: z.open } : { at: 0.5, to: 0.5 }));
   const rows = about.zips.map((z, i) => {
-    if (z.kind === 'zip') return null;
+    if (z.kind === 'zip' || z.kind === 'pin') return null;
     const own = [...(p.pair_zip || []).keys()].filter((k) => p.pair_zip[k] === i),
       lets = Float32Array.from(own, (k) => p.pair_open[k]),
       at = [...new Set(lets)].sort((a, b) => a - b);
@@ -1483,6 +1483,18 @@ export async function createClothes(device, prepared, options = {}) {
     parts: seen.parts,
     sewn: { garments: (about.sewn || about).garments, parts: (about.sewn || about).parts.map((q, i) => [q[0], q[1], ...seen.parts[i].slice(2, 4), ...q.slice(4)]) }, // what they are made of by their recipe, whatever fabric was chosen since
     home: seen.home,
+    // the number of the garment that reaches lowest: what stays covered under it can have its colour, and then does not show when a waistband slides
+    get lowest() {
+      const lows = (about.sewn || about).garments.map((_, i) => {
+        let low = Infinity;
+        for (let k = 3 * seen.parts[i][2]; k < 3 * seen.parts[i][3]; k++) low = Math.min(low, seen.home[3 * seen.faces[k] + 1]);
+        return low;
+      });
+      return lows.indexOf(Math.min(...lows));
+    },
+    // the sliders of zips: numbers of their points, from and to
+    sliders: (about.handles || []).filter((h) => h.kind === 'zip').map((h) => [0, h.many].map((k) => seen.home.length / 3 - points + fabric + h.first + k)),
+    round: seen.round || seen.home, // the same, as round as it is drawn
     hidden: new Uint8Array(skinPoints), // nothing: what lay under fabric when it was cut does not stay there. `dents` keeps skin below what lies on it
     zips: about.zips,
     colours: turns.length,

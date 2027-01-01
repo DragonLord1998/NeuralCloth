@@ -1,5 +1,6 @@
 // What Alex wears: the wardrobe moves it, NeuralShaders draws it, and a look says which fabric, colour and print every piece has.
-import { createFabric } from '../../NeuralShaders/src/index.js';
+import { createFabric, createTailored } from '../../NeuralShaders/src/index.js';
+import { openTailored } from '../js/tailored.js';
 import { openWardrobe } from '../js/wardrobe.js';
 
 const FEELS = 0.12; // seconds between two looks at how hard the clothes press on the flesh
@@ -32,6 +33,14 @@ function partsIn(sewn, look) {
   }
   return parts;
 }
+// what somebody has changed about a garment; null: nothing
+function chosenFor(sewn, look, part) {
+  const piece = piecesOf(sewn).find((p) => p.parts.includes(part)),
+    mine = look[piece.key];
+  if (!mine || !Object.entries(mine).some(([k, v]) => v !== piece.as[k])) return null;
+  const now = { ...piece.as, ...mine };
+  return { ...now, fabric: now.fabric === piece.as.fabric ? null : now.fabric };
+}
 const kindsOf = (parts) => parts.map((p) => `${p[0]} ${p[4]?.pattern || ''}`).join();
 
 
@@ -39,7 +48,7 @@ export class Wear {
   static async open(room, figure) {
     const it = Object.assign(new Wear(), { room, figure, fabric: null, busy: 0, bare: 0, turn: 0, id: '', look: {}, tight: 0, wet: 0, wind: 0 });
     it.wardrobe = await openWardrobe(room.device, { character: 'alex', glb: figure.file, places: figure.mesh.places });
-    it.fabrics = await it.wardrobe.fabrics();
+    [it.fabrics, it.tailored] = await Promise.all([it.wardrobe.fabrics(), openTailored(it.wardrobe.shape)]);
     return it;
   }
 
@@ -64,10 +73,18 @@ export class Wear {
     return { ...piece.as, ...this.look[piece.key] };
   }
 
-  async make(clothes, look) {
+  async make(clothes, look, id) {
     const { home, faces, drawn, wet, sewn } = clothes,
-      parts = partsIn(sewn, look),
-      made = await createFabric(this.room.device, this.room.options, { points: home, faces, parts, drawn, wet });
+      parts = partsIn(sewn, look);
+    if (this.tailored.has(id)) {
+      const given = await this.tailored.of(id);
+      given.garments.forEach((g) => (g.chosen = chosenFor(sewn, look, g.part)));
+      const made = await createTailored(this.room.device, this.room.options, { base: { points: clothes.round, faces, parts, drawn, wet }, ...given, keep: clothes.sliders });
+      made.kinds = kindsOf(parts);
+      made.parts = given.garments.map((g) => g.part);
+      return made;
+    }
+    const made = await createFabric(this.room.device, this.room.options, { points: home, faces, parts, drawn, wet });
     made.kinds = kindsOf(parts);
     return made;
   }
@@ -85,7 +102,7 @@ export class Wear {
       if (!id) wardrobe.off();
       else {
         const fabrics = Object.fromEntries(Object.entries(look).filter(([, l]) => l.fabric).map(([k, l]) => [k, l.fabric]));
-        const draw = async (clothes) => (made = await this.make(clothes, look));
+        const draw = async (clothes) => (made = await this.make(clothes, look, id));
         if (!(await wardrobe.wear(id, this.now, draw, { fabrics }))) return (made?.destroy(), false);
       }
     } catch (e) {
@@ -98,6 +115,7 @@ export class Wear {
     const old = this.fabric;
     if (id && id === this.id && as) wardrobe.clothes.fastened = as; // in another fabric it stays as open as it was
     Object.assign(this, { id, look, fabric: made, tight: 0, sewn: wardrobe.clothes?.sewn || null });
+    this.beneath();
     figure.drawing.dents(wardrobe.dents);
     figure.room = ((this.outfits.find((o) => o.id === id)?.arms || 0) * Math.PI) / 180;
     if (id) {
@@ -115,15 +133,23 @@ export class Wear {
     this.look = look;
     if (!clothes || !fabric) return;
     const parts = partsIn(clothes.sewn, look);
+    this.beneath();
     if (fabric.kinds === kindsOf(parts)) {
+      if (fabric.tailored) return void fabric.parts.forEach((part, i) => fabric.look(i, chosenFor(clothes.sewn, look, part)));
       parts.forEach(([, colour, , , print], i) => fabric.look(i, { colour, ...(print && { colour2: print.colour2, size: print.size }) }));
       return;
     }
     const mine = (this.drawing = (this.drawing || 0) + 1),
-      made = await this.make(clothes, look);
+      made = await this.make(clothes, look, this.id);
     if (mine !== this.drawing || this.wardrobe.clothes !== clothes) return made.destroy();
     this.fabric = made;
     fabric.destroy();
+  }
+
+  // What stays covered under an outfit takes the colour of its skirt or trousers, so that it does not show when a waistband slides
+  beneath() {
+    const { clothes } = this.wardrobe;
+    this.figure.drawing.look({ underwear: clothes ? { colour: partsIn(clothes.sewn, this.look)[clothes.lowest][1] } : null });
   }
 
   tighten(percent) {
@@ -151,6 +177,10 @@ export class Wear {
       wardrobe.clothes.blow([-0.8 * w, 0.05 * w, -0.45 * w]);
     }
     wardrobe.step(e, this.now, dt);
+    if (this.fabric?.tailored) {
+      this.fabric.opened(wardrobe.clothes?.zips.some((_, i) => wardrobe.clothes.opened(i) > 0.01)); // what lay hidden may show
+      this.fabric.move(e);
+    }
     device.queue.submit([e.finish()]);
     const hips = figure.where('hips');
     this.fabric?.around([hips[0], hips[1] * 0.95, hips[2]], 1.1);

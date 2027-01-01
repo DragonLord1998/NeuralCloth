@@ -20,6 +20,7 @@ from bodies import PEOPLE, person  # noqa: E402
 from neuralcloth import Clothes, Problem, mesh  # noqa: E402
 from neuralcloth.body import Body  # noqa: E402
 from neuralcloth.cut import cut  # noqa: E402
+from neuralcloth.outfit import deep  # noqa: E402
 from neuralcloth.film import Film  # noqa: E402
 from neuralcloth.prepare import pack  # noqa: E402
 from neuralcloth.settings import SNAG  # noqa: E402
@@ -33,6 +34,7 @@ OPENINGS |= dict.fromkeys(("jeans", "chinos", "joggers", "leggings", "denim_shor
 OPENINGS |= dict.fromkeys(("mini_skirt", "pencil_skirt", "pleated_skirt", "leather_skirt"), 2)
 OPENINGS |= dict.fromkeys(("sports_top", "corset_top", "jumper", "waistcoat", "denim_jacket", "suit_jacket", "blazer", "biker_jacket", "trench_coat"), 4)
 OPENINGS |= dict.fromkeys(("blouse", "fitted_shirt", "ribbed_jumper"), 4)
+OPENINGS |= dict(saree_skirt=2, lehenga=2, churidar=3, silk_blouse=4, choli=4, kurta=4, anarkali=4) | dict.fromkeys(("pallu", "dupatta_green", "dupatta_pink"), 1)
 SAID = []
 
 
@@ -87,6 +89,7 @@ def test_every_recipe():
     body = Body(person())
     assert set(OPENINGS) == {p.stem for p in (HERE / "garments").glob("*.json")}, "every garment is tested"
     for name, many in OPENINGS.items():
+        body.deep = deep(body, [recipe(name)])
         p = cut(body, recipe(name), COARSE)
         s = sew(p)
         assert whole(p), f"{name} is whole"
@@ -105,6 +108,17 @@ def test_every_recipe():
         long = np.linalg.norm(p.v[(e := mesh.edges(p.f))[:, 0]] - p.v[e[:, 1]], axis=1)
         assert 0.8 * COARSE < np.median(long) < 1.2 * COARSE and long.max() < 2 * COARSE
         say(f"{name}: {len(p.v)} points, {many} openings, {1e3 * off.min():.0f} mm off the skin")
+
+
+def test_lengths_of_cloth_are_pinned():
+    k = Clothes(person(), [recipe(name) for name in ("lehenga", "choli", "dupatta_green")], detail="coarse")
+    S = k.sewn
+    assert k.crossed_at_start == 0 and [z["kind"] for z in k.zips] == ["pin", "pin"], "the choli holds the skirt, and the dupatta is pinned once"
+    for z, (upper, lower) in enumerate(((1, (0,)), (2, (0, 1)))):
+        a, b = S.pair[S.pair_zip == z].T
+        far = np.linalg.norm(S.x[a] - S.x[b], axis=1)
+        assert (S.layer[a] == upper).all() and np.isin(S.layer[b], lower).all() and far.max() < 0.05, (z, far.max())
+        say(f"{k.zips[z]['garment']}: {len(a)} pins, at most {1000 * far.max():.0f} mm to close")
 
 
 def test_listed_outfits_have_no_holes():

@@ -1,0 +1,11 @@
+{
+  "garment": 1,
+  "name": "Kurta",
+  "fabric": "cotton",
+  "colour": "#2f4f86",
+  "covers": {"from": "neck", "to": "knee + 1 cm", "sleeves": "forearm 45%"},
+  "flare": 4,
+  "neckline": {"shape": "neck", "up": 2.6},
+  "spans": true,
+  "room": {"chest": 0.6, "waist": 0.5, "hip": 1.4, "hem": 1.5, "sleeves": 0.7, "cuffs": 0.6}
+}
