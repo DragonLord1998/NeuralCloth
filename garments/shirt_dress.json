@@ -7,7 +7,8 @@
   "covers": {"from": "neck", "to": "knee + 3 cm", "sleeves": "elbow + 1 cm", "widens": "crotch + 2.7 cm"},
   "flare": 16.7,
   "neckline": {"shape": "neck", "up": 2.6},
-  "room": 0.95,
+  "spans": true,
+  "room": {"chest": 0.6, "waist": 0.4, "hip": 1, "hem": 1, "sleeves": 0.9},
   "snug": -6,
   "sewn": [
     {"kind": "belt", "at": "waist", "width": 3.1, "draw": 14, "colour": "#8a5630"},

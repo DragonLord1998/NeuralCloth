@@ -3,11 +3,16 @@
   "name": "Jeans",
   "fabric": "denim",
   "colour": "#1c2f4a",
-  "covers": { "from": "waist - 3 cm", "legs": "ankle + 3 cm" },
-  "room": { "waist": 0.3, "hip": 0.6, "thigh": 1.2, "knee": 1.8, "ankle": 2.5 },
+  "covers": { "from": "waist - 1.5 cm", "legs": "ankle + 3 cm" },
+  "room": {"waist": 0.4, "hip": 0.2, "thigh": -0.3, "knee": -0.2, "ankle": -0.1},
   "sewn": [
-    { "kind": "elastic", "at": "waist - 4.6 cm", "width": 3, "draw": 6 },
-    { "kind": "buttons", "at": "front", "to": "hip", "every": 9, "fixed": true, "size": 0.9, "colour": "#b0623a" },
+    {"kind": "stitch", "at": "waist - 5 cm", "colour": "#d08a3c"},
+    {"kind": "stitch", "along": [[2.4, "waist - 5.5 cm"], [2.4, "hip + 1 cm"], [0.6, "hip - 3 cm"]], "on": "front", "colour": "#d08a3c"},
+    {"kind": "stitch", "along": [[7, "waist - 5.5 cm"], [8, "waist - 9 cm"], [12.5, "waist - 11 cm"]], "on": "front", "both": true, "colour": "#d08a3c"},
+    {"kind": "stitch", "along": [[3.6, "hip + 2 cm"], [4.2, "hip - 7 cm"], [7.6, "hip - 9.5 cm"]], "on": "back", "both": true, "colour": "#d08a3c"},
+    {"kind": "stitch", "along": [[3.6, "hip + 2 cm"], [11.6, "hip + 1.7 cm"], [11, "hip - 7 cm"], [7.6, "hip - 9.5 cm"]], "on": "back", "both": true, "colour": "#d08a3c"},
+    { "kind": "elastic", "at": "waist - 3.1 cm", "width": 3, "draw": 6 },
+    { "kind": "buttons", "at": "front", "to": "waist - 6 cm", "every": 9, "fixed": true, "size": 0.9, "colour": "#b0623a" },
     { "kind": "seam", "at": "sides", "colour": "#d08a3c" }
   ]
 }

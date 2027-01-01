@@ -6,7 +6,8 @@
   "covers": { "from": "neck", "to": "knee - 2 cm", "sleeves": "forearm 95%", "widens": "crotch + 2.7 cm" },
   "flare": 9,
   "neckline": { "collar": 3 },
-  "room": { "chest": 2.2, "waist": 1.6, "hip": 2, "hem": 2.5, "sleeves": 2.2, "cuffs": 1.2 },
+  "spans": 40,
+  "room": {"chest": 1.4, "waist": 1.2, "hip": 1.4, "hem": 2, "sleeves": 1.6, "cuffs": 1},
   "sewn": [
     { "kind": "belt", "at": "waist", "width": 4, "draw": 12, "colour": "#8a6238" },
     { "kind": "buttons", "at": "front", "every": 9, "colour": "#4a3420", "size": 1.35 },

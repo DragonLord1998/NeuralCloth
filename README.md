@@ -106,15 +106,25 @@ The tank top is cut with wide armholes and stays as it was cut: the plain suit s
 
 ### How close clothes sit
 
-Three pieces are cut after pictures of clothes on a dress form (`ribbed_jeans`, `fitted_trousers`, `blouse_jeans`), so that they follow the waist instead of hanging from the bust like a box. How far the fabric is from the skin at the sides, in cm:
+The clothes are cut after pictures of four outfits on Alex's own figure, which an image generator made from renders of this page: tailored at the waist, tops tucked into high trousers, straight across the chest. What that took:
 
-| | waist: picture | waist: ours | hip: picture | hip: ours |
-|---|---|---|---|---|
-| Ribbed jumper | 0.1 | 0.7 | 0.5 | 0.6 |
-| Fitted shirt | 1.9 | 1.3 | 1.9 | 1.3 |
-| Satin blouse | 1.6 | 1.3 | 0.9 | 0.9 |
+- **Fabric spans hollows.** A tailored front does not go into the hollow in the middle of a chest, nor under it at once; `spans` in a recipe says how steeply it may turn back in. Jackets turn in less than shirts.
+- **Less room.** Most pieces lie 1 to 2 cm from the skin where it was 2 to 3, jeans 7 mm all the way down the leg, which is as near as the cutter goes.
+- **Alex's legs were too thin for the pictures.** No cut can make up for that, so the legs themselves became fuller, see [NeuralCharacterEngine](https://github.com/DragonLord1998/NeuralCharacterEngine#characters).
+- **No folds where there is no room.** Small folds only come where the fabric is 2 to 5 cm away from the body. Close to the skin it is lifted softly and bends as a whole, or every point of the coarse net shows as a bump.
 
-Ours are medians in the page, with Alex standing. Those of the pictures are estimates, 0.5 cm either way at best: the pictures are made by an image generator, their edges were read by eye, the tight top in one of them stands for the body under all, and the form is taken to be 35 cm wide. How far fabric is from the belly in front cannot be seen in them.
+Blouse and jeans from the front, widths in cm, a leg alone below the hips:
+
+| | picture | ours |
+|---|---|---|
+| Hips | 36.9 | 35.0 |
+| Thigh | 18.2 | 16.4 |
+| Above the knee | 13.1 | 12.4 |
+| Knee | 11.5 | 11.1 |
+| Calf | 11.5 | 11.1 |
+| Ankle | 7.6 | 6.5 |
+
+Both were counted in the pixels of pictures with the same camera, so they are right to about 0.3 cm. The generator drew the chest and waist of some pictures narrower than Alex is; of those only the style was taken. Still different: the cuffs of the picture are gathered more, and its jeans have belt loops and pockets where ours have seams.
 
 Fabric that hangs freely keeps some length to spare for its folds. It has that only across the way it is pulled, and where nothing pulls the folds hang down: with length to spare in all directions the fabric was covered in dents. The folds of the pictures are still sharper, above all at the buttons of the shirt and at the waist of the jumper.
 

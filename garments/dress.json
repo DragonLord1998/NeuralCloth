@@ -7,7 +7,8 @@
   "flare": 7,
   "neckline": { "shape": "v", "front": 14, "back": 9, "side": 8 },
   "straps": { "width": 5, "armhole": 3 },
-  "room": { "chest": 0.6, "waist": 0.6, "hip": 1.5, "hem": 2 },
+  "spans": true,
+  "room": {"chest": 0.5, "waist": 0.3, "hip": 1, "hem": 1.5},
   "sewn": [
     { "kind": "elastic", "at": "waist", "width": 2, "draw": 12 }
   ]

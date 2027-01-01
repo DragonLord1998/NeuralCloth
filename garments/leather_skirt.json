@@ -5,7 +5,7 @@
   "colour": "#201c1d",
   "covers": { "from": "waist - 1 cm", "to": "thigh 38%" },
   "flare": 6,
-  "room": { "waist": 0.3, "hip": 0.8, "hem": 1.4 },
+  "room": {"waist": 0.3, "hip": 0.3, "hem": 0.9},
   "sewn": [
     { "kind": "belt", "at": "waist - 3 cm", "width": 3.2, "draw": 7, "colour": "#4a2818", "metal": "#c9c9cf" },
     { "kind": "zip", "at": "front", "from": "waist - 6 cm", "to": "hip", "colour": "#c9c9cf" },

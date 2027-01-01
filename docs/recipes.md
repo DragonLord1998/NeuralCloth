@@ -41,6 +41,7 @@ Centimetres are meant for a body 1.70 m tall. On others they grow or shrink with
 | `neckline` | `shape`: `round`, `v`, `square` or `straight`; `front`, `back`: how deep, `side`: how far from the middle it meets the shoulder, all in cm. `"collar": 3` instead: it goes 3 cm up the neck. Shape `neck` is a ring close around the foot of the neck that ends `up` cm above it, also on somebody whose shoulders are high. `bend` (round): 2 is a circle, 8 nearly a square, 1 a V. `dip` (straight): so many cm lower in the middle of the front |
 | `straps` | for garments without sleeves: `width` of the shoulder part and how far the `armhole` goes below the armpit, in cm. `reach`: so many cm in front of the shoulder it ends, so that it does not cut into a full chest |
 | `cut` | `close` (usual) follows the body; `straight` falls straight down from the chest |
+| `spans` | for what lies over a chest: the fabric goes straight across the hollow in the middle, and below the widest place it turns back in no steeper than so many degrees from upright, 20 to 80. `true` is 60, for a tailored shirt; 40 suits a jacket, which bridges more |
 | `flare` | degrees by which a skirt or dress gets wider downwards |
 | `room` | cm between body and fabric beyond the least that is needed, 0 to 5: one number, or by place: `chest`, `waist`, `hip`, `hem`, `thigh`, `knee`, `ankle`, `sleeves`, `cuffs`, and `all` for the rest |
 | `snug` | percent by which it is tighter than cut, 0 to 30, or looser, down to -15 |

@@ -7,7 +7,8 @@
   "flare": 11.3,
   "neckline": {"shape": "straight", "front": 6.4, "back": 13.3, "side": 8.3, "dip": 1.6},
   "straps": {"width": 3.6, "armhole": 1.6, "reach": 6},
-  "room": 0.95,
+  "spans": true,
+  "room": {"chest": 0.5, "waist": 0.3, "hip": 0.6, "hem": 1},
   "snug": -2,
   "edges": {"neck": {"crystals": 1.1}},
   "sewn": [

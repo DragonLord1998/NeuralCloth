@@ -23,9 +23,9 @@ class Piece:
         self.places, self.solid, self.size = places, solid, size
 
 
-def hanging(grid, skin, top, bottom, flare=0.0, widens=None):
+def hanging(grid, skin, top, bottom, flare=0.0, widens=None, turns=0.0):
     """fabric falls straight from the widest place above it: how far every place of the grid is from such a tube. widens: the height from which on
-    it gets wider, usually the top"""
+    it gets wider, usually the top. turns: how far it may come back in below the widest place, metres a metre; 0 hangs straight"""
     a = np.linspace(0, 2 * np.pi, WAYS, endpoint=False)
     way = np.stack((np.cos(a), np.sin(a)))
     ny, h = grid.a.shape[1], grid.h
@@ -38,7 +38,7 @@ def hanging(grid, skin, top, bottom, flare=0.0, widens=None):
     at = np.stack(np.meshgrid(x, z, indexing="ij"), -1).reshape(-1, 2) @ way
     so_far = np.full(WAYS, -np.inf)
     for y in range(min(first, ny - 1), max(last, 0) - 1, -1):
-        so_far = np.maximum(so_far, reach[y])
+        so_far = np.maximum(so_far - turns * h, reach[y])
         if not np.isfinite(so_far).all():
             continue
         down = (first - y) * h
@@ -72,6 +72,15 @@ def solid(body, area, below=()):
         on = trunk & (S.head < 0.3)
         extra = area.room(Places(None, q=np.array([[0.0, start, 0.0]]), limbs=np.zeros((1, 3))))[0]
         F = np.minimum(F, hanging(g, skin[on], start, area.bottom - 0.08, flare, area.widens) - extra)
+    if c.get("spans"):  # cut in panels, fabric goes straight across a chest instead of into the hollow between its sides
+        steep = 60.0 if c["spans"] is True else float(c["spans"])  # degrees: how far from upright it may turn in below the chest
+        if not 20 <= steep <= 80:
+            raise Problem("spans is true, or 20 to 80 degrees")
+        low = L["waist"] - 6 * k
+        over = hanging(g, skin[trunk & (S.head < 0.3)], L["armpit"] + 6 * k, low, turns=np.tan(np.radians(steep)))
+        y = g.places()[..., 1]
+        ends = np.maximum(steps((y - L["armpit"] - 1 * k) / (5 * k)), 1 - steps((y - low) / (6 * k)))
+        F = np.minimum(F, np.where(np.isfinite(over), over, BAND * 4) + 0.06 * ends)
     if area.hood:  # wide round the head, and running into the shoulders below the neck
         tube = hanging(g, skin[S.head > 0.5], L["top"] + 0.03, L["neck"] - 14 * k) - 1.5 * k
         F = np.minimum(F, tube + 0.7 * np.maximum(L["neck"] + 1 * k - g.places()[..., 1], 0))

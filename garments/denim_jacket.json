@@ -4,9 +4,10 @@
   "fabric": "denim",
   "colour": "#4f7196",
   "covers": { "from": "neck", "to": "hip - 3 cm", "sleeves": "forearm 92%" },
-  "cut": "straight",
+  "cut": "close",
   "neckline": { "collar": 3 },
-  "room": { "chest": 2.2, "waist": 2.2, "hem": 1.8, "sleeves": 2.2, "cuffs": 1 },
+  "spans": 40,
+  "room": {"chest": 1.1, "waist": 1.1, "hem": 1.1, "sleeves": 1.2, "cuffs": 0.8},
   "sewn": [
     { "kind": "buttons", "at": "front", "every": 8, "colour": "#b0623a" },
     { "kind": "seam", "at": "chest + 5 cm", "on": "front", "colour": "#d08a3c" },

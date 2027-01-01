@@ -3,11 +3,13 @@
   "name": "Fitted shirt",
   "fabric": "cotton",
   "colour": "#e4e4ea",
-  "covers": { "from": "neck", "to": "hip - 9 cm", "sleeves": "forearm 95%" },
+  "covers": { "from": "neck", "to": "waist - 5 cm", "sleeves": "forearm 95%" },
   "cut": "close",
+  "spans": true,
   "neckline": { "collar": 3 },
-  "room": { "chest": 1.4, "waist": 2.1, "hem": 3.6, "sleeves": 1.8, "cuffs": 0.8 },
+  "room": {"chest": 0.5, "waist": 0.4, "hem": 0.3, "sleeves": 0.4, "cuffs": 0.5},
   "sewn": [
+    {"kind": "stitch", "at": "forearm 82%"},
     { "kind": "buttons", "at": "front", "every": 8 },
     { "kind": "seam", "at": "sides" }
   ]

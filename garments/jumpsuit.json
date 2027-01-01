@@ -5,7 +5,8 @@
   "colour": "#66714e",
   "covers": {"from": "neck", "legs": "ankle + 3 cm", "sleeves": "upper arm 79%"},
   "neckline": {"shape": "neck", "up": 2.6},
-  "room": 0.95,
+  "spans": true,
+  "room": {"chest": 0.6, "waist": 0.4, "hip": 0.5, "thigh": 0.8, "knee": 1, "ankle": 1.2, "sleeves": 0.9},
   "snug": -9,
   "sewn": [
     {"kind": "belt", "at": "waist", "width": 3.4, "draw": 12, "colour": "#7a4a28", "metal": "#e0ba68"},

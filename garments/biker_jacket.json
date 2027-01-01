@@ -5,7 +5,8 @@
   "colour": "#1b1a1c",
   "covers": { "from": "neck", "to": "hip - 5 cm", "sleeves": "forearm 95%" },
   "neckline": { "collar": 3 },
-  "room": { "chest": 2.2, "waist": 1.8, "hem": 1.6, "sleeves": 2.2, "cuffs": 1.2 },
+  "spans": 40,
+  "room": {"chest": 1.2, "waist": 0.9, "hem": 1, "sleeves": 1.5, "cuffs": 0.9},
   "sewn": [
     { "kind": "zip", "at": "front", "colour": "#c9c9cf" },
     { "kind": "belt", "at": "hem", "width": 3, "draw": 5, "colour": "#2b2624", "metal": "#c9c9cf" },
