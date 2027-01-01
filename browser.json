@@ -119,7 +119,7 @@
             {"id": "corset_skirt", "name": "Corset top and leather skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#4a1c2b", "picture": "outfits/pictures/alex/corset_skirt.webp", "file": "outfits/alex-56dd5e78/corset_skirt.cloth", "sum": "39e62b0383e5"},
             {"id": "ribbed_jeans", "name": "Ribbed jumper and jeans", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#b39c82", "picture": "outfits/pictures/alex/ribbed_jeans.webp", "file": "outfits/alex-56dd5e78/ribbed_jeans.cloth", "sum": "47ddb4f61ea4"},
             {"id": "fitted_trousers", "name": "Fitted shirt and suit trousers", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#262b36", "picture": "outfits/pictures/alex/fitted_trousers.webp", "file": "outfits/alex-56dd5e78/fitted_trousers.cloth", "sum": "c3c926380a13"},
-            {"id": "blouse_jeans", "name": "Satin blouse and jeans", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#1c2f4a", "picture": "outfits/pictures/alex/blouse_jeans.webp", "file": "outfits/alex-56dd5e78/blouse_jeans.cloth", "sum": "ad66c916db9d"},
+            {"id": "blouse_jeans", "name": "Satin blouse and jeans", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#1c2f4a", "picture": "outfits/pictures/alex/blouse_jeans.webp", "file": "outfits/alex-56dd5e78/blouse_jeans.cloth", "sum": "6adbb89f98e6"},
             {"id": "jumper_skirt", "name": "Jumper and pencil skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#e9dfc9", "picture": "outfits/pictures/alex/jumper_skirt.webp", "file": "outfits/alex-56dd5e78/jumper_skirt.cloth", "sum": "99b0ae868976"},
             {"id": "tshirt_shorts", "name": "T-shirt and denim shorts", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#c9553d", "picture": "outfits/pictures/alex/tshirt_shorts.webp", "file": "outfits/alex-56dd5e78/tshirt_shorts.cloth", "sum": "1e7c9a2c4eaf"},
             {"id": "pleated_skirt", "name": "Shirt and pleated skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#7f9fc4", "picture": "outfits/pictures/alex/pleated_skirt.webp", "file": "outfits/alex-56dd5e78/pleated_skirt.cloth", "sum": "aaa10852c399"},
@@ -130,7 +130,7 @@
             {"id": "trench_coat", "name": "Trench coat and jeans", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#c4ab7d", "picture": "outfits/pictures/alex/trench_coat.webp", "file": "outfits/alex-56dd5e78/trench_coat.cloth", "sum": "f2f0da01f753"},
             {"id": "biker_jacket", "name": "Biker jacket and jeans", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#1b1a1c", "picture": "outfits/pictures/alex/biker_jacket.webp", "file": "outfits/alex-56dd5e78/biker_jacket.cloth", "sum": "39f50f80e4cd"},
             {"id": "denim_jacket", "name": "Denim jacket and mini skirt", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#4f7196", "picture": "outfits/pictures/alex/denim_jacket.webp", "file": "outfits/alex-56dd5e78/denim_jacket.cloth", "sum": "2fce51e16340"},
-            {"id": "blazer", "name": "Blazer and jeans", "group": "With a jacket", "loosest": 0, "tightest": 5, "arms": 10, "colour": "#c9b48f", "picture": "outfits/pictures/alex/blazer.webp", "file": "outfits/alex-56dd5e78/blazer.cloth", "sum": "e546a36e424b"}
+            {"id": "blazer", "name": "Blazer and jeans", "group": "With a jacket", "loosest": 0, "tightest": 5, "arms": 10, "colour": "#c9b48f", "picture": "outfits/pictures/alex/blazer.webp", "file": "outfits/alex-56dd5e78/blazer.cloth", "sum": "a47d68702746"}
           ]
         }
       ]
@@ -159,7 +159,7 @@
         {"id": "corset_skirt", "name": "Corset top and leather skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#4a1c2b", "picture": "outfits/pictures/sam/corset_skirt.webp", "file": "outfits/sam/corset_skirt.cloth", "sum": "c5874f59e2b0"},
         {"id": "ribbed_jeans", "name": "Ribbed jumper and jeans", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#b39c82", "file": "outfits/sam/ribbed_jeans.cloth", "sum": "913e2919eb7a"},
         {"id": "fitted_trousers", "name": "Fitted shirt and suit trousers", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#262b36", "file": "outfits/sam/fitted_trousers.cloth", "sum": "0f374c7d676f"},
-        {"id": "blouse_jeans", "name": "Satin blouse and jeans", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#1c2f4a", "file": "outfits/sam/blouse_jeans.cloth", "sum": "c7f543a4a63b"},
+        {"id": "blouse_jeans", "name": "Satin blouse and jeans", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#1c2f4a", "file": "outfits/sam/blouse_jeans.cloth", "sum": "1aa085b34ea6"},
         {"id": "jumper_skirt", "name": "Jumper and pencil skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#e9dfc9", "picture": "outfits/pictures/sam/jumper_skirt.webp", "file": "outfits/sam/jumper_skirt.cloth", "sum": "55371f8df77e"},
         {"id": "tshirt_shorts", "name": "T-shirt and denim shorts", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#c9553d", "picture": "outfits/pictures/sam/tshirt_shorts.webp", "file": "outfits/sam/tshirt_shorts.cloth", "sum": "2487f8159b6d"},
         {"id": "pleated_skirt", "name": "Shirt and pleated skirt", "group": "Two pieces", "loosest": 0, "tightest": 10, "colour": "#7f9fc4", "picture": "outfits/pictures/sam/pleated_skirt.webp", "file": "outfits/sam/pleated_skirt.cloth", "sum": "98cfeb935ab9"},
@@ -170,7 +170,7 @@
         {"id": "trench_coat", "name": "Trench coat and jeans", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#c4ab7d", "picture": "outfits/pictures/sam/trench_coat.webp", "file": "outfits/sam/trench_coat.cloth", "sum": "d47fb5f9ed9c"},
         {"id": "biker_jacket", "name": "Biker jacket and jeans", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#1b1a1c", "picture": "outfits/pictures/sam/biker_jacket.webp", "file": "outfits/sam/biker_jacket.cloth", "sum": "5fab5943d480"},
         {"id": "denim_jacket", "name": "Denim jacket and mini skirt", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#4f7196", "picture": "outfits/pictures/sam/denim_jacket.webp", "file": "outfits/sam/denim_jacket.cloth", "sum": "cf84d0e31428"},
-        {"id": "blazer", "name": "Blazer and jeans", "group": "With a jacket", "loosest": 0, "tightest": 5, "arms": 10, "colour": "#c9b48f", "picture": "outfits/pictures/sam/blazer.webp", "file": "outfits/sam/blazer.cloth", "sum": "f2b70f75c74f"}
+        {"id": "blazer", "name": "Blazer and jeans", "group": "With a jacket", "loosest": 0, "tightest": 5, "arms": 10, "colour": "#c9b48f", "picture": "outfits/pictures/sam/blazer.webp", "file": "outfits/sam/blazer.cloth", "sum": "9c7635bb7969"}
       ]
     }
   }

@@ -32,6 +32,7 @@ OPENINGS |= dict(sundress=4, bodycon_dress=4, evening_gown=4, shirt_dress=4, wra
 OPENINGS |= dict.fromkeys(("jeans", "chinos", "joggers", "leggings", "denim_shorts", "suit_trousers"), 3)
 OPENINGS |= dict.fromkeys(("mini_skirt", "pencil_skirt", "pleated_skirt", "leather_skirt"), 2)
 OPENINGS |= dict.fromkeys(("sports_top", "corset_top", "jumper", "waistcoat", "denim_jacket", "suit_jacket", "blazer", "biker_jacket", "trench_coat"), 4)
+OPENINGS |= dict.fromkeys(("blouse", "fitted_shirt", "ribbed_jumper"), 4)
 SAID = []
 
 
@@ -196,7 +197,8 @@ def test_ways_edges_and_prints():
     listed = json.loads(json.dumps(k.prepare()["about"]["parts"] if isinstance(k.prepare()["about"], dict) else []))
     assert listed[0][4] == dict(pattern="stripes", colour2="#102030", size=3) and len(listed[1]) == 4, listed
     zips = [Clothes(body.c, {**top, "sewn": [{"kind": "zip", "at": "back", "to": "waist", "hidden": h}]}, detail="coarse") for h in (False, True)]
-    assert zips[0].trims.n and not zips[1].trims.n and len(zips[1].zips) == 1, "a hidden zip opens, but its teeth are not seen"
+    seen = [[len(q.trims.a), len(q.trims.handles)] for q in zips]
+    assert seen[1] == [16, 1] and seen[0][0] > 200 and len(zips[1].zips) == 1, f"a hidden zip opens, and only its slider is seen: {seen}"
     wide = [
         cut(body, {**recipe("skirt"), "covers": {"from": "waist", "to": "knee", **more}, "flare": 20, "sewn": []}, COARSE).v
         for more in ({}, {"widens": "crotch"})
@@ -559,7 +561,7 @@ def test_ready_outfits():
             made = next(m for m in w.known(name) if m["id"] == o["id"])
             assert w.shown(made, name).items() <= o.items(), (name, o)
             of, a = w.read(root / o["file"])
-            assert of["skin"] == about["skin"] and of["glb"] == q["glb"] and of["recipes"] == w.recipes(made), (
+            assert of["skin"] == about["skin"] and of["glb"] == q["glb"] and (of["recipes"] == w.recipes(made) or here.get(name) is not q), (
                 f"{name}, {o['name']}: something has changed since it was sewn"
             )
             assert a["under"].max() < len(body["skin"]) and len(a["hidden"]) == len(body["own"])

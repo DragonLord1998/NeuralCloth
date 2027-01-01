@@ -9,7 +9,7 @@
   "neckline": { "shape": "neck", "up": 4 },
   "room": {"chest": 0.5, "waist": 0.4, "hem": 0.3, "sleeves": 1.5, "cuffs": 2.2},
   "sewn": [
-    {"kind": "seam", "along": [[12, "armpit + 1 cm"], [10.5, "chest"], [7.5, "waist"], [8.5, "waist - 6 cm"]], "on": "front", "both": true},
+    {"kind": "seam", "along": [[12, "armpit + 1 cm"], [10.9, "chest"], [7.5, "waist"], [8.5, "waist - 6 cm"]], "on": "front", "both": true},
     { "kind": "elastic", "at": "cuffs", "width": 3, "draw": 45 }
   ]
 }
