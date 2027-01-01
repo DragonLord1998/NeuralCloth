@@ -163,6 +163,48 @@ try {
       await send('touchEnd');
       await p.waitForFunction(() => !designer.wear.wardrobe.clothes.held, null, { timeout: 2000 * patience, polling: 100 }).catch(() => {});
       say(held && Math.hypot(...held.to.map((q, i) => q - held.from[i])) > 0.02 && !(await holds()), `${device}: one finger on the clothes pulls at them, and lets go`);
+      // a hand is led out to the side and stays there; a tap lets it sink, a pose as well
+      const handOn = (out = [0, 0, 0]) =>
+          p.evaluate((out) => {
+            const { room, figure } = designer,
+              v = room.last,
+              box = room.canvas.getBoundingClientRect(),
+              to = figure.where('middle_1_l').map((q, i) => q + out[i] - v.eye[i]),
+              along = (w) => to.reduce((s, q, i) => s + q * w[i], 0),
+              deep = along(v.ahead);
+            return [box.left + ((along(v.right) / deep / v.t / v.wide + v.cx + 1) / 2) * box.width, box.top + ((1 - along(v.up) / deep / v.t - v.cy) / 2) * box.height];
+          }, out),
+        handNow = () => p.evaluate(() => designer.figure.where('middle_1_l')),
+        rested = () => p.waitForFunction(() => !designer.figure.reach.busy, null, { timeout: 5000 * patience, polling: 100 }).then(() => true, () => false); // prettier-ignore
+      await p.evaluate(() => designer.on.does('Relaxed'));
+      await p.waitForFunction(() => designer.figure.still, null, { timeout: 5000 * patience, polling: 100 });
+      await p.evaluate(() => Object.assign(designer.room.eye, { yaw: 0.2, pitch: 0.07 }));
+      await p.waitForTimeout(300 * patience);
+      const handWas = await handNow(),
+        begin = await handOn(),
+        end = await handOn([0.12, 0.45, 0]),
+        eyeWas = (await now()).eye;
+      await send('touchStart', begin);
+      for (let k = 1; k <= 12; k++) {
+        await send('touchMove', begin.map((v, i) => v + ((end[i] - v) * k) / 12));
+        await p.waitForTimeout(30 * patience);
+      }
+      await p.waitForTimeout(700 * patience);
+      const there = await handOn();
+      await shot('hand');
+      await send('touchEnd');
+      await p.waitForTimeout(500 * patience);
+      const handIs = await handNow(),
+        resting = await handOn();
+      // a slow computer lets the arm leap, so the clothes get the time to come after it
+      await p.waitForFunction(() => ((s) => !s.lost && s.off < 0.1)(designer.wear.wardrobe.clothes.state), null, { timeout: 10000 * patience, polling: 300 }).catch(() => {});
+      a = await now();
+      say(Math.hypot(there[0] - end[0], there[1] - end[1]) < 8 && handIs[1] - handWas[1] > 0.3 && Math.hypot(there[0] - resting[0], there[1] - resting[1]) < 4, `${device}: one finger leads a hand, ${Math.hypot(there[0] - end[0], there[1] - end[1]).toFixed(1)} pixels from it, and it stays`);
+      say(a.eye.yaw === eyeWas.yaw && !(await holds()) && !a.state.lost && a.state.off < 0.1, `${device}: meanwhile the view stands still, and the clothes sit afterwards: ${(100 * a.state.off).toFixed(1)} % off`);
+      await send('touchStart', resting);
+      await send('touchEnd');
+      say((await rested()) && Math.hypot(...(await handNow()).map((v, i) => v - handWas[i])) < 0.03, `${device}: a tap lets the hand sink again`);
+      await p.evaluate(() => designer.on.does('Hands on hips'));
       await send('touchStart', [x - 30, 300], [x + 30, 300]);
       for (let k = 1; k < 7; k++) await send('touchMove', [x - 30 - 9 * k, 300], [x + 30 + 9 * k, 300]);
       await send('touchEnd');

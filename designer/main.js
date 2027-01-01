@@ -324,9 +324,9 @@ function buttons() {
 }
 
 // One finger or the mouse turns, two fingers come closer and move the picture, as in the character creator. Whoever begins on the clothes
-// pulls at them
+// pulls at them, and whoever begins on a hand of Alex leads it
 function hint(shown) {
-  const had = 'neuralcloth.pulled';
+  const had = 'neuralcloth.touched';
   try {
     if (!shown) localStorage.setItem(had, '1');
     else if (localStorage.getItem(had)) return;
@@ -336,10 +336,45 @@ function hint(shown) {
 function hands() {
   const down = new Map();
   let pull = null; // { id, at: the place of the fabric that is held, far: how far it is from the eye }, or only { id } until it is known whether there is fabric
+  const led = new Map(); // finger -> the hand it leads: { side, deep: how far it is from the eye, from: where it began, far: how far it has gone, since }
   const clothes = () => wear?.wardrobe.clothes;
+  const sight = (x, y) => {
+    const box = canvas.getBoundingClientRect();
+    return room.ray(x - box.left, y - box.top);
+  };
+  const along = (way) => way.reduce((s, v, i) => s + v * room.last.ahead[i], 0);
+  // the hand of Alex under a finger that may miss it by so many pixels; not one that a finger has already
+  const handAt = (x, y, pixels) => {
+    if (!room.last || !figure) return null;
+    const { from, way } = sight(x, y),
+      found = figure.reach.find(figure.bones, from, way, pixels * room.last.pixel);
+    return found && ![...led.values()].some((l) => l.side === found.side) ? { ...found, deep: found.deep * along(way) } : null;
+  };
+  const takeHand = (id, { side, at, deep }, x, y) => {
+    const { from, way } = sight(x, y),
+      to = from.map((v, i) => v + (deep / along(way)) * way[i]);
+    figure.reach.take(side, at, figure.bones);
+    led.set(id, { side, deep, miss: at.map((v, i) => v - to[i]), from: [x, y], far: 0, since: performance.now() });
+    canvas.style.cursor = 'grabbing';
+    hint(false);
+  };
+  const leadHand = (l, x, y) => {
+    const { from, way } = sight(x, y);
+    l.far = Math.max(l.far, Math.hypot(x - l.from[0], y - l.from[1]));
+    if (l.far > 5) figure.reach.lead(l.side, from.map((v, i) => v + (l.deep / along(way)) * way[i] + l.miss[i]), from);
+  };
+  // it stays where it was led; a tap lets it sink back to the pose
+  const letHand = (id) => {
+    const l = led.get(id);
+    if (!l) return;
+    led.delete(id);
+    figure.reach.lets(l.side);
+    if (l.far <= 5 && performance.now() - l.since < 400) figure.reach.rest(l.side);
+    canvas.style.cursor = '';
+  };
   const reach = (e) => {
-    const { from, way } = room.ray(e.clientX - canvas.getBoundingClientRect().left, e.clientY - canvas.getBoundingClientRect().top),
-      far = pull.deep / way.reduce((s, v, i) => s + v * room.last.ahead[i], 0);
+    const { from, way } = sight(e.clientX, e.clientY),
+      far = pull.deep / along(way);
     clothes()?.pulls(from.map((v, i) => v + far * way[i]));
   };
   const lets = () => {
@@ -349,10 +384,16 @@ function hands() {
   };
   const take = async (e) => {
     const mine = (pull = { id: e.pointerId, from: [e.clientX, e.clientY], to: null }),
-      box = canvas.getBoundingClientRect(),
-      { from, way } = room.ray(e.clientX - box.left, e.clientY - box.top),
+      { from, way } = sight(e.clientX, e.clientY),
+      beside = handAt(e.clientX, e.clientY, 26), // no hand right there, but one next to it, if there is no fabric either
       worn = clothes(),
       at = await worn.grab(from, way).catch(() => null);
+    if (!at && beside && pull === mine) {
+      pull = null;
+      takeHand(e.pointerId, beside, ...mine.from);
+      if (mine.to) leadHand(led.get(e.pointerId), ...mine.to);
+      return;
+    }
     // there is no fabric: what the finger did meanwhile turns the picture, also if it has gone again by now
     if (!at && mine.to && down.size < 2) room.turn(mine.to[0] - mine.from[0], mine.to[1] - mine.from[1]);
     if (pull !== mine || clothes() !== worn) return worn.lets(); // the finger has gone meanwhile, or a second one has come
@@ -369,12 +410,30 @@ function hands() {
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
     down.set(e.pointerId, [e.clientX, e.clientY, e.button === 2 || e.shiftKey]);
-    if (down.size > 1) lets();
-    else if (e.button !== 2 && !e.shiftKey && clothes() && room.last) take(e);
+    const turns = e.button === 2 || e.shiftKey,
+      free = !turns && down.size === led.size + 1, // all other fingers lead a hand
+      mine = free && handAt(e.clientX, e.clientY, e.pointerType === 'mouse' ? 2 : 10);
+    if (mine) return takeHand(e.pointerId, mine, e.clientX, e.clientY);
+    if (down.size > 1) {
+      lets();
+      for (const id of [...led.keys()]) letHand(id);
+    } else if (!turns && room.last) {
+      if (clothes()) return void take(e);
+      const beside = handAt(e.clientX, e.clientY, 26);
+      if (beside) takeHand(e.pointerId, beside, e.clientX, e.clientY);
+    }
   };
   canvas.onpointermove = (e) => {
     const was = down.get(e.pointerId);
-    if (!was) return;
+    if (!was) {
+      // a mouse sees what there is to take
+      if (e.pointerType === 'mouse') canvas.style.cursor = handAt(e.clientX, e.clientY, 2) ? 'grab' : '';
+      return;
+    }
+    if (led.has(e.pointerId)) {
+      down.set(e.pointerId, [e.clientX, e.clientY, was[2]]);
+      return leadHand(led.get(e.pointerId), e.clientX, e.clientY);
+    }
     if (pull?.id === e.pointerId) {
       down.set(e.pointerId, [e.clientX, e.clientY, was[2]]);
       if (!pull.deep) return void (pull.to = [e.clientX, e.clientY]); // in a moment it is known whether there is fabric; until then the picture waits
@@ -391,6 +450,7 @@ function hands() {
   };
   canvas.onpointerup = canvas.onpointercancel = (e) => {
     down.delete(e.pointerId);
+    letHand(e.pointerId);
     if (pull?.id === e.pointerId) lets();
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
