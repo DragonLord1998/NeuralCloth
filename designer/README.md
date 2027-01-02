@@ -2,7 +2,7 @@
 
 <https://dragonlord1998.github.io/NeuralCloth/designer/> dresses Alex in the browser. It needs WebGPU: a current Chrome, Edge, Safari or Firefox, and on an iPhone or iPad iOS or iPadOS 26.
 
-- **Clothes:** nine ready-sewn outfits, or the suit alone.
+- **Clothes:** 31 ready-sewn outfits, four of them Indian, or the suit alone. What is seen is cut from flat pieces and sewn, with pockets, stitches and buttons; it rides on the coarser fabric that is simulated ([how](../README.md#cut-like-a-tailor-moved-by-the-simulation)).
 - **Fabric:** for each garment one of 17 materials, a colour and a pattern; buttons, belts and trims have colours of their own. A garment is cut anew from the material: silk is light and flows, leather is heavy and stands.
 - **Fit:** tighter or looser while it is worn, as far as the outfit is good for, and dry to soaked.
 - **Move:** seven poses, a walk, a twirl, and wind.

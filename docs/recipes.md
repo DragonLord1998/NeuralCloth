@@ -48,6 +48,19 @@ Centimetres are meant for a body 1.70 m tall. On others they grow or shrink with
 | `edges` | a finish for the open edges `neck`, `arms`, `hem`: `{"ruffle": 2}` is a ruffle of 2 cm, `{"crystals": 1}` has one every centimetre of the front; `colour`, if it is not that of the fabric. Both are only drawn, the fabric moves as if they were not there |
 | `print` | `{"pattern": "stripes", "colour": "#7d9cc4", "size": 3}`: `stripes`, `flowers` or `leaves` in a second colour, repeated every `size` cm. Handed on as the fifth entry of a part in `clothes.parts`; whoever draws the fabric has to know prints, or it is plain |
 
+## Lengths of cloth
+
+A pallu or a dupatta is not cut to the body, it is laid on. Then `laid` stands beside `covers`:
+
+| Field | Meaning |
+| --- | --- |
+| `laid.a`, `laid.b` | where its two long edges run: a list of places `[x, y, z]` in metres on somebody 1.70 m tall, scaled to whoever wears it. A smooth line goes through them |
+| `laid.pins` | where on its way, from 0 to 1, it is pinned to what lies under it. A pin is never opened |
+
+`"holds": true` on a garment of the upper body pins its hem to what lies under it, as the choli does with the lehenga: a heavy skirt then hangs from the shoulders too and does not slide down.
+
+It is pushed out of what is worn under it and then falls by itself. See `garments/pallu.json`.
+
 ## Fabrics
 
 `cotton`, `linen`, `denim`, `canvas`, `flannel`, `jersey`, `rib`, `knit`, `fleece`, `wool`, `felt`, `silk`, `satin`, `velvet`, `leather`, `nylon`, `neoprene`. Their numbers are in [`neuralcloth/fabrics.json`](../neuralcloth/fabrics.json): weight, how hard they stretch and fold, how they rub, and how they look. Real threads hardly stretch at all. These do, because the solver could not follow real ones; the values are chosen so that each fabric falls and folds as it should.

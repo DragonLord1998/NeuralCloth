@@ -1,0 +1,13 @@
+{
+  "garment": 1,
+  "name": "Choli",
+  "fabric": "silk",
+  "colour": "#1f5b3c",
+  "covers": {"from": "neck", "to": "waist - 0.5 cm", "sleeves": "upper arm 62%"},
+  "cut": "close",
+  "neckline": {"shape": "round", "front": 12, "back": 13, "side": 9, "bend": 3},
+  "spans": true,
+  "holds": true,
+  "room": 0.3,
+  "sewn": [{"kind": "elastic", "at": "hem", "width": 2, "draw": 6}]
+}

@@ -1,0 +1,12 @@
+{
+  "garment": 1,
+  "name": "Blouse",
+  "fabric": "silk",
+  "colour": "#8f1226",
+  "covers": {"from": "neck", "to": "waist - 0.5 cm", "sleeves": "upper arm 85%"},
+  "cut": "close",
+  "neckline": {"shape": "round", "front": 11, "back": 12, "side": 8},
+  "spans": true,
+  "room": 0.3,
+  "sewn": [{"kind": "elastic", "at": "hem", "width": 2, "draw": 6}]
+}

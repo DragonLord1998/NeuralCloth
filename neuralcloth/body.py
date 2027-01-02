@@ -186,13 +186,15 @@ class Body:
             out[a : a + 50000] = np.linalg.solve(R, (q - t)[..., None])[..., 0]
         return out
 
+    deep = 0  # so many more cells in front and behind, for a skirt that is wider than the usual grid
+
     def field(self, h=None):
         """how far it is to the skin, on a grid around the body in the fitting pose; less than nothing inside"""
         h = h or 0.0105 * self.k
-        key = (hash(self.v.astype(np.float32).tobytes()), round(h, 6))
+        key = (hash(self.v.astype(np.float32).tobytes()), round(h, 6), self.deep)
         if key in KNOWN:
             return KNOWN[key]
-        g = around(self.v, self.f, h, np.array([0.16, 0.06, 0.16]) * self.k, BAND)
+        g = around(self.v, self.f, h, np.array([0.16, 0.06, 0.16]) * self.k + np.array([0, 0, self.deep * h]), BAND)
         KNOWN[key] = g
         while len(KNOWN) > 4:
             KNOWN.pop(next(iter(KNOWN)))

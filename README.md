@@ -2,13 +2,13 @@
 
 Clothes that are cut, sewn and worn: fabric, zips, buttons, belts, straps and elastic.
 
-**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 27 outfits for Alex, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water, zips to drag, buttons to tap, belts to draw in, and hands to lead wherever you like. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
+**[Open the demo](https://dragonlord1998.github.io/NeuralCloth/)**. The cloth designer: 31 outfits for Alex, four of them Indian, with fabric, colour, pattern and fit of every piece, seven poses, a walk and a twirl, wind and water, zips to drag, buttons to tap, belts to draw in, and hands to lead wherever you like. It runs in the browser and needs WebGPU: a current Chrome, Edge, Safari or Firefox; on an iPad or iPhone, system version 26 or later. Nothing is installed.
 
 [![The cloth designer: Alex twirls in a sundress, the fabric turns blue, then an evening gown is chosen and twirls too](docs/demo.gif)](https://dragonlord1998.github.io/NeuralCloth/)
 
-**Status: works.** 37 garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
+**Status: works.** 47 garments can be cut, sewn, put on and moved on characters of different sizes. In a web page, on the graphics card, calm movements run in real time even on a laptop from 2018; the fastest moments of a jump or a fall take longer there. In Python, on the processor, the same takes 9 to 35 times as long as the movement.
 
-**Where it stands (29 December 2026):** works, online: a cloth designer in the browser, and 27 outfits for Alex and 28 for Sam, from a sundress to a trench coat over jeans. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New: on fast devices [NeDO with DAT](#nedo-with-dat-on-a-page) moves the clothes, with sleeves too. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
+**Where it stands (1 January 2027):** works: a cloth designer in the browser, and 31 outfits for Alex and 28 for Sam, from a sundress to a trench coat over jeans. They find back to their place after falls, jumps and sitting, and can be made tighter or looser while they are worn. New: every outfit of Alex is drawn with [cloth cut from flat pieces](#cut-like-a-tailor-moved-by-the-simulation), and there is an Indian collection: saree, lehenga choli, anarkali and kurta. On fast devices [NeDO with DAT](#nedo-with-dat-on-a-page) moves the clothes, with sleeves too. New in Python: small folds for tight fabric on somebody who stands still. What is done, in progress and next: [Roadmap.md](Roadmap.md).
 
 ## Try it
 
@@ -73,6 +73,15 @@ All six lie in `outfits/` ready-sewn and are in the list that a page reads. The 
 **Do they stay on?** The three in the list were put through a jump, sitting down on a sofa, a push that throws the character down with getting up again, and the same push beside a low table, on Alex and on Sam, with the `light` setting, and pass these tests, on a page with 30 pictures a second and on one with only 8. One other test, `arm_in_the_chest`, is red. It walks Alex four times: with the dress, the shirt dress and the wrap dress, on some machines with the jumpsuit or the T-shirt too, the page says for some pictures that an arm sticks through the fabric where the test finds one that is only pushed into the chest, or none.
 
 In the middle of the fall skin lies in front of the fabric for a moment: a third of the way through at up to 159 points of Alex in a loose dress and up to 55 in a tight one, on Sam at up to 27. Two thirds through it is no more than 14, and standing again no more than 1. In a deep squat it is up to 31. How that looks, and whether the older dress does the same, is still to be compared.
+
+### Cut like a tailor, moved by the simulation
+
+The fabric that is simulated has a point every 3 cm: enough to fall, far too few for a pocket. So each outfit of Alex has a second, fine version in [`tailored/`](tailored/README.md): panels cut flat, sewn and draped, with darts, yokes, pockets, lapels, topstitching, buttons, and swatches with colour, normal, roughness and metal. On a page every fine point holds on to the simulated fabric beside it, on the graphics card, and [NeuralShaders](https://github.com/DragonLord1998/NeuralShaders) draws it. The simulation stays what it was: nothing gets slower there, and zips, buttons, tugging, wind and water work on the coarse fabric that carries the fine one.
+
+- **Only Alex**, in exactly the shape they were cut for. Sam, and Alex in another shape, wear the simulated fabric itself, as before.
+- **Change a fabric** in the designer, and the same cut is drawn in the swatch nearest to it. A colour dyes the swatch.
+- **The Indian collection** is laid, not only cut: pallu and dupattas are lengths of cloth, pinned at the shoulder (`laid` in [docs/recipes.md](docs/recipes.md#lengths-of-cloth)). The saree is a pleated skirt and a pallu, not one length of six metres.
+- **Small folds do not form anew.** Those of the fine version were made standing still; the simulated fabric adds its own, larger ones.
 
 ### Zips, buttons and belts
 
@@ -193,6 +202,8 @@ What it does not do: the folds do not touch each other or push the body, a fold 
 - [x] 17 fabrics, from silk to leather, that weigh, stretch, fold and rub differently
 - [x] Zips, buttons and hooks that open and close; belts, leather straps, elastic and drawstrings that press into the skin
 - [x] Several garments on top of each other, loose ones also tucked into close ones
+- [x] Every outfit of Alex cut from flat pieces, with real pockets, seams and buttons and its own swatches, carried by the simulated fabric
+- [x] An Indian collection: saree, lehenga choli, anarkali and kurta, with lengths of cloth that are laid on and pinned
 - [x] Fast movements: a turn, a kick, a jump and a fall on the back
 - [x] Fabric that takes up water, gets heavier, passes it on and dries
 - [x] The same in a web page with WebGPU, in real time ([docs/browser.md](docs/browser.md))
@@ -372,7 +383,7 @@ The pictures in the list of outfits and `designer/cover.webp` are saved, so they
 PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tools/pictures.mjs
 ```
 
-Without a graphics card run it once at a time: three side by side took so long to load that two gave up. The pictures were last made on 2027-01-01, with the narrow parting and the higher hairline of Alex.
+Without a graphics card run it once at a time: three side by side took so long to load that two gave up. The pictures were last made on 2027-01-01, with the clothes cut from flat pieces.
 
 ## The Neural series
 

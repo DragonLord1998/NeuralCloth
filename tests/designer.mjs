@@ -1,7 +1,7 @@
 // The cloth designer on iPhone, iPad and with a mouse: every tab, undo, a file, two fingers, and that clothes of other fabrics still sit.
 // The repos NeuralShaders and NeuralCharacterEngine have to lie next to this one.
 //
-//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | turn | hand | fasten | nedo] [a folder for pictures]
+//   PLAYWRIGHT=<folder of playwright> CHROME=<a Chromium with WebGPU> node tests/designer.mjs [iPhone | iPad | mouse | fabrics | tailored | turn | hand | fasten | nedo] [a folder for pictures]
 //   SLOW=1 without a graphics card
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -207,6 +207,55 @@ try {
       say(a.made[0] === fabric && sits(a), `a sundress of ${fabric} sits: ${(100 * a.state.off).toFixed(1)} % off, ${a.state.crossed} crossed`);
     }
     say(!wrong.length, `no error${wrong.length ? `: ${wrong[0]}` : ''}`);
+    await context.close();
+  }
+  if (!only || only === 'tailored') {
+    // the fine clothes stay with the simulated ones, standing and in a walk, and take another colour and fabric
+    const { context, p, wrong, settled } = await visit(700, 500, false);
+    for (const id of ['saree', 'shirt_jeans']) {
+      await p.evaluate(() => designer.on.does('Relaxed')); // to change while walking takes a computer without a graphics card ten minutes
+      await p.evaluate((id) => designer.on.wear(id), id);
+      await p.waitForFunction((id) => designer.wear.id === id && designer.wear.fabric, id, { timeout: 60000 * patience, polling: 200 });
+      for (const does of ['Relaxed', 'Walk']) {
+        await p.evaluate((does) => designer.on.does(does), does);
+        await settled(1500);
+        const { many, far, lost } = await p.evaluate(async () => {
+          const { room, wear } = designer,
+            { moved, points } = wear.fabric,
+            { drawn, home } = wear.wardrobe.clothes,
+            n = home.length / 3,
+            size = 32 * points + 24 * n,
+            got = room.device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
+            e = room.device.createCommandEncoder();
+          e.copyBufferToBuffer(moved, 0, got, 0, 32 * points);
+          e.copyBufferToBuffer(drawn.buffer, drawn.offset || 0, got, 32 * points, 24 * n);
+          room.device.queue.submit([e.finish()]);
+          await got.mapAsync(GPUMapMode.READ);
+          const all = new Float32Array(got.getMappedRange()),
+            fine = all.subarray(0, 8 * points),
+            sim = all.subarray(8 * points),
+            cells = new Set(),
+            at = (x, y, z) => `${Math.round(x / 0.03)},${Math.round(y / 0.03)},${Math.round(z / 0.03)}`;
+          for (let i = 0; i < n; i++)
+            for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) cells.add(at(sim[6 * i] + 0.03 * a, sim[6 * i + 1] + 0.03 * b, sim[6 * i + 2] + 0.03 * c));
+          let far = 0,
+            lost = 0;
+          for (let i = 0; i < points; i++) {
+            const [x, y, z] = fine.subarray(8 * i, 8 * i + 3);
+            if (!Number.isFinite(x + y + z)) lost++;
+            else if (!cells.has(at(x, y, z))) far++;
+          }
+          return { many: points, far, lost };
+        });
+        say(!lost && far < 0.002 * many, `${id}, ${does}: of ${many} fine points ${far} are more than some 5 cm from the simulated fabric, ${lost} are nowhere`);
+      }
+    }
+    say(await p.evaluate(() => designer.wear.fabric.tailored === true), 'what is drawn is the tailored outfit');
+    await p.evaluate(() => designer.on.does('Relaxed'));
+    await p.evaluate(() => designer.on.change('Shirt', { fabric: 'denim', colour: '#aa2211' }));
+    await settled(1500);
+    say(await p.evaluate(() => designer.wear.fabric.tailored === true), 'also in another fabric and colour');
+    say(!wrong.length, `tailored clothes without an error${wrong.length ? `: ${wrong[0]}` : ''}`);
     await context.close();
   }
   if (!only || only === 'turn') {

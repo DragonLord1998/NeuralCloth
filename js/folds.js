@@ -458,6 +458,42 @@ fn shown(i: u32) -> vec3f { return vec3f(D[6 * i], D[6 * i + 1], D[6 * i + 2]); 
   D[6 * (N + i)] += o.x; D[6 * (N + i) + 1] += o.y; D[6 * (N + i) + 2] += o.z; G_[N + i] = wetness[FABRIC + i];
 }`;
 
+function roundly(corner, n, cuts, home, faces, flat) {
+  const out = Float32Array.from(flat),
+    normals = new Float32Array(home.length),
+    at = (q, i) => [q[3 * i], q[3 * i + 1], q[3 * i + 2]],
+    dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  for (let k = 0; k < faces.length; k += 3) {
+    const [a, b, c] = [0, 1, 2].map((q) => at(home, faces[k + q])),
+      u = b.map((v, q) => v - a[q]),
+      w = c.map((v, q) => v - a[q]);
+    for (let q = 0; q < 3; q++) for (let j = 0; j < 3; j++) normals[3 * faces[k + j] + q] += u[(q + 1) % 3] * w[(q + 2) % 3] - u[(q + 2) % 3] * w[(q + 1) % 3];
+  }
+  for (let i = 0; i < normals.length; i += 3) {
+    const l = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1;
+    for (let q = 0; q < 3; q++) normals[i + q] /= l;
+  }
+  const hold = (a, b, m) => {
+    const up = dot(b, m) - dot(a, m);
+    return a.map((v, q) => (2 * v + b[q] - up * m[q]) / 3);
+  };
+  for (let i = 0; i < n; i++) {
+    const [a, b, c, w] = corner.subarray(4 * i, 4 * i + 4),
+      v = (w & 15) / cuts,
+      z = ((w >> 4) & 15) / cuts,
+      u = 1 - v - z,
+      [A, E, F] = [a, b, c].map((q) => at(home, q)),
+      [na, nb, nc] = [a, b, c].map((q) => at(normals, q)),
+      [ab, ba, bc, cb, ca, ac] = [hold(A, E, na), hold(E, A, nb), hold(E, F, nb), hold(F, E, nc), hold(F, A, nc), hold(A, F, na)];
+    for (let q = 0; q < 3; q++) {
+      const mid = (ab[q] + ba[q] + bc[q] + cb[q] + ca[q] + ac[q]) / 4 - (A[q] + E[q] + F[q]) / 6;
+      out[3 * i + q] =
+        A[q] * u ** 3 + E[q] * v ** 3 + F[q] * z ** 3 + 3 * (ab[q] * u * u * v + ba[q] * u * v * v + bc[q] * v * v * z + cb[q] * v * z * z + ca[q] * z * z * u + ac[q] * z * u * u) + 6 * mid * u * v * z;
+    }
+  }
+  return out;
+}
+
 // clothes: { p: as prepared, faces, home, parts, fabric: how many points of it are fabric, points: with what is sewn on, drawn, wet: { buffer, offset, size };
 // after `wet` follows how far each point is from the skin }
 async function createLayer(device, clothes, layer) {
@@ -526,6 +562,10 @@ async function createLayer(device, clothes, layer) {
     faces: t.faces,
     parts: t.parts,
     home: t.home,
+    // the same round, as `lay` draws it while nothing moves: for what holds on to the drawn fabric, see NeuralShaders' tailored.js
+    get round() {
+      return roundly(t.corner, n, cuts, home, faces.subarray(0, 3 * many), t.home);
+    },
     destroy: () => made.forEach((b) => b.destroy()),
   };
   it.fits([]);

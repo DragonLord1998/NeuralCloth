@@ -1,0 +1,10 @@
+{
+  "garment": 1,
+  "name": "Churidar",
+  "fabric": "jersey",
+  "colour": "#f0e8da",
+  "covers": {"from": "waist - 1 cm", "legs": "ankle"},
+  "room": 0.2,
+  "snug": 6,
+  "sewn": [{"kind": "elastic", "at": "waist - 3 cm", "width": 3, "draw": 10}]
+}

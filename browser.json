@@ -9,10 +9,11 @@
   },
   "modules": {
     "clothes": "js/clothes.js",
+    "tailored": "js/tailored.js",
     "wardrobe": "js/wardrobe.js"
   },
   "files": {
-    "garments": ["garments/biker_jacket.json", "garments/blazer.json", "garments/bodycon_dress.json", "garments/chinos.json", "garments/corset_top.json", "garments/denim_jacket.json", "garments/denim_shorts.json", "garments/dress.json", "garments/dungarees.json", "garments/evening_gown.json", "garments/hoodie.json", "garments/jeans.json", "garments/joggers.json", "garments/jumper.json", "garments/jumpsuit.json", "garments/leather_skirt.json", "garments/leggings.json", "garments/mini_skirt.json", "garments/pencil_skirt.json", "garments/pleated_skirt.json", "garments/shirt.json", "garments/shirt_dress.json", "garments/shorts.json", "garments/skirt.json", "garments/sports_top.json", "garments/suit_jacket.json", "garments/suit_trousers.json", "garments/sundress.json", "garments/tank_top.json", "garments/trench_coat.json", "garments/trousers.json", "garments/tshirt.json", "garments/waistcoat.json", "garments/wrap_dress.json"]
+    "garments": ["garments/anarkali.json", "garments/biker_jacket.json", "garments/blazer.json", "garments/bodycon_dress.json", "garments/chinos.json", "garments/choli.json", "garments/churidar.json", "garments/corset_top.json", "garments/denim_jacket.json", "garments/denim_shorts.json", "garments/dress.json", "garments/dungarees.json", "garments/dupatta_green.json", "garments/dupatta_pink.json", "garments/evening_gown.json", "garments/hoodie.json", "garments/jeans.json", "garments/joggers.json", "garments/jumper.json", "garments/jumpsuit.json", "garments/kurta.json", "garments/leather_skirt.json", "garments/leggings.json", "garments/lehenga.json", "garments/mini_skirt.json", "garments/pallu.json", "garments/pencil_skirt.json", "garments/pleated_skirt.json", "garments/saree_skirt.json", "garments/shirt.json", "garments/shirt_dress.json", "garments/shorts.json", "garments/silk_blouse.json", "garments/skirt.json", "garments/sports_top.json", "garments/suit_jacket.json", "garments/suit_trousers.json", "garments/sundress.json", "garments/tank_top.json", "garments/trench_coat.json", "garments/trousers.json", "garments/tshirt.json", "garments/waistcoat.json", "garments/wrap_dress.json"]
   },
   "outfits": {
     "alex": {
@@ -130,7 +131,11 @@
             {"id": "trench_coat", "name": "Trench coat and jeans", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#c4ab7d", "picture": "outfits/pictures/alex/trench_coat.webp", "file": "outfits/alex-56dd5e78/trench_coat.cloth", "sum": "216b5481f663"},
             {"id": "biker_jacket", "name": "Biker jacket and jeans", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#1b1a1c", "picture": "outfits/pictures/alex/biker_jacket.webp", "file": "outfits/alex-56dd5e78/biker_jacket.cloth", "sum": "976301d115f8"},
             {"id": "denim_jacket", "name": "Denim jacket and mini skirt", "group": "With a jacket", "loosest": 0, "tightest": 10, "arms": 10, "colour": "#4f7196", "picture": "outfits/pictures/alex/denim_jacket.webp", "file": "outfits/alex-56dd5e78/denim_jacket.cloth", "sum": "591b147918fe"},
-            {"id": "blazer", "name": "Blazer and jeans", "group": "With a jacket", "loosest": 0, "tightest": 5, "arms": 10, "colour": "#c9b48f", "picture": "outfits/pictures/alex/blazer.webp", "file": "outfits/alex-56dd5e78/blazer.cloth", "sum": "02e8784898e6"}
+            {"id": "blazer", "name": "Blazer and jeans", "group": "With a jacket", "loosest": 0, "tightest": 5, "arms": 10, "colour": "#c9b48f", "picture": "outfits/pictures/alex/blazer.webp", "file": "outfits/alex-56dd5e78/blazer.cloth", "sum": "02e8784898e6"},
+            {"id": "saree", "name": "Banarasi saree", "group": "Indian", "loosest": 0, "tightest": 10, "colour": "#a3182f", "picture": "outfits/pictures/alex/saree.webp", "file": "outfits/alex-56dd5e78/saree.cloth", "sum": "9b5d94008543"},
+            {"id": "lehenga_choli", "name": "Lehenga choli", "group": "Indian", "loosest": 0, "tightest": 10, "colour": "#1d6b4a", "picture": "outfits/pictures/alex/lehenga_choli.webp", "file": "outfits/alex-56dd5e78/lehenga_choli.cloth", "sum": "d2060c3b4c2c"},
+            {"id": "anarkali", "name": "Anarkali and churidar", "group": "Indian", "loosest": 0, "tightest": 10, "colour": "#b01f5e", "picture": "outfits/pictures/alex/anarkali.webp", "file": "outfits/alex-56dd5e78/anarkali.cloth", "sum": "41d717dc3aab"},
+            {"id": "kurta", "name": "Kurta and churidar", "group": "Indian", "loosest": 0, "tightest": 10, "colour": "#2f4f86", "picture": "outfits/pictures/alex/kurta.webp", "file": "outfits/alex-56dd5e78/kurta.cloth", "sum": "a13dc9f2845a"}
           ]
         }
       ]
